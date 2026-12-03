@@ -18,6 +18,23 @@ $numbers = userNumbers($user);
 $myNumberIds = array_map(fn ($n) => (int) $n['number_id'], $numbers);
 [$scope, $params] = faxScope($user);
 
+// Mark all as read: client users only (PittPC staff opening faxes doesn't mark them read for the client either)
+$unreadSql = "FROM faxes f WHERE f.fax_direction = 'in' AND f.fax_status = 'received' AND f.fax_read_at IS NULL
+              AND f.fax_deleted_at IS NULL AND f.fax_client_id IS NOT NULL AND $scope";
+$canMarkRead = !$admin && in_array($box, ['received', 'all'], true);
+if (isPost()) {
+    csrfCheck();
+    if (post('action') === 'mark_all_read' && $canMarkRead) {
+        $marked = q("UPDATE faxes f SET f.fax_read_at = NOW(), f.fax_read_by_user_id = ? " . substr($unreadSql, strpos($unreadSql, 'WHERE')), array_merge([(int) $user['user_id']], $params))->rowCount();
+        if ($marked) {
+            audit('faxes_marked_read', 'Marked ' . $marked . ' fax' . ($marked === 1 ? '' : 'es') . ' as read', null, (int) $user['user_client_id']);
+        }
+        flash('success', $marked ? 'Marked ' . $marked . ' fax' . ($marked === 1 ? '' : 'es') . ' as read.' : 'Nothing was unread.');
+    }
+    redirect(queryWith([]));
+}
+$unreadTotal = $canMarkRead ? (int) val("SELECT COUNT(*) $unreadSql", $params) : 0;
+
 $where = ['f.fax_deleted_at IS NULL', $scope];
 if ($box === 'received') {
     $where[] = "f.fax_direction = 'in' AND f.fax_client_id IS NOT NULL";
@@ -132,7 +149,16 @@ $lineText = function (array $f): string {
 
 pageHeader($titles[$box], $box);
 ?>
-<h1 class="h3 mb-<?= retentionDays() ? '1' : '3' ?>"><?= e($titles[$box]) ?></h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-<?= retentionDays() ? '1' : '3' ?>">
+    <h1 class="h3 mb-0"><?= e($titles[$box]) ?></h1>
+    <?php if ($unreadTotal): ?>
+        <form method="post" action="<?= e(queryWith([])) ?>" data-confirm="Mark all <?= $unreadTotal ?> new fax<?= $unreadTotal === 1 ? '' : 'es' ?> as read?">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="mark_all_read">
+            <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-envelope-open me-1"></i>Mark all as read (<?= $unreadTotal ?>)</button>
+        </form>
+    <?php endif; ?>
+</div>
 <?php if (retentionDays()): ?>
     <p class="small text-body-secondary mb-3"><i class="bi bi-clock-history me-1"></i><?= e(retentionNotice()) ?></p>
 <?php endif; ?>
