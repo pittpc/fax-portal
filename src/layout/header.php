@@ -83,6 +83,7 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li><span class="dropdown-item-text small text-body-secondary"><?= e($user['client_name'] ?: config('company_name') . ' admin') ?></span></li>
                         <li><a class="dropdown-item" href="/account.php"><i class="bi bi-person me-2"></i>My account</a></li>
+                        <li><a class="dropdown-item" href="/help.php"><i class="bi bi-question-circle me-2"></i>Help with faxes</a></li>
                         <li>
                             <form method="post" action="/logout.php">
                                 <?= csrfField() ?>

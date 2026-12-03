@@ -319,3 +319,17 @@ body.bare {
     padding-top: .55rem;
     padding-bottom: .55rem;
 }
+
+/* ---- Fax help */
+.fax-help ol li {
+    margin-bottom: .25rem;
+}
+.help-section {
+    scroll-margin-top: 1rem;
+}
+@media (min-width: 992px) {
+    .help-nav {
+        position: sticky;
+        top: 1rem;
+    }
+}

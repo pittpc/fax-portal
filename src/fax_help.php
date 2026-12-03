@@ -1,0 +1,314 @@
+<?php
+/*
+ * Plain-language help for faxes that didn't go as planned: what happened, and what to do next.
+ * Used on the fax page, as hover text in the lists, in failed-fax emails and on the dashboard.
+ * Skyetel doesn't document its error texts, so the cause is worked out from keywords in them.
+ */
+
+// A fax machine's hand-off with no delivery record after this long is marked Not sent.
+// Skyetel normally starts the delivery within seconds.
+const MACHINE_HANDOFF_TIMEOUT_MINUTES = 15;
+
+/** Skyetel's record of a fax machine handing a fax over to it (see hideAtaHandoffs()) */
+function isMachineHandoff(array $fax): bool
+{
+    return str_starts_with((string) ($fax['fax_skyetel_detail'] ?? ''), 'Submitted by');
+}
+
+/** How a sent fax left: 'portal', 'machine' (fax machine through Skyetel's fax ATA) or 'other' (Skyetel portal, email) */
+function faxSource(array $fax): string
+{
+    if (!empty($fax['fax_sent_by_user_id'])) {
+        return 'portal';
+    }
+    return !empty($fax['fax_via_machine']) || isMachineHandoff($fax) ? 'machine' : 'other';
+}
+
+/** "Sent by" for faxes nobody sent from the portal */
+function faxSourceLabel(array $fax): string
+{
+    return faxSource($fax) === 'machine' ? 'Fax machine' : 'Outside the portal';
+}
+
+/** A machine fax Skyetel took but never sent on */
+function faxNotSent(array $fax): bool
+{
+    return $fax['fax_direction'] === 'out' && $fax['fax_status'] === 'failed' && isMachineHandoff($fax);
+}
+
+/** "call PittPC at 412-555-1234 or email support@pittpc.com" */
+function supportContact(): string
+{
+    $who = (string) config('company_name', 'PittPC');
+    $phone = trim((string) config('support_phone', ''));
+    $email = trim((string) config('support_email', ''));
+    if ($phone && $email) {
+        return 'call ' . $who . ' at ' . $phone . ' or email ' . $email;
+    }
+    if ($phone) {
+        return 'call ' . $who . ' at ' . $phone;
+    }
+    if ($email) {
+        return 'email ' . $who . ' at ' . $email;
+    }
+    return 'contact ' . $who;
+}
+
+/** "at 3:00 PM" today, "on Dec 3 at 3:00 PM" otherwise */
+function whenText(?string $dt): string
+{
+    $ts = strtotime((string) $dt);
+    if (!$ts) {
+        return '';
+    }
+    return date('Y-m-d', $ts) === date('Y-m-d') ? 'at ' . date('g:i A', $ts) : 'on ' . date('M j', $ts) . ' at ' . date('g:i A', $ts);
+}
+
+/** What went wrong, from Skyetel's error and detail text */
+function faxCause(array $fax): string
+{
+    $error = (string) ($fax['fax_skyetel_error'] ?? '');
+    if (str_starts_with($error, 'Skyetel never reported')) {
+        return 'lost';
+    }
+    $text = ' ' . strtoupper(trim(preg_replace('/[^A-Za-z0-9]+/', ' ', $error . ' ' . ($fax['fax_skyetel_detail'] ?? '')))) . ' ';
+    $has = function (array $words) use ($text): bool {
+        foreach ($words as $w) {
+            if (str_contains($text, $w)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    return match (true) {
+        $has(['BUSY']) => 'busy',
+        $has(['UNALLOCATED', 'INVALID NUMBER', 'INVALID NUMBER FORMAT', 'NOT IN SERVICE', 'NO ROUTE', 'UNASSIGNED NUMBER', 'NUMBER CHANGED']) => 'number',
+        $has(['REJECT', 'DECLINE', 'BLOCKED', 'FORBIDDEN', 'NOT ALLOWED']) => 'rejected',
+        $has(['ANSWER', 'NO USER RESPONSE', 'NO RESPONSE', 'TIMEOUT', 'TIMED OUT', 'NOT A FAX', 'VOICE', 'NO FAX']) => 'noanswer',
+        $has(['COMPATIB', 'RESOLUTION', 'TRAINING', 'NEGOTIAT', ' ECM ', 'MODEM', 'PAGE', 'DOCUMENT']) => 'pages',
+        $has(['HANGUP', 'HANG UP', 'DROP', 'DISCONNECT', 'PREMATURE', ' DCN ', 'INTERRUPT', 'LOST', 'CALL ENDED']) => 'dropped',
+        $has(['NETWORK', 'CONGESTION', 'TEMPORARY', 'OUT OF ORDER', 'UNAVAILABLE', 'TIMER EXPIRE', 'CIRCUIT', 'CHANNEL']) => 'network',
+        default => 'unknown',
+    };
+}
+
+/**
+ * Help for a fax that needs it, or null when all is well.
+ *   tone   danger | warning | info | secondary
+ *   title  short heading
+ *   what   what happened, in plain words
+ *   steps  what to do next, in order (**bold** allowed)
+ *   short  one or two sentences for hover text and emails' subject lines
+ *   link   [href, label] to follow, or null
+ *   raw    Skyetel's own words, for admins
+ * $resendBlocker: why Send again isn't available here (faxResendBlocker()), or null when it is.
+ */
+function faxHelp(array $fax, ?string $resendBlocker = null): ?array
+{
+    $out = $fax['fax_direction'] === 'out';
+    $status = $fax['fax_status'];
+    $to = formatPhone($fax['fax_to']);
+    $from = formatPhone($fax['fax_from']);
+    $raw = trim(implode(' / ', array_filter([(string) ($fax['fax_skyetel_error'] ?? ''), (string) ($fax['fax_skyetel_detail'] ?? '')])), ' /');
+    $help = fn (string $tone, string $title, string $what, array $steps, string $short, ?array $link = null) =>
+        ['tone' => $tone, 'title' => $title, 'what' => $what, 'steps' => array_values(array_filter($steps)), 'short' => $short, 'link' => $link, 'raw' => $raw];
+
+    // ---- Received
+    if (!$out) {
+        if ($status === 'failed') {
+            return $help(
+                'warning',
+                'A fax didn\'t come through',
+                'Someone at ' . $from . ' tried to fax you ' . whenText($fax['fax_time']) . ', but the fax didn\'t come through completely.',
+                [
+                    'If you were expecting a fax from ' . $from . ', ask them to send it again.',
+                    'If their faxes keep failing, ask them to send at a slower speed (14,400 or lower), or to email it instead.',
+                    'If faxes from different senders aren\'t coming through, ' . supportContact() . '.',
+                ],
+                'Someone tried to fax you, but it didn\'t come through. Ask them to send it again.'
+            );
+        }
+        if ($status === 'received' && empty($fax['fax_file']) && empty($fax['fax_purged_at']) && (int) $fax['fax_download_attempts'] >= 10) {
+            return $help(
+                'danger',
+                'The pages couldn\'t be fetched',
+                'This fax reached Skyetel, but its pages couldn\'t be downloaded here.',
+                [
+                    ucfirst(supportContact()) . '. The pages can usually still be fetched.',
+                    'Or ask the sender (' . $from . ') to fax it again.',
+                ],
+                'The fax arrived, but its pages couldn\'t be downloaded. Contact support or ask the sender to fax it again.'
+            );
+        }
+        return null;
+    }
+
+    // ---- Sent
+    $source = faxSource($fax);
+    $machine = $source === 'machine';
+
+    if (!empty($fax['fax_resent_fax_id']) && $status === 'failed') {
+        return $help(
+            'secondary',
+            'Sent again',
+            'This fax didn\'t go through the first time, so it was sent again from the portal.',
+            [],
+            'This fax was sent again from the portal.',
+            ['/fax.php?id=' . (int) $fax['fax_resent_fax_id'], 'Open the fax that was sent again']
+        );
+    }
+
+    // How to send it again, worded for where it came from and whether Send again works here
+    $copyComing = $resendBlocker !== null && str_starts_with($resendBlocker, 'Still getting a copy');
+    $resend = match (true) {
+        $resendBlocker === null && $machine => 'Send it again with the **Send again** button. It uses the copy from your fax machine, so there\'s no need to go back to the machine.',
+        $resendBlocker === null => 'Send it again with the **Send again** button.',
+        $copyComing => 'A copy of this fax is on its way from Skyetel. In a few minutes you can send it again with the **Send again** button.',
+        $machine => 'Send it again from the fax machine, or scan it and send it from **Send a fax**.',
+        default => 'Send it again from **Send a fax**.',
+    };
+    $then = fn (string $prefix) => $prefix . lcfirst($resend);
+
+    if (faxNotSent($fax)) {
+        return $help(
+            'danger',
+            'This fax was never sent',
+            'Your fax machine handed this fax to Skyetel ' . whenText($fax['fax_time']) . ', but Skyetel didn\'t send it on to ' . $to . '. '
+                . 'If the machine printed a confirmation, that only means Skyetel took the fax, not that it was delivered.',
+            [
+                $resend,
+                'The problem was after the fax left your office, so restarting the fax machine or its fax box won\'t help with this one.',
+                'If faxes from the machine are marked **Not sent** more than once, ' . supportContact() . ' so it can be taken up with Skyetel.',
+            ],
+            'Skyetel took this fax from your fax machine but never sent it on. Open it to send it again.'
+        );
+    }
+
+    if ($status === 'failed') {
+        $cause = faxCause($fax);
+        $reason = trim((string) ($fax['fax_skyetel_error'] ?: $fax['fax_skyetel_detail']));
+        [$what, $short, $steps] = match ($cause) {
+            'busy' => [
+                'The other fax line was busy every time Skyetel tried.',
+                'The other line was busy.',
+                [$then('Wait a few minutes, then '), 'If it\'s still busy, call them to check their fax line is free.'],
+            ],
+            'noanswer' => [
+                'Nothing answered, or a person or voicemail picked up instead of a fax machine.',
+                'No fax machine answered.',
+                ['Check that ' . $to . ' is their fax number, not their phone number.', 'Not sure? Call it from a phone. A fax line answers with high-pitched tones.', $resend],
+            ],
+            'number' => [
+                $to . ' isn\'t a working number.',
+                'The number isn\'t in service.',
+                ['Check the fax number with the recipient.', !empty($fax['fax_file']) ? 'Then use **Forward** to send the same pages to the right number.' : 'Then send it to the right number from **Send a fax**.'],
+            ],
+            'rejected' => [
+                'The other side refused the call. Some offices block calls from numbers they don\'t know.',
+                'The other side refused the call.',
+                ['Call the recipient and ask them to accept faxes from ' . $from . '.', $then('Then ')],
+            ],
+            'pages' => [
+                'The fax machines connected, but the pages didn\'t get through. The receiving machine may be out of paper or having trouble.',
+                'The pages didn\'t get through.',
+                [$resend . ' It often works on the second try.', 'If it fails again, call the recipient to check their fax machine.'],
+            ],
+            'dropped' => [
+                'The call dropped before the whole fax got through.',
+                'The call dropped partway through.',
+                [$resend . ' This is usually a one-off.', 'If it keeps failing on this number, call the recipient to check their fax machine.'],
+            ],
+            'network' => [
+                'A phone network problem stopped the call. It wasn\'t anything on your side.',
+                'A phone network problem stopped the call.',
+                [$then('Wait a few minutes, then ')],
+            ],
+            'lost' => [
+                'The portal handed this fax to Skyetel, but Skyetel never reported back on it. It may or may not have reached them.',
+                'Skyetel never reported on this fax.',
+                ['Ask the recipient whether it arrived before sending it again, so they don\'t get it twice.', $then('If it didn\'t, ')],
+            ],
+            default => [
+                'The fax didn\'t go through.' . ($reason !== '' ? ' Skyetel\'s reason: "' . $reason . '".' : ''),
+                'It didn\'t go through' . ($reason !== '' ? ' (Skyetel: "' . $reason . '").' : '.'),
+                [$resend],
+            ],
+        };
+        if ($machine) {
+            $what .= ' Your fax machine can\'t tell when this happens, because it hands faxes to Skyetel and prints its own confirmation. Check here for the real result.';
+        }
+        $steps[] = 'If faxes keep failing, ' . supportContact() . '.';
+        return $help('danger', 'This fax didn\'t go through', $what, $steps, $short . ' Open it to see what to do.');
+    }
+
+    if ($status === 'sending') {
+        $left = (int) ($fax['fax_skyetel_retries_left'] ?? 0);
+        if (!empty($fax['fax_skyetel_error']) && $left > 0) {
+            $why = rtrim(match (faxCause($fax)) {
+                'busy' => 'the line was busy',
+                'noanswer' => 'no fax machine answered',
+                'dropped' => 'the call dropped',
+                'pages' => 'the pages didn\'t get through',
+                'network' => 'of a phone network problem',
+                default => 'of a problem (' . $fax['fax_skyetel_error'] . ')',
+            });
+            return $help(
+                'warning',
+                'Trying again',
+                'The last try didn\'t go through because ' . $why . '. Skyetel tries again by itself, ' . $left . ' more ' . ($left === 1 ? 'time' : 'times') . '.',
+                ['Nothing to do yet. This page shows the result once it\'s delivered, or once Skyetel stops trying.'],
+                'Didn\'t go through yet because ' . $why . '. Skyetel tries again by itself, ' . $left . ' more ' . ($left === 1 ? 'time' : 'times') . '.'
+            );
+        }
+        if (!isMachineHandoff($fax) && strtotime((string) $fax['fax_time']) < time() - 1800) {
+            return $help(
+                'warning',
+                'Taking longer than usual',
+                'Skyetel hasn\'t started sending this fax yet. Faxes normally start within a minute or two.',
+                [
+                    'Give it a little longer. Don\'t send it again yet, or they may get it twice.',
+                    'If it\'s still waiting an hour after it was sent, ' . supportContact() . '.',
+                ],
+                'Skyetel hasn\'t started sending this yet.'
+            );
+        }
+    }
+    return null;
+}
+
+/** **bold** in help text, everything else escaped */
+function helpText(string $text): string
+{
+    return preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', e($text));
+}
+
+/** The help box for the fax page */
+function faxHelpBox(array $help, bool $admin): string
+{
+    $icon = match ($help['tone']) {
+        'danger' => 'bi-x-octagon',
+        'warning' => 'bi-exclamation-triangle',
+        'secondary' => 'bi-arrow-repeat',
+        default => 'bi-info-circle',
+    };
+    $html = '<div class="alert alert-' . e($help['tone']) . ' fax-help" role="status"><div class="d-flex gap-3">'
+        . '<i class="bi ' . $icon . ' fs-4 lh-1"></i><div class="flex-grow-1">'
+        . '<div class="fw-semibold mb-1">' . e($help['title']) . '</div>'
+        . '<p class="mb-2">' . helpText($help['what']) . '</p>';
+    if ($help['steps']) {
+        $html .= '<div class="small fw-semibold text-uppercase opacity-75 mb-1">What to do</div><ol class="mb-2 ps-3">';
+        foreach ($help['steps'] as $s) {
+            $html .= '<li>' . helpText($s) . '</li>';
+        }
+        $html .= '</ol>';
+    }
+    if ($help['link']) {
+        $html .= '<a class="alert-link" href="' . e($help['link'][0]) . '">' . e($help['link'][1]) . '</a>';
+    } elseif ($help['steps']) {
+        $html .= '<a class="small alert-link" href="/help.php">More help with faxes</a>';
+    }
+    if ($admin && $help['raw'] !== '') {
+        $html .= '<div class="small mt-2 opacity-75">Skyetel said: ' . e($help['raw']) . '</div>';
+    }
+    return $html . '</div></div></div>';
+}

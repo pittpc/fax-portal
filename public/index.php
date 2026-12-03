@@ -70,7 +70,9 @@ if ($admin) {
             (SELECT COUNT(*) FROM users WHERE user_disabled_at IS NULL AND user_client_id IS NOT NULL) AS users,
             (SELECT COUNT(*) FROM faxes WHERE fax_client_id IS NULL AND fax_deleted_at IS NULL) AS unassigned,
             (SELECT COUNT(*) FROM faxes WHERE fax_file IS NULL AND fax_purged_at IS NULL AND fax_deleted_at IS NULL AND fax_download_attempts >= 10) AS download_failed,
-            (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'out' AND fax_status = 'sending' AND fax_deleted_at IS NULL AND fax_client_id IS NOT NULL AND fax_time < NOW() - INTERVAL 1 HOUR) AS stuck"
+            (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'out' AND fax_status = 'sending' AND fax_deleted_at IS NULL AND fax_client_id IS NOT NULL AND fax_time < NOW() - INTERVAL 1 HOUR) AS stuck,
+            (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'out' AND fax_status = 'failed' AND fax_skyetel_detail LIKE 'Submitted by%' AND fax_resent_fax_id IS NULL
+                AND fax_deleted_at IS NULL AND fax_client_id IS NOT NULL AND fax_time >= NOW() - INTERVAL 7 DAY) AS unsent"
     );
     $counts = array_map('intval', $counts);
 
@@ -89,6 +91,10 @@ if ($admin) {
     }
     if ($pending = count(pendingSchemaUpdates())) {
         $attention[] = ['danger', 'bi-database-exclamation', $pending . ' database update' . ($pending === 1 ? ' is' : 's are') . ' waiting.', '/admin/system.php', 'System status'];
+    }
+    if ($counts['unsent']) {
+        $attention[] = ['danger', 'bi-printer', $counts['unsent'] . ' fax' . ($counts['unsent'] === 1 ? '' : 'es') . ' from fax machines ' . ($counts['unsent'] === 1 ? 'wasn\'t' : 'weren\'t')
+            . ' sent on by Skyetel in the last 7 days. The office may think ' . ($counts['unsent'] === 1 ? 'it' : 'they') . ' went through.', '/inbox.php?box=sent&status=failed&date=7d', 'View'];
     }
     if ($counts['stuck']) {
         $attention[] = ['warning', 'bi-hourglass-split', $counts['stuck'] . ' fax' . ($counts['stuck'] === 1 ? ' has' : 'es have') . ' been sending for over an hour.', '/inbox.php?box=sent&status=sending', 'View'];
@@ -110,6 +116,15 @@ if ($admin) {
     );
     $recentIn = all("$faxSelect WHERE $base AND f.fax_direction = 'in' ORDER BY f.fax_time DESC, f.fax_id DESC LIMIT 5", $scopeParams);
     $recentOut = all("$faxSelect WHERE $base AND f.fax_direction = 'out' ORDER BY f.fax_time DESC, f.fax_id DESC LIMIT 5", $scopeParams);
+
+    // Faxes from the fax machine that Skyetel never sent on: the machine printed a confirmation, so nobody knows
+    $unsent = all(
+        "SELECT f.fax_id, f.fax_to, f.fax_time FROM faxes f
+         WHERE $base AND f.fax_direction = 'out' AND f.fax_status = 'failed' AND f.fax_skyetel_detail LIKE 'Submitted by%'
+           AND f.fax_resent_fax_id IS NULL AND f.fax_time >= NOW() - INTERVAL 7 DAY
+         ORDER BY f.fax_time DESC",
+        $scopeParams
+    );
 
     $numbers = userNumbers($user);
     $perNumber = [];
@@ -282,6 +297,23 @@ pageHeader('Dashboard', 'dashboard');
         </div>
     </div>
 </div>
+<?php if (!$admin && $unsent): ?>
+    <div class="alert alert-danger d-flex gap-3 align-items-start">
+        <i class="bi bi-printer fs-4 lh-1"></i>
+        <div>
+            <?php if (count($unsent) === 1): ?>
+                <strong>A fax from your fax machine wasn't sent.</strong>
+                Skyetel took your fax to <?= e(formatPhone($unsent[0]['fax_to'])) ?> <?= e(whenText($unsent[0]['fax_time'])) ?> but never sent it on.
+                Your machine may have printed a confirmation anyway.
+                <a class="alert-link" href="/fax.php?id=<?= (int) $unsent[0]['fax_id'] ?>">Open it to send it again</a>
+            <?php else: ?>
+                <strong><?= count($unsent) ?> faxes from your fax machine weren't sent</strong> in the last 7 days.
+                Skyetel took them from the machine but never sent them on. Your machine may have printed confirmations anyway.
+                <a class="alert-link" href="/inbox.php?box=sent&amp;status=failed&amp;date=7d">See them and send them again</a>
+            <?php endif; ?>
+        </div>
+    </div>
+<?php endif; ?>
 <?php if (!$admin && retentionDays()): ?>
     <p class="small text-body-secondary mb-3"><i class="bi bi-clock-history me-1"></i><?= e(retentionNotice()) ?></p>
 <?php endif; ?>

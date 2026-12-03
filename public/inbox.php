@@ -278,7 +278,7 @@ pageHeader($titles[$box], $box);
                             <td class="text-end"><?= $f['fax_pages'] ? (int) $f['fax_pages'] : '' ?></td>
                             <td><?= faxStatusBadge($f) ?></td>
                             <td class="text-nowrap" title="<?= e(fmtDate($f['fax_time'])) ?>"><?= e(fmtDateShort($f['fax_time'])) ?></td>
-                            <td class="small"><?= e($f['sent_by_name'] ?? 'Outside the portal') ?></td>
+                            <td class="small"><?= e($f['sent_by_name'] ?? faxSourceLabel($f)) ?></td>
                         <?php elseif ($box === 'all'):
                             $in = $f['fax_direction'] === 'in';
                             $sub = $in ? [] : array_filter([$f['fax_recipient_name'], $f['fax_subject']]);
@@ -307,7 +307,7 @@ pageHeader($titles[$box], $box);
                             <td class="text-nowrap" title="<?= e(fmtDate($f['fax_time'])) ?>"><?= e(fmtDateShort($f['fax_time'])) ?></td>
                         <?php endif; ?>
                         <td class="text-end text-nowrap">
-                            <?php if ($f['fax_direction'] === 'out' && $f['fax_status'] === 'failed' && $box !== 'unassigned' && !faxResendBlocker($f, $myNumberIds)): ?>
+                            <?php if ($f['fax_direction'] === 'out' && $f['fax_status'] === 'failed' && empty($f['fax_resent_fax_id']) && $box !== 'unassigned' && !faxResendBlocker($f, $myNumberIds)): ?>
                                 <form method="post" action="/fax.php" class="d-inline" data-confirm="Send this fax to <?= e(formatPhone($f['fax_to'])) ?> again?">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="id" value="<?= (int) $f['fax_id'] ?>">

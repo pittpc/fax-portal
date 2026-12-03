@@ -68,6 +68,8 @@ CREATE TABLE faxes (
     fax_file VARCHAR(255) NULL,
     fax_file_size INT UNSIGNED NULL,
     fax_sent_by_user_id INT UNSIGNED NULL,
+    fax_via_machine TINYINT(1) NOT NULL DEFAULT 0,
+    fax_resent_fax_id INT UNSIGNED NULL,
     fax_time DATETIME NOT NULL,
     fax_read_at DATETIME NULL,
     fax_read_by_user_id INT UNSIGNED NULL,
@@ -142,4 +144,4 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- This file already includes every update in sql/updates/ up to this number
-INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '2');
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '3');

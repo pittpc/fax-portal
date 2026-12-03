@@ -51,6 +51,10 @@ if (isPost()) {
             'subject' => (string) $fax['fax_subject'],
         ]);
         removeDir($dir);
+        if (!$result['error'] && $fax['fax_status'] === 'failed') {
+            // The failed fax points to the one that replaced it (shows as Sent again, and leaves the dashboard warnings)
+            q('UPDATE faxes SET fax_resent_fax_id = ? WHERE fax_id = ?', [$result['fax_id'], $fax['fax_id']]);
+        }
         flash($result['error'] ? 'error' : 'success', $result['error'] ? 'The fax couldn\'t be sent: ' . $result['error'] : 'Sending it again. You\'ll get an email when it\'s delivered.');
         redirect('/fax.php?id=' . $result['fax_id']);
     }
@@ -131,9 +135,8 @@ pageHeader($title, $box);
     </div>
 </div>
 
-<?php if (!$incoming && $fax['fax_status'] === 'failed'): ?>
-    <div class="alert alert-danger"><strong>This fax didn't go through.</strong>
-        <?= e($fax['fax_skyetel_error'] ?: ($fax['fax_skyetel_detail'] ?: 'No reason was given.')) ?></div>
+<?php if ($help = faxHelp($fax, $resendBlocker)): ?>
+    <?= faxHelpBox($help, $admin) ?>
 <?php endif; ?>
 
 <div class="row g-3">
@@ -162,6 +165,8 @@ pageHeader($title, $box);
                         Getting a copy of this fax from Skyetel. Check back in a minute.
                     <?php elseif ($fax['fax_status'] === 'sending' && !$fax['fax_sent_by_user_id']): ?>
                         This fax is still being sent. A copy shows up here once it's delivered or fails.
+                    <?php elseif (faxNotSent($fax) && (int) $fax['fax_download_attempts'] < 10): ?>
+                        Getting a copy of this fax from Skyetel so it can be sent again. Check back in a minute.
                     <?php else: ?>
                         No copy of this fax is stored here, so it can't be opened or sent again.
                         <?php if ($admin && $fax['fax_download_error']): ?>
@@ -203,7 +208,7 @@ pageHeader($title, $box);
                     <?php endif; ?>
                     <?php if (!$incoming): ?>
                         <dt>Sent by</dt>
-                        <dd><?= e($fax['sent_by_name'] ?? 'Outside the portal') ?></dd>
+                        <dd><?= e($fax['sent_by_name'] ?? faxSourceLabel($fax)) ?></dd>
                     <?php endif; ?>
                     <?php if ($incoming && $readBy): ?>
                         <dt>First opened</dt>

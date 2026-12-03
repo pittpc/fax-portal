@@ -1,0 +1,113 @@
+<?php
+/*
+ * Help with faxes: plain-language troubleshooting for clients' staff (and PittPC staff helping them).
+ * The fax page links here from its "What to do" box.
+ */
+require dirname(__DIR__) . '/src/bootstrap.php';
+
+$user = requireLogin();
+$numbers = userNumbers($user);
+$fromEmail = (string) config('mail.from_email', '');
+
+$sections = [
+    'not-sent' => [
+        'bi-printer', 'A fax from the fax machine says Not sent',
+        '<p>Your fax machine sends through a small fax box (an adapter the machine\'s phone cord plugs into). The fax box hands each fax to Skyetel, our fax carrier, and Skyetel sends it on to the recipient. <strong>Not sent</strong> means Skyetel took the fax but never sent it on.</p>'
+        . '<p>The fax machine can\'t see this. It prints its confirmation as soon as Skyetel takes the fax, so a confirmation page doesn\'t mean the fax was delivered. This portal shows the real result.</p>',
+        [
+            'Open the fax and press **Send again**. It sends the copy your machine handed over, so there\'s no need to go back to the machine. The fax page then shows whether it\'s delivered.',
+            'The problem happened after the fax left your office, so restarting the fax machine or the fax box won\'t fix this one.',
+            'If it happens more than once, ' . supportContact() . ' so it can be taken up with Skyetel.',
+        ],
+    ],
+    'failed' => [
+        'bi-x-octagon', 'A fax says Failed',
+        '<p>Open the fax: the box at the top says what happened and what to do. The most common reasons:</p>'
+        . '<div class="table-responsive"><table class="table table-sm mb-3"><tbody>'
+        . '<tr><th class="text-nowrap">The line was busy</th><td>Wait a few minutes and send it again.</td></tr>'
+        . '<tr><th class="text-nowrap">No fax machine answered</th><td>The number may be their phone line, not their fax. Call it from a phone: a fax line answers with high-pitched tones.</td></tr>'
+        . '<tr><th class="text-nowrap">Not in service</th><td>Check the fax number with the recipient, then use <strong>Forward</strong> to send the same pages to the right number.</td></tr>'
+        . '<tr><th class="text-nowrap">Refused the call</th><td>Some offices block numbers they don\'t know. Call them and ask them to accept faxes from your number.</td></tr>'
+        . '<tr><th class="text-nowrap">Pages didn\'t get through, or the call dropped</th><td>Send it again. If it fails again, their machine may be out of paper or need attention, so give them a call.</td></tr>'
+        . '</tbody></table></div>'
+        . '<p class="mb-0">Faxes from your fax machine that fail show up here too, with a <strong>Send again</strong> button, even though the machine itself printed a confirmation.</p>',
+        [],
+    ],
+    'machine' => [
+        'bi-tools', 'The fax machine shows an error, or its fax doesn\'t show up here',
+        '<p>Faxes sent from the machine normally appear under <a href="/inbox.php?box=sent">Sent</a> within a minute or two, marked <strong>Fax machine</strong>. If one doesn\'t, the machine didn\'t manage to hand it over. Work through these in order, trying a short test fax after each:</p>',
+        [
+            'Look at the machine\'s screen, or the report it printed. "Busy" or "No answer" there means the call itself didn\'t connect: just send it again.',
+            'Check the fax box has power and its lights are on. It\'s the small box the fax machine\'s phone cord plugs into, usually near the machine or the network jack.',
+            'Restart the fax box: unplug its power for 30 seconds, plug it back in, and wait about 2 minutes for its lights to settle.',
+            'Restart the fax machine or copier.',
+            'Check the phone cord between the fax machine and the fax box is pushed in firmly at both ends, and isn\'t running through a splitter.',
+            'Check the machine\'s fax sending speed is set to **14,400** (sometimes called V.17) or lower. Faster speeds don\'t work through the fax box. On copiers this is usually under the fax or transmission settings.',
+            'Still not working? Scan the document to PDF and send it from **Send a fax** here, then ' . supportContact() . '.',
+        ],
+    ],
+    'not-arrived' => [
+        'bi-inbox', 'You\'re waiting for a fax that hasn\'t arrived',
+        '',
+        [
+            'Check <a href="/inbox.php">Received</a>. If you\'re searching, set the date to <strong>Any time</strong>.',
+            $numbers
+                ? 'Make sure the sender is using your fax number: ' . implode(', ', array_map(fn ($n) => formatPhone($n['number_digits']) . ($n['number_label'] ? ' (' . $n['number_label'] . ')' : ''), $numbers)) . '.'
+                : 'Make sure the sender has the right fax number.',
+            'A fax marked **Not received** means someone tried but it didn\'t come through. Ask them to send it again.',
+            'Ask the sender to check their machine\'s confirmation report. If it says the fax went through, ' . supportContact() . ' with their number and the time they sent it.',
+        ],
+    ],
+    'email' => [
+        'bi-envelope', 'You\'re not getting emails about faxes',
+        '',
+        [
+            'Check your alert settings under <a href="/account.php">My account</a>.',
+            $fromEmail !== '' ? 'Look in your spam or junk folder, and add ' . $fromEmail . ' to your contacts so the emails go to your inbox.' : 'Look in your spam or junk folder.',
+            'Faxes always show up here even when an email doesn\'t arrive.',
+        ],
+    ],
+];
+
+pageHeader('Help with faxes', 'help');
+?>
+<h1 class="h3 mb-1">Help with faxes</h1>
+<p class="text-body-secondary mb-4">What to do when a fax doesn't go as planned.</p>
+
+<div class="row g-4">
+    <div class="col-lg-3">
+        <nav class="list-group help-nav">
+            <?php foreach ($sections as $id => [$icon, $title]): ?>
+                <a class="list-group-item list-group-item-action" href="#<?= e($id) ?>"><i class="bi <?= e($icon) ?> me-2"></i><?= e($title) ?></a>
+            <?php endforeach; ?>
+        </nav>
+    </div>
+    <div class="col-lg-9">
+        <?php foreach ($sections as $id => [$icon, $title, $intro, $steps]): ?>
+            <section class="card mb-3 help-section" id="<?= e($id) ?>">
+                <div class="card-header fw-semibold"><i class="bi <?= e($icon) ?> me-2"></i><?= e($title) ?></div>
+                <div class="card-body">
+                    <?= $intro ?>
+                    <?php if ($steps): ?>
+                        <ol class="mb-0 ps-3">
+                            <?php foreach ($steps as $s): ?>
+                                <li class="mb-2"><?= str_contains($s, '<a ') ? preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $s) : helpText($s) ?></li>
+                            <?php endforeach; ?>
+                        </ol>
+                    <?php endif; ?>
+                </div>
+            </section>
+        <?php endforeach; ?>
+        <div class="card">
+            <div class="card-body d-flex gap-3 align-items-start">
+                <i class="bi bi-life-preserver fs-4 lh-1 text-body-secondary"></i>
+                <div>
+                    <div class="fw-semibold">Still stuck?</div>
+                    <?= e(ucfirst(supportContact())) ?>. Have the fax number and the time of the fax handy.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<?php
+pageFooter();

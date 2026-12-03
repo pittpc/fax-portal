@@ -113,6 +113,7 @@ function pollFaxes(Skyetel $api): string
     }
 
     $merged = hideAtaHandoffs();
+    $unsent = markUnsentHandoffs();
 
     // Sent from here but never showed up at Skyetel
     $lost = q(
@@ -130,6 +131,9 @@ function pollFaxes(Skyetel $api): string
     }
     if ($merged) {
         $parts[] = $merged . ' fax machine hand-off' . ($merged === 1 ? '' : 's') . ' merged';
+    }
+    if ($unsent) {
+        $parts[] = $unsent . ' fax machine fax' . ($unsent === 1 ? '' : 'es') . ' not sent on by Skyetel';
     }
     if ($lost) {
         $parts[] = $lost . ' marked failed (no report)';
@@ -152,13 +156,15 @@ function faxesToRecheck(int $limit = 10): array
  * A fax sent from a fax machine through Skyetel's fax ATA comes back from the API as two records:
  * the machine handing it to Skyetel (fax_detail "Submitted by Faxback ATA", stays SCHEDULED for good)
  * and the delivery a few seconds later (same numbers, pages and file; carries the result and the cost).
- * Once the delivery record is here, the hand-off is hidden so each fax is one row. A hand-off with no
- * delivery stays listed as Queued, so a fax Skyetel never sent on still shows, and is flagged after an hour.
+ * Once the delivery record is here, the hand-off is hidden so each fax is one row, and the delivery is
+ * marked as sent from the fax machine. A hand-off with no delivery after MACHINE_HANDOFF_TIMEOUT_MINUTES
+ * is marked failed, which shows as Not sent with what to do (faxHelp()). If the delivery turns up later
+ * after all, the hand-off is hidden then.
  */
 function hideAtaHandoffs(): int
 {
-    return q(
-        "UPDATE faxes h
+    $pairs = all(
+        "SELECT h.fax_id, h.fax_file, d.fax_id AS delivery_id FROM faxes h
          JOIN faxes d ON d.fax_id <> h.fax_id
             AND d.fax_direction = 'out' AND d.fax_sent_by_user_id IS NULL AND d.fax_deleted_at IS NULL
             AND (d.fax_skyetel_detail IS NULL OR d.fax_skyetel_detail NOT LIKE 'Submitted by%')
@@ -166,9 +172,31 @@ function hideAtaHandoffs(): int
             AND (d.fax_pages = h.fax_pages OR d.fax_pages IS NULL OR h.fax_pages IS NULL)
             AND d.fax_skyetel_id > h.fax_skyetel_id
             AND d.fax_time BETWEEN h.fax_time AND h.fax_time + INTERVAL 30 MINUTE
-         SET h.fax_deleted_at = NOW(), h.fax_updated_at = NOW()
          WHERE h.fax_direction = 'out' AND h.fax_sent_by_user_id IS NULL AND h.fax_deleted_at IS NULL
            AND h.fax_skyetel_detail LIKE 'Submitted by%'"
+    );
+    $hidden = [];
+    foreach ($pairs as $p) {
+        q('UPDATE faxes SET fax_via_machine = 1 WHERE fax_id = ?', [$p['delivery_id']]);
+        if (isset($hidden[$p['fax_id']])) {
+            continue;
+        }
+        $hidden[$p['fax_id']] = true;
+        if ($p['fax_file'] && is_file(storagePath($p['fax_file']))) {
+            @unlink(storagePath($p['fax_file']));
+        }
+        q('UPDATE faxes SET fax_deleted_at = NOW(), fax_file = NULL, fax_via_machine = 1, fax_updated_at = NOW() WHERE fax_id = ?', [$p['fax_id']]);
+    }
+    return count($hidden);
+}
+
+/** Fax machine hand-offs Skyetel never sent on: marked failed (shown as Not sent), which also fetches the PDF for Send again */
+function markUnsentHandoffs(): int
+{
+    return q(
+        "UPDATE faxes SET fax_status = 'failed', fax_via_machine = 1, fax_updated_at = NOW()
+         WHERE fax_direction = 'out' AND fax_status = 'sending' AND fax_deleted_at IS NULL AND fax_sent_by_user_id IS NULL
+           AND fax_skyetel_detail LIKE 'Submitted by%' AND fax_time < NOW() - INTERVAL " . MACHINE_HANDOFF_TIMEOUT_MINUTES . ' MINUTE'
     )->rowCount();
 }
 
@@ -311,12 +339,12 @@ function sendFaxNotifications(): string
         if ($fax['fax_subject']) {
             $details['Subject'] = $fax['fax_subject'];
         }
-        if (!$ok) {
-            $details['Reason'] = $fax['fax_skyetel_error'] ?: ($fax['fax_skyetel_detail'] ?: 'Not given');
-        }
+        $help = $ok ? null : faxHelp($fax);
         $html = '<p>Hi ' . e($fax['user_name']) . ',</p>'
-            . '<p>' . ($ok ? 'Your fax was delivered.' : 'Your fax didn\'t go through.') . '</p>'
+            . '<p>' . ($ok ? 'Your fax was delivered.' : 'Your fax didn\'t go through. ' . helpText($help ? $help['what'] : '')) . '</p>'
             . emailDetails($details)
+            . ($help && $help['steps'] ? '<p style="margin:16px 0 4px;font-weight:600">What to do</p><ol style="margin:0;padding-left:20px">'
+                . implode('', array_map(fn ($st) => '<li style="margin:4px 0">' . helpText($st) . '</li>', $help['steps'])) . '</ol>' : '')
             . emailButton(absUrl('fax.php', ['id' => $fax['fax_id']]), $ok ? 'View the fax' : 'View it and send again')
             . emailKeptLine($fax);
         $subject = $ok ? 'Fax delivered to ' . formatPhone($fax['fax_to']) : 'Fax to ' . formatPhone($fax['fax_to']) . ' didn\'t go through';

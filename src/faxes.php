@@ -21,7 +21,13 @@ function faxStatus(array $fax): array
         case 'receiving':
             return ['Receiving', 'text-bg-info'];
         case 'failed':
-            return [$fax['fax_direction'] === 'in' ? 'Not received' : 'Failed', 'text-bg-danger'];
+            if ($fax['fax_direction'] === 'in') {
+                return ['Not received', 'text-bg-danger'];
+            }
+            if (!empty($fax['fax_resent_fax_id'])) {
+                return ['Sent again', 'text-bg-secondary'];
+            }
+            return [faxNotSent($fax) ? 'Not sent' : 'Failed', 'text-bg-danger'];
         default:
             if (!empty($fax['fax_skyetel_error']) && (int) $fax['fax_skyetel_retries_left'] > 0) {
                 return ['Retrying', 'text-bg-warning'];
@@ -33,11 +39,12 @@ function faxStatus(array $fax): array
     }
 }
 
-/** Badge for lists. Failed and retrying faxes show the reason on hover. */
+/** Badge for lists. Faxes with a problem say what happened on hover (faxHelp()). */
 function faxStatusBadge(array $fax): string
 {
     [$label, $class] = faxStatus($fax);
-    $reason = faxProblem($fax);
+    $help = faxHelp($fax);
+    $reason = $help ? $help['short'] : faxProblem($fax);
     if ($reason === null) {
         return '<span class="badge ' . $class . '">' . e($label) . '</span>';
     }
@@ -363,6 +370,10 @@ function syncSkyetelRecord(array $rec, bool $quiet = false): string
 
     if ($fax) {
         $fields['fax_status'] = statusFromSkyetel($fax['fax_direction'], $rec);
+        // A fax machine's hand-off stays SCHEDULED at Skyetel for good; Not sent (hideAtaHandoffs) is ours to keep
+        if ($fax['fax_status'] === 'failed' && $fields['fax_status'] === 'sending' && isMachineHandoff(['fax_skyetel_detail' => $rec['fax_detail'] ?? ''])) {
+            $fields['fax_status'] = 'failed';
+        }
         if ($pages && ($fax['fax_direction'] === 'in' || !$fax['fax_pages'])) {
             $fields['fax_pages'] = $pages;
         }
@@ -404,6 +415,7 @@ function syncSkyetelRecord(array $rec, bool $quiet = false): string
         'fax_from' => mb_substr($from, 0, 20),
         'fax_to' => mb_substr($to, 0, 20),
         'fax_pages' => $pages,
+        'fax_via_machine' => $direction === 'out' && isMachineHandoff(['fax_skyetel_detail' => $rec['fax_detail'] ?? '']) ? 1 : 0,
         'fax_time' => $time,
         'fax_notified_at' => ($quiet || $stale) ? now() : null,
         'fax_created_at' => now(),
