@@ -12,12 +12,12 @@ $fromEmail = (string) config('mail.from_email', '');
 $sections = [
     'not-sent' => [
         'bi-printer', 'A fax from the fax machine says Not sent',
-        '<p>Your fax machine sends through a small fax box (an adapter the machine\'s phone cord plugs into). The fax box hands each fax to Skyetel, our fax carrier, and Skyetel sends it on to the recipient. <strong>Not sent</strong> means Skyetel took the fax but never sent it on.</p>'
-        . '<p>The fax machine can\'t see this. It prints its confirmation as soon as Skyetel takes the fax, so a confirmation page doesn\'t mean the fax was delivered. This portal shows the real result.</p>',
+        '<p>Your fax machine sends through a small fax box (an adapter the machine\'s phone cord plugs into). The fax box hands each fax to our fax service, which sends it on to the recipient. <strong>Not sent</strong> means the fax service took the fax but never sent it on.</p>'
+        . '<p>The fax machine can\'t see this. It prints its confirmation as soon as the fax service takes the fax, so a confirmation page doesn\'t mean the fax was delivered. This portal shows the real result.</p>',
         [
             'Open the fax and press **Send again**. It sends the copy your machine handed over, so there\'s no need to go back to the machine. The fax page then shows whether it\'s delivered.',
             'The problem happened after the fax left your office, so restarting the fax machine or the fax box won\'t fix this one.',
-            'If it happens more than once, ' . supportContact() . ' so it can be taken up with Skyetel.',
+            'If it happens more than once, ' . supportContact() . ' so we can look into it.',
         ],
     ],
     'failed' => [

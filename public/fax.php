@@ -55,7 +55,7 @@ if (isPost()) {
             // The failed fax points to the one that replaced it (shows as Sent again, and leaves the dashboard warnings)
             q('UPDATE faxes SET fax_resent_fax_id = ? WHERE fax_id = ?', [$result['fax_id'], $fax['fax_id']]);
         }
-        flash($result['error'] ? 'error' : 'success', $result['error'] ? 'The fax couldn\'t be sent: ' . $result['error'] : 'Sending it again. You\'ll get an email when it\'s delivered.');
+        flash($result['error'] ? 'error' : 'success', $result['error'] ? 'The fax couldn\'t be sent: ' . ($admin ? $result['error'] : carrierless($result['error'])) : 'Sending it again. You\'ll get an email when it\'s delivered.');
         redirect('/fax.php?id=' . $result['fax_id']);
     }
 
@@ -165,11 +165,11 @@ pageHeader($title, $box);
                     <?php elseif ($incoming): ?>
                         This fax is still coming in.
                     <?php elseif ($fax['fax_skyetel_id'] && (int) $fax['fax_download_attempts'] < 10 && in_array($fax['fax_status'], ['delivered', 'failed'], true)): ?>
-                        Getting a copy of this fax from Skyetel. Check back in a minute.
+                        Getting a copy of this fax from the fax service. Check back in a minute.
                     <?php elseif ($fax['fax_status'] === 'sending' && !$fax['fax_sent_by_user_id']): ?>
                         This fax is still being sent. A copy shows up here once it's delivered or fails.
                     <?php elseif (faxNotSent($fax) && (int) $fax['fax_download_attempts'] < 10): ?>
-                        Getting a copy of this fax from Skyetel so it can be sent again. Check back in a minute.
+                        Getting a copy of this fax from the fax service so it can be sent again. Check back in a minute.
                     <?php else: ?>
                         No copy of this fax is stored here, so it can't be opened or sent again.
                         <?php if ($admin && $fax['fax_download_error']): ?>

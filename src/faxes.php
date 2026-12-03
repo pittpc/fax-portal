@@ -282,7 +282,7 @@ function faxResendBlocker(array $fax, array $allowedNumberIds): ?string
             return 'Its document was removed on ' . date('M j, Y', strtotime($fax['fax_purged_at'])) . ', so it can\'t be sent again. Send it as a new fax.';
         }
         if ($fax['fax_skyetel_id'] && (int) $fax['fax_download_attempts'] < 10 && in_array($fax['fax_status'], ['delivered', 'failed'], true)) {
-            return 'Still getting a copy of this fax from Skyetel. Try again in a few minutes.';
+            return 'Still getting a copy of this fax from the fax service. Try again in a few minutes.';
         }
         return 'No copy of this fax is stored here, so it can\'t be sent again. Send it as a new fax.';
     }

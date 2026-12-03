@@ -307,5 +307,77 @@ $clientOptions = function () use ($clients, $clientFilter) {
         </form>
     </div>
 </div>
+<?php // Admin only, so it lives here rather than in the shared app.js that anyone can load ?>
+<script>
+(function () {
+    'use strict';
+
+    // Admin numbers: pick from the numbers on the Skyetel account
+    var addNumberModal = document.getElementById('addNumberModal');
+    if (addNumberModal) {
+        var select = document.getElementById('skyetelNumber');
+        var help = document.getElementById('skyetelNumberHelp');
+        var form = document.getElementById('addNumberForm');
+        var manualWrap = document.getElementById('manualNumberWrap');
+        var enableWrap = document.getElementById('enableFaxWrap');
+        var mfaxWarning = document.getElementById('mfaxWarning');
+        var loaded = false;
+        var byValue = {};
+
+        var showManual = function (on) {
+            manualWrap.classList.toggle('d-none', !on);
+        };
+
+        select.addEventListener('change', function () {
+            var n = byValue[select.value];
+            form.elements.skyetel_id.value = n ? n.id : '';
+            form.elements.digits.value = n ? n.digits : '';
+            enableWrap.classList.toggle('d-none', !n || n.fax || n.mfax);
+            mfaxWarning.classList.toggle('d-none', !n || !n.mfax);
+            showManual(select.value === 'manual');
+            if (n && !form.elements.number_label.value && n.note) {
+                form.elements.number_label.value = n.note.substring(0, 100);
+            }
+        });
+
+        addNumberModal.addEventListener('show.bs.modal', function () {
+            if (loaded) {
+                return;
+            }
+            loaded = true;
+            fetch('/admin/skyetel_numbers.php', { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    select.innerHTML = '';
+                    if (data.error) {
+                        throw new Error(data.error);
+                    }
+                    var first = document.createElement('option');
+                    first.value = '';
+                    first.textContent = 'Choose a number';
+                    select.appendChild(first);
+                    data.numbers.forEach(function (n, i) {
+                        var o = document.createElement('option');
+                        o.value = 'n' + i;
+                        o.textContent = n.display + (n.note ? ' - ' + n.note : '') + (n.added ? ' (already set up)' : (n.fax ? ' (Skyetel fax on)' : (n.mfax ? ' (mFax)' : ' (voice)')));
+                        o.disabled = n.added;
+                        byValue[o.value] = n;
+                        select.appendChild(o);
+                    });
+                    var manual = document.createElement('option');
+                    manual.value = 'manual';
+                    manual.textContent = 'Type a number instead';
+                    select.appendChild(manual);
+                })
+                .catch(function (err) {
+                    select.innerHTML = '<option value="manual">Couldn\'t load numbers from Skyetel</option>';
+                    help.textContent = err.message + ' You can still type the number.';
+                    help.classList.add('text-danger');
+                    showManual(true);
+                });
+        });
+    }
+})();
+</script>
 <?php
 pageFooter();

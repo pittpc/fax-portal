@@ -303,12 +303,12 @@ pageHeader('Dashboard', 'dashboard');
         <div>
             <?php if (count($unsent) === 1): ?>
                 <strong>A fax from your fax machine wasn't sent.</strong>
-                Skyetel took your fax to <?= e(formatPhone($unsent[0]['fax_to'])) ?> <?= e(whenText($unsent[0]['fax_time'])) ?> but never sent it on.
+                Our fax service took your fax to <?= e(formatPhone($unsent[0]['fax_to'])) ?> <?= e(whenText($unsent[0]['fax_time'])) ?> but never sent it on.
                 Your machine may have printed a confirmation anyway.
                 <a class="alert-link" href="/fax.php?id=<?= (int) $unsent[0]['fax_id'] ?>">Open it to send it again</a>
             <?php else: ?>
                 <strong><?= count($unsent) ?> faxes from your fax machine weren't sent</strong> in the last 7 days.
-                Skyetel took them from the machine but never sent them on. Your machine may have printed confirmations anyway.
+                Our fax service took them from the machine but never sent them on. Your machine may have printed confirmations anyway.
                 <a class="alert-link" href="/inbox.php?box=sent&amp;status=failed&amp;date=7d">See them and send them again</a>
             <?php endif; ?>
         </div>

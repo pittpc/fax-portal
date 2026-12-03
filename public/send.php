@@ -51,7 +51,7 @@ if (postTooLarge()) {
             removeDir($fax['work_dir']);
         }
         if ($result['error']) {
-            flash('error', 'The fax couldn\'t be sent: ' . $result['error']);
+            flash('error', 'The fax couldn\'t be sent: ' . (isAdmin($user) ? $result['error'] : carrierless($result['error'])));
         } else {
             flash('success', 'Your fax to ' . formatPhone($fax['to']) . ' is on its way (' . $fax['pages'] . ' page' . ($fax['pages'] === 1 ? '' : 's') . '). You\'ll get an email when it\'s delivered.');
         }
