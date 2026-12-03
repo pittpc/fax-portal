@@ -124,7 +124,7 @@ src/                  bootstrap, db, auth, Skyetel client, PDF building, mail, p
 cron/poll.php         the every-minute job
 bin/create_admin.php  first admin / admin password reset
 bin/update_db.php     applies pending sql/updates/ files (settings.schema_version tracks the last one)
-lib/                  PHPMailer 6.10, FPDF 1.9
+lib/                  PHPMailer 7.3, FPDF 1.9
 storage/              fax PDFs and work folders (not web-reachable)
 tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 ```
