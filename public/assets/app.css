@@ -333,3 +333,22 @@ body.bare {
         top: 1rem;
     }
 }
+
+/* ---- Fax debug view */
+.debug-json {
+    max-height: 32rem;
+    overflow: auto;
+    font-size: .8rem;
+    background: #f6f8fb;
+    border: 1px solid #e3e7ee;
+    border-radius: .375rem;
+    padding: .75rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.debug-dl dt {
+    font-weight: 600;
+}
+.debug-dl dd {
+    word-break: break-word;
+}

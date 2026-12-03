@@ -103,7 +103,8 @@ pageHeader('Audit log', 'admin');
                         <td class="small"><?= e($r['client_name'] ?? '') ?></td>
                         <td class="small">
                             <?= e($r['log_details'] ?? '') ?>
-                            <?php if ($r['log_fax_id']): ?><a href="/fax.php?id=<?= (int) $r['log_fax_id'] ?>">fax #<?= (int) $r['log_fax_id'] ?></a><?php endif; ?>
+                            <?php if ($r['log_fax_id']): ?><a href="/fax.php?id=<?= (int) $r['log_fax_id'] ?>">fax #<?= (int) $r['log_fax_id'] ?></a>
+                                <a class="text-body-secondary ms-1" href="/admin/fax_debug.php?id=<?= (int) $r['log_fax_id'] ?>" title="Debug view"><i class="bi bi-bug"></i></a><?php endif; ?>
                         </td>
                         <td class="small text-body-secondary"><?= e($r['log_ip'] ?? '') ?></td>
                     </tr>

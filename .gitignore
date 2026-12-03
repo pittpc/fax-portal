@@ -1,4 +1,5 @@
 config.php
+*.patch
 /storage/faxes/*
 /storage/tmp/*
 /storage/poll.lock

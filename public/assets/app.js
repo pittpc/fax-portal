@@ -58,6 +58,33 @@
         }
     });
 
+    // Copy buttons: data-copy="#id" copies that element's text
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-copy]');
+        if (!btn) {
+            return;
+        }
+        var target = document.querySelector(btn.getAttribute('data-copy'));
+        var text = target ? target.textContent : '';
+        var done = function () {
+            var was = btn.innerHTML;
+            btn.textContent = 'Copied';
+            setTimeout(function () { btn.innerHTML = was; }, 1500);
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done);
+        } else {
+            var range = document.createRange();
+            range.selectNodeContents(target);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            document.execCommand('copy');
+            sel.removeAllRanges();
+            done();
+        }
+    });
+
     // Fax list date filter: a preset applies right away, "Pick dates" shows the from/to boxes
     var dateRange = document.getElementById('dateRange');
     if (dateRange) {

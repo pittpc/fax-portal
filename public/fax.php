@@ -122,6 +122,9 @@ pageHeader($title, $box);
                         </form>
                     </li>
                 <?php endif; ?>
+                <?php if ($admin): ?>
+                    <li><a class="dropdown-item" href="/admin/fax_debug.php?id=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-bug me-2"></i>Debug view</a></li>
+                <?php endif; ?>
                 <li>
                     <form method="post" action="/fax.php" data-confirm="Delete this fax from the portal? This can't be undone.">
                         <?= csrfField() ?>
@@ -223,7 +226,10 @@ pageHeader($title, $box);
         </div>
         <?php if ($admin): ?>
             <div class="card mt-3">
-                <div class="card-header small fw-semibold">Skyetel</div>
+                <div class="card-header small d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Skyetel</span>
+                    <a class="small" href="/admin/fax_debug.php?id=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-bug me-1"></i>Debug view</a>
+                </div>
                 <div class="card-body small">
                     <dl class="fax-details mb-0">
                         <dt>Fax id</dt><dd><?= e($fax['fax_skyetel_id'] ?? 'none yet') ?></dd>

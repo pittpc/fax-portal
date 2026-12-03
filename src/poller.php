@@ -217,30 +217,36 @@ function downloadPendingFaxes(Skyetel $api): string
     $done = 0;
     $failed = 0;
     foreach ($rows as $fax) {
-        $dir = makeTempDir();
-        try {
-            $tmp = $dir . '/fax.pdf';
-            $api->downloadFax((int) $fax['fax_skyetel_id'], $tmp);
-            $pages = pdfPageCount($tmp);
-            [$rel, $size] = storeFaxFile((int) $fax['fax_id'], $tmp);
-            q(
-                'UPDATE faxes SET fax_file = ?, fax_file_size = ?, fax_pages = IF(fax_pages IS NULL OR fax_pages = 0, ?, fax_pages),
-                    fax_download_error = NULL, fax_updated_at = NOW() WHERE fax_id = ?',
-                [$rel, $size, $pages ?: null, $fax['fax_id']]
-            );
-            $done++;
-        } catch (Throwable $e) {
-            q(
-                'UPDATE faxes SET fax_download_attempts = fax_download_attempts + 1, fax_download_error = ?, fax_updated_at = NOW() WHERE fax_id = ?',
-                [mb_substr($e->getMessage(), 0, 500), $fax['fax_id']]
-            );
-            $failed++;
-        } finally {
-            removeDir($dir);
-        }
+        fetchFaxFile($api, $fax) ? $done++ : $failed++;
     }
 
     return trim(($done ? $done . ' downloaded ' : '') . ($failed ? $failed . ' failed' : ''));
+}
+
+/** Downloads one fax's PDF from Skyetel and stores it. A failure is counted on the fax (fax_download_attempts) and returns false. */
+function fetchFaxFile(Skyetel $api, array $fax): bool
+{
+    $dir = makeTempDir();
+    try {
+        $tmp = $dir . '/fax.pdf';
+        $api->downloadFax((int) $fax['fax_skyetel_id'], $tmp);
+        $pages = pdfPageCount($tmp);
+        [$rel, $size] = storeFaxFile((int) $fax['fax_id'], $tmp);
+        q(
+            'UPDATE faxes SET fax_file = ?, fax_file_size = ?, fax_pages = IF(fax_pages IS NULL OR fax_pages = 0, ?, fax_pages),
+                fax_download_error = NULL, fax_updated_at = NOW() WHERE fax_id = ?',
+            [$rel, $size, $pages ?: null, $fax['fax_id']]
+        );
+        return true;
+    } catch (Throwable $e) {
+        q(
+            'UPDATE faxes SET fax_download_attempts = fax_download_attempts + 1, fax_download_error = ?, fax_updated_at = NOW() WHERE fax_id = ?',
+            [mb_substr($e->getMessage(), 0, 500), $fax['fax_id']]
+        );
+        return false;
+    } finally {
+        removeDir($dir);
+    }
 }
 
 /** Active users of a client who can see faxes on a number and want received-fax alerts */
