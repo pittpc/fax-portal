@@ -1,0 +1,197 @@
+<?php
+/*
+ * Admin: is everything working? Poller, Skyetel, email, server setup.
+ */
+require dirname(__DIR__, 2) . '/src/bootstrap.php';
+
+$me = requireAdmin();
+
+if (isPost()) {
+    csrfCheck();
+    $action = post('action');
+
+    if ($action === 'test_api') {
+        try {
+            $api = new Skyetel();
+            $faxes = $api->listFaxes(5, 0);
+            $numbers = $api->listPhoneNumbers();
+            $faxNumbers = count(array_filter($numbers, fn ($n) => !empty($n['vfax_enabled']) && $n['vfax_enabled'] !== '0'));
+            flash('success', 'Skyetel answered. ' . count($numbers) . ' numbers on the account, ' . $faxNumbers . ' routed to Skyetel fax. Latest fax id: ' . ($faxes[0]['id'] ?? 'none') . '.');
+        } catch (Throwable $e) {
+            flash('error', 'Skyetel test failed: ' . $e->getMessage());
+        }
+    }
+
+    if ($action === 'test_email') {
+        $ok = sendMail($me['user_email'], config('app_name') . ' test email', emailLayout('Test', '<p>Email from ' . e(config('app_name')) . ' is working.</p>'));
+        $ok ? flash('success', 'Test email sent to ' . $me['user_email'] . '.') : flash('error', 'The test email failed: ' . setting('mail_last_error', 'unknown error'));
+    }
+
+    if ($action === 'poll') {
+        $lock = fopen(storagePath('poll.lock'), 'c');
+        if ($lock && flock($lock, LOCK_EX | LOCK_NB)) {
+            $result = runPoll();
+            setSetting('poll_last_run', now());
+            setSetting('poll_last_error', $result['errors'] ? now() . ' ' . implode(' | ', $result['errors']) : null);
+            flock($lock, LOCK_UN);
+            if ($result['errors']) {
+                flash('error', 'Check finished with errors: ' . implode(' | ', $result['errors']));
+            } else {
+                flash('success', 'Checked Skyetel. ' . ($result['log'] ? implode('; ', $result['log']) : 'Nothing new.'));
+            }
+        } else {
+            flash('info', 'A check is running right now. Try again in a moment.');
+        }
+    }
+
+    redirect('/admin/system.php');
+}
+
+$lastRun = setting('poll_last_run');
+$lastError = setting('poll_last_error');
+$stale = !$lastRun || strtotime($lastRun) < time() - 300;
+$cronLine = '* * * * * php ' . APP_ROOT . '/cron/poll.php >/dev/null';
+
+$toBytes = function (string $v): int {
+    $v = trim($v);
+    $n = (int) $v;
+    return match (strtolower(substr($v, -1))) {
+        'g' => $n * 1073741824,
+        'm' => $n * 1048576,
+        'k' => $n * 1024,
+        default => $n,
+    };
+};
+$want = (int) config('max_upload_mb') * 1048576;
+$uploadOk = $toBytes((string) ini_get('upload_max_filesize')) >= $want && $toBytes((string) ini_get('post_max_size')) > $want;
+$storageOk = is_dir(storagePath('faxes')) && is_writable(storagePath('faxes'));
+
+$sofficeVersion = config('soffice_path') ? programVersion((string) config('soffice_path')) : null;
+// Visitor address: a proxy that sent X-Forwarded-For / X-Real-IP but isn't trusted means everyone looks like the proxy
+$remoteAddr = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+$seenAddr = clientIp();
+$proxyHeaders = trim(($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '') . ' ' . ($_SERVER['HTTP_X_REAL_IP'] ?? ''));
+$untrustedProxy = $proxyHeaders !== '' && $seenAddr === $remoteAddr && !ipInList($remoteAddr, trustedProxies());
+
+$proxyIsThisServer = ipInList($remoteAddr, array_filter(['127.0.0.0/8', '::1', (string) ($_SERVER['SERVER_ADDR'] ?? '')]));
+$proxyFix = $proxyIsThisServer
+    ? 'it\'s this server\'s own proxy, and trusting it is turned off. Turn it back on under Settings > Security.'
+    : 'a proxy on another machine. Add \'' . $remoteAddr . '\' to Proxies on other machines under Settings > Security.';
+
+$pendingUpdates = pendingSchemaUpdates();
+$checks = [
+    ['Visitor IP addresses', !$untrustedProxy, 'Every visitor shows up as ' . $remoteAddr . ', so the audit log and sign-in lockout can\'t tell people apart: ' . $proxyFix],
+    ['Database is up to date', !$pendingUpdates, count($pendingUpdates) . ' update' . (count($pendingUpdates) === 1 ? '' : 's') . ' waiting. Run: php ' . APP_ROOT . '/bin/update_db.php'],
+    ['Skyetel API keys', (new Skyetel())->configured(), 'Enter the API SID and secret under Settings > Skyetel.'],
+    ['qpdf (joins cover pages and documents)', qpdfBinary() !== null, function_exists('proc_open') ? 'Install it (apt install qpdf) and check qpdf_path in config.php.' : 'PHP\'s proc_open is turned off for this site. Remove it from disable_functions.'],
+    ['Office and TIFF files (LibreOffice)', $sofficeVersion !== null, config('soffice_path') ? 'soffice_path is set but LibreOffice won\'t run. Check the path, or clear soffice_path.' : 'Optional. Install LibreOffice and set soffice_path to accept Word, Excel and TIFF.'],
+    ['Fax storage is writable', $storageOk, storagePath('faxes') . ' must exist and be writable by PHP.'],
+    ['PHP upload limits fit ' . config('max_upload_mb') . ' MB', $uploadOk, 'upload_max_filesize is ' . ini_get('upload_max_filesize') . ', post_max_size is ' . ini_get('post_max_size') . '. Raise them in the PHP settings for this site.'],
+    ['Site address uses HTTPS', str_starts_with((string) config('base_url'), 'https://'), 'Set the portal address to its https:// address under Settings > General. Faxes may hold private information.'],
+];
+
+$stats = one(
+    "SELECT
+        (SELECT COUNT(*) FROM clients WHERE client_archived_at IS NULL) AS clients,
+        (SELECT COUNT(*) FROM fax_numbers) AS numbers,
+        (SELECT COUNT(*) FROM users WHERE user_disabled_at IS NULL) AS users,
+        (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'in' AND fax_time >= CURDATE()) AS in_today,
+        (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'out' AND fax_time >= CURDATE()) AS out_today,
+        (SELECT COUNT(*) FROM faxes WHERE fax_status IN ('sending', 'receiving')) AS in_progress,
+        (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'in' AND fax_status = 'received' AND fax_file IS NULL AND fax_purged_at IS NULL AND fax_deleted_at IS NULL AND fax_download_attempts < 10) AS downloading,
+        (SELECT COUNT(*) FROM faxes WHERE fax_file IS NULL AND fax_purged_at IS NULL AND fax_deleted_at IS NULL AND fax_download_attempts >= 10) AS download_failed,
+        (SELECT COUNT(*) FROM faxes WHERE fax_client_id IS NULL AND fax_deleted_at IS NULL) AS unassigned"
+);
+$diskBytes = (int) val('SELECT COALESCE(SUM(fax_file_size), 0) FROM faxes WHERE fax_file IS NOT NULL');
+
+pageHeader('System status', 'admin');
+?>
+<h1 class="h3 mb-3">System status</h1>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Checking Skyetel for faxes</span>
+                <form method="post" class="d-inline">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="poll">
+                    <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Check now</button>
+                </form>
+            </div>
+            <div class="card-body">
+                <?php if ($stale): ?>
+                    <div class="alert alert-danger small">
+                        <strong><?= $lastRun ? 'The every-minute check hasn\'t run since ' . e(fmtDate($lastRun)) . '.' : 'The every-minute check has never run.' ?></strong>
+                        New faxes won't show up and nobody gets alerts until it does. Add this to the site user's crontab (in Hestia: Cron Jobs):
+                        <pre class="mb-0 mt-2 user-select-all"><?= e($cronLine) ?></pre>
+                    </div>
+                <?php else: ?>
+                    <p class="mb-2"><i class="bi bi-check-circle-fill text-success me-1"></i>Last checked <?= e(timeAgo($lastRun)) ?>.</p>
+                <?php endif; ?>
+                <?php if ($lastError): ?>
+                    <div class="alert alert-warning small mb-2"><strong>Last error:</strong> <?= e($lastError) ?></div>
+                <?php endif; ?>
+                <?php if (setting('poll_order') === 'ascending'): ?>
+                    <div class="alert alert-info small mb-2">Skyetel ignored the newest-first sort, so each check reads every page (up to 50 pages of 100). Fine for normal volumes, but checks will slow down as the fax history grows.</div>
+                <?php endif; ?>
+                <dl class="row small mb-0">
+                    <dt class="col-sm-5">Newest Skyetel fax id seen</dt><dd class="col-sm-7"><?= e(setting('poll_max_id', 'none')) ?></dd>
+                    <dt class="col-sm-5">In progress</dt><dd class="col-sm-7"><?= (int) $stats['in_progress'] ?></dd>
+                    <dt class="col-sm-5">Waiting to download</dt><dd class="col-sm-7"><?= (int) $stats['downloading'] ?></dd>
+                    <dt class="col-sm-5">Gave up downloading</dt><dd class="col-sm-7"><?= (int) $stats['download_failed'] ?><?= $stats['download_failed'] ? ' <span class="text-body-secondary">(open them in the Skyetel portal)</span>' : '' ?></dd>
+                    <dt class="col-sm-5">"direction" value for sent faxes</dt><dd class="col-sm-7"><?= e(setting('skyetel_direction_out', 'not learned yet (send a fax)')) ?></dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header fw-semibold">Setup checks</div>
+            <ul class="list-group list-group-flush">
+                <?php foreach ($checks as [$label, $ok, $fix]): ?>
+                    <li class="list-group-item">
+                        <i class="bi bi-<?= $ok ? 'check-circle-fill text-success' : 'exclamation-circle-fill text-warning' ?> me-2"></i><?= e($label) ?>
+                        <?php if (!$ok): ?><div class="small text-body-secondary ms-4"><?= e($fix) ?></div><?php endif; ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+            <div class="card-footer d-flex gap-2">
+                <form method="post">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="test_api">
+                    <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-plug me-1"></i>Test Skyetel</button>
+                </form>
+                <form method="post">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="test_email">
+                    <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-envelope me-1"></i>Email me a test</button>
+                </form>
+            </div>
+        </div>
+        <?php if ($mailError = setting('mail_last_error')): ?>
+            <div class="alert alert-warning small mt-3"><strong>Last email error:</strong> <?= e($mailError) ?></div>
+        <?php endif; ?>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header fw-semibold">At a glance</div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item d-flex justify-content-between"><span>Active clients</span><a href="/admin/clients.php"><?= (int) $stats['clients'] ?></a></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Fax numbers</span><a href="/admin/numbers.php"><?= (int) $stats['numbers'] ?></a></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Users</span><a href="/admin/users.php"><?= (int) $stats['users'] ?></a></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Received today</span><span><?= (int) $stats['in_today'] ?></span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Sent today</span><span><?= (int) $stats['out_today'] ?></span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Unassigned</span><a href="/inbox.php?box=unassigned"><?= (int) $stats['unassigned'] ?></a></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Stored PDFs</span><span><?= e(humanBytes($diskBytes) ?: '0 KB') ?></span></li>
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>Your IP address</span>
+                    <span class="text-end"><?= e($seenAddr) ?><?= $seenAddr !== $remoteAddr ? '<div class="small text-body-secondary">through proxy ' . e($remoteAddr) . '</div>' : '' ?></span>
+                </li>
+                <li class="list-group-item d-flex justify-content-between"><span>PDF retention</span><span><?= config('retention_days') ? (int) config('retention_days') . ' days' : 'Keep forever' ?></span></li>
+            </ul>
+        </div>
+    </div>
+</div>
+<?php
+pageFooter();

@@ -1,0 +1,7 @@
+config.php
+/storage/faxes/*
+/storage/tmp/*
+/storage/poll.lock
+/storage/secret.key
+!/storage/faxes/.gitkeep
+!/storage/tmp/.gitkeep

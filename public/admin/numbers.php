@@ -1,0 +1,311 @@
+<?php
+/*
+ * Admin: fax numbers. Each Skyetel fax number belongs to one client.
+ */
+require dirname(__DIR__, 2) . '/src/bootstrap.php';
+
+$admin = requireAdmin();
+$clients = all('SELECT client_id, client_name FROM clients WHERE client_archived_at IS NULL ORDER BY client_name');
+
+if (isPost()) {
+    csrfCheck();
+    $action = post('action');
+    $id = (int) post('number_id');
+
+    if ($action === 'save') {
+        $digits = normalizeNumber(post('digits'));
+        $clientId = (int) post('client_id');
+        $label = mb_substr(post('number_label'), 0, 100);
+        $skyetelId = (int) post('skyetel_id') ?: null;
+        $client = one('SELECT * FROM clients WHERE client_id = ?', [$clientId]);
+
+        if (!$client) {
+            flash('error', 'Choose the client this number belongs to.');
+        } elseif ($id) {
+            $number = one('SELECT * FROM fax_numbers WHERE number_id = ?', [$id]);
+            if ($number) {
+                q('UPDATE fax_numbers SET number_client_id = ?, number_label = ? WHERE number_id = ?', [$clientId, $label !== '' ? $label : null, $id]);
+                if ((int) $number['number_client_id'] !== $clientId) {
+                    // Their user restrictions pointed at a number they no longer have
+                    q('DELETE un FROM user_numbers un JOIN users u ON u.user_id = un.user_id WHERE un.number_id = ? AND u.user_client_id <> ?', [$id, $clientId]);
+                }
+                audit('number_updated', formatPhone($number['number_digits']) . ' for ' . $client['client_name'], null, $clientId);
+                flash('success', 'Saved ' . formatPhone($number['number_digits']) . '.');
+            }
+        } elseif (!isNanp($digits)) {
+            flash('error', 'Pick a number from Skyetel or enter a 10-digit number.');
+        } elseif (one('SELECT 1 FROM fax_numbers WHERE number_digits = ?', [$digits])) {
+            flash('error', formatPhone($digits) . ' is already set up.');
+        } else {
+            q(
+                'INSERT INTO fax_numbers (number_client_id, number_digits, number_label, number_skyetel_id, number_created_at) VALUES (?, ?, ?, ?, NOW())',
+                [$clientId, $digits, $label !== '' ? $label : null, $skyetelId]
+            );
+            $number = one('SELECT * FROM fax_numbers WHERE number_id = ?', [lastId()]);
+            $moved = assignUnassignedFaxes($number);
+            audit('number_added', formatPhone($digits) . ' for ' . $client['client_name'], null, $clientId);
+            $msg = 'Added ' . formatPhone($digits) . ' for ' . $client['client_name'] . '.';
+            if ($moved) {
+                $msg .= ' ' . $moved . ' earlier fax' . ($moved === 1 ? '' : 'es') . ' moved to them.';
+            }
+
+            if (post('enable_fax') === '1' && $skyetelId) {
+                try {
+                    (new Skyetel())->enableFax($skyetelId);
+                    audit('number_fax_enabled', formatPhone($digits) . ' routed to Skyetel fax', null, $clientId);
+                    $msg .= ' Skyetel fax is turned on for it.';
+                } catch (Throwable $e) {
+                    flash('warning', 'The number was added, but Skyetel fax couldn\'t be turned on: ' . $e->getMessage() . '. Turn it on in the Skyetel portal.');
+                }
+            }
+            flash('success', $msg);
+        }
+    }
+
+    if ($action === 'delete') {
+        $number = one('SELECT n.*, c.client_name FROM fax_numbers n JOIN clients c ON c.client_id = n.number_client_id WHERE n.number_id = ?', [$id]);
+        if ($number) {
+            q('DELETE FROM fax_numbers WHERE number_id = ?', [$id]);
+            audit('number_removed', formatPhone($number['number_digits']) . ' from ' . $number['client_name'], null, (int) $number['number_client_id']);
+            flash('success', 'Removed ' . formatPhone($number['number_digits']) . '. Its past faxes stay with ' . $number['client_name'] . '. New ones will show as Unassigned.');
+        }
+    }
+
+    redirect(queryWith([]));
+}
+
+$clientFilter = (int) get('client');
+$search = get('q');
+$where = ['1 = 1'];
+$params = [];
+if ($clientFilter) {
+    $where[] = 'n.number_client_id = ?';
+    $params[] = $clientFilter;
+}
+if ($search !== '') {
+    $digits = preg_replace('/\D+/', '', $search);
+    $cond = 'n.number_label LIKE ? OR c.client_name LIKE ?';
+    $params[] = '%' . $search . '%';
+    $params[] = '%' . $search . '%';
+    if ($digits !== '') {
+        $cond .= ' OR n.number_digits LIKE ?';
+        $params[] = '%' . normalizeNumber($digits) . '%';
+    }
+    $where[] = "($cond)";
+}
+$whereSql = implode(' AND ', $where);
+
+[$sortKey, $sortDir, $sortSql] = sortParams([
+    'number' => 'n.number_digits',
+    'label' => 'n.number_label',
+    'client' => 'c.client_name',
+    'faxes' => 'faxes_30',
+    'last' => 'last_fax',
+], 'client', 'ASC');
+
+$perPage = perPage();
+$page = currentPage();
+$total = (int) val("SELECT COUNT(*) FROM fax_numbers n JOIN clients c ON c.client_id = n.number_client_id WHERE $whereSql", $params);
+$offset = ($page - 1) * $perPage;
+$numbers = all(
+    "SELECT n.*, c.client_name, c.client_archived_at,
+        (SELECT COUNT(*) FROM faxes f WHERE f.fax_number_id = n.number_id AND f.fax_time > NOW() - INTERVAL 30 DAY) AS faxes_30,
+        (SELECT MAX(f.fax_time) FROM faxes f WHERE f.fax_number_id = n.number_id) AS last_fax
+     FROM fax_numbers n JOIN clients c ON c.client_id = n.number_client_id
+     WHERE $whereSql ORDER BY $sortSql $sortDir, n.number_digits LIMIT $perPage OFFSET $offset",
+    $params
+);
+
+pageHeader('Fax numbers', 'admin');
+?>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0">Fax numbers</h1>
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#addNumberModal" <?= $clients ? '' : 'disabled' ?>>
+        <i class="bi bi-plus-lg me-1"></i>Add a number
+    </button>
+</div>
+
+<?php if (!$clients): ?>
+    <div class="alert alert-info">Add a <a href="/admin/clients.php">client</a> first, then give them a number.</div>
+<?php endif; ?>
+
+<form class="card card-body mb-3 py-3" method="get">
+    <div class="row g-2 align-items-center">
+        <div class="col-12 col-lg">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input class="form-control" type="search" name="q" value="<?= e($search) ?>" placeholder="Search by number, label or client">
+            </div>
+        </div>
+        <div class="col-auto">
+            <select class="form-select" name="client" onchange="this.form.submit()">
+                <option value="">All clients</option>
+                <?php foreach ($clients as $c): ?>
+                    <option value="<?= (int) $c['client_id'] ?>" <?= $clientFilter === (int) $c['client_id'] ? 'selected' : '' ?>><?= e($c['client_name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-outline-secondary" type="submit">Search</button></div>
+    </div>
+</form>
+
+<div class="card">
+    <?php if (!$numbers): ?>
+        <div class="card-body text-center text-body-secondary py-5"><?= ($search !== '' || $clientFilter) ? 'No numbers match.' : 'No fax numbers yet.' ?></div>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th><?= sortLink('Number', 'number', $sortKey, $sortDir) ?></th>
+                    <th><?= sortLink('Label', 'label', $sortKey, $sortDir) ?></th>
+                    <th><?= sortLink('Client', 'client', $sortKey, $sortDir) ?></th>
+                    <th class="text-end"><?= sortLink('Faxes (30 days)', 'faxes', $sortKey, $sortDir) ?></th>
+                    <th><?= sortLink('Last fax', 'last', $sortKey, $sortDir) ?></th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($numbers as $n): ?>
+                    <tr>
+                        <td class="fw-semibold text-nowrap"><?= e(formatPhone($n['number_digits'])) ?></td>
+                        <td><?= e($n['number_label'] ?? '') ?></td>
+                        <td><?= e($n['client_name']) ?><?= $n['client_archived_at'] ? ' <span class="badge text-bg-secondary">Archived</span>' : '' ?></td>
+                        <td class="text-end"><?= (int) $n['faxes_30'] ?></td>
+                        <td class="text-nowrap"><?= $n['last_fax'] ? e(fmtDateShort($n['last_fax'])) : '<span class="text-body-secondary">None</span>' ?></td>
+                        <td class="text-end">
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Actions"><i class="bi bi-three-dots"></i></button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#editNumberModal" data-title="Edit <?= e(formatPhone($n['number_digits'])) ?>"
+                                                data-fill="<?= e(json_encode(['number_id' => $n['number_id'], 'client_id' => $n['number_client_id'], 'number_label' => $n['number_label'] ?? ''])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
+                                    <li><a class="dropdown-item" href="/inbox.php?number=<?= (int) $n['number_id'] ?>"><i class="bi bi-inbox me-2"></i>Faxes</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <form method="post" data-confirm="Remove <?= e(formatPhone($n['number_digits'])) ?> from <?= e($n['client_name']) ?>? Past faxes stay with them. This doesn't change anything at Skyetel.">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="number_id" value="<?= (int) $n['number_id'] ?>">
+                                            <button class="dropdown-item text-danger" type="submit"><i class="bi bi-trash me-2"></i>Remove</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</div>
+<?= paginationNav($total, $perPage, $page) ?>
+
+<?php
+$clientOptions = function () use ($clients, $clientFilter) {
+    $html = '<option value="">Choose a client</option>';
+    foreach ($clients as $c) {
+        $html .= '<option value="' . (int) $c['client_id'] . '"' . ($clientFilter === (int) $c['client_id'] ? ' selected' : '') . '>' . e($c['client_name']) . '</option>';
+    }
+    return $html;
+};
+?>
+<div class="modal fade" id="addNumberModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form class="modal-content" method="post" id="addNumberForm">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="save">
+            <input type="hidden" name="skyetel_id" value="">
+            <div class="modal-header">
+                <h2 class="modal-title h5">Add a fax number</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Skyetel number</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                        <select class="form-select" id="skyetelNumber">
+                            <option value="">Loading numbers from Skyetel...</option>
+                        </select>
+                    </div>
+                    <div class="form-text" id="skyetelNumberHelp">Numbers already routed to Skyetel fax are listed first.</div>
+                </div>
+                <div class="mb-3 d-none" id="manualNumberWrap">
+                    <label class="form-label">Or type the number</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-123"></i></span>
+                        <input class="form-control" type="tel" name="digits" placeholder="(412) 555-1234">
+                    </div>
+                </div>
+                <div class="alert alert-warning small d-none" id="enableFaxWrap">
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="checkbox" name="enable_fax" value="1" id="enable_fax" checked>
+                        <label class="form-check-label fw-semibold" for="enable_fax">Turn on Skyetel fax for this number</label>
+                    </div>
+                    This number isn't routed to Skyetel's fax server yet, so faxes to it won't show up here. Turning it on sends <strong>all</strong> calls on it to the fax server, so only do this for a dedicated fax line.
+                </div>
+                <div class="alert alert-danger small d-none" id="mfaxWarning">
+                    This number is routed to mFax by Documo. Faxes to it go to Documo, not here, until it's switched to Skyetel fax in the Skyetel portal.
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Client</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-building"></i></span>
+                            <select class="form-select" name="client_id" required><?= $clientOptions() ?></select>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Label <span class="text-body-secondary small">(optional)</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-tag"></i></span>
+                            <input class="form-control" name="number_label" maxlength="100" placeholder="Front office">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add number</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="editNumberModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="save">
+            <input type="hidden" name="number_id" value="">
+            <div class="modal-header">
+                <h2 class="modal-title h5">Edit number</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Client</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-building"></i></span>
+                        <select class="form-select" name="client_id" required><?= $clientOptions() ?></select>
+                    </div>
+                    <div class="form-text">Moving a number to another client doesn't move its past faxes.</div>
+                </div>
+                <div>
+                    <label class="form-label">Label <span class="text-body-secondary small">(optional)</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-tag"></i></span>
+                        <input class="form-control" name="number_label" maxlength="100">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php
+pageFooter();

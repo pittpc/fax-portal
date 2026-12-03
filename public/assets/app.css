@@ -1,0 +1,321 @@
+/* PittPC Fax Portal */
+:root {
+    --app-brand: #1e3a5f;
+}
+
+body {
+    background: #f4f6f9;
+}
+
+.app-navbar {
+    background: var(--app-brand);
+}
+
+.app-navbar .nav-link.active {
+    font-weight: 600;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--app-brand);
+    --bs-btn-border-color: var(--app-brand);
+    --bs-btn-hover-bg: #17304f;
+    --bs-btn-hover-border-color: #17304f;
+    --bs-btn-active-bg: #142a45;
+    --bs-btn-active-border-color: #142a45;
+    --bs-btn-disabled-bg: var(--app-brand);
+    --bs-btn-disabled-border-color: var(--app-brand);
+}
+
+.card {
+    border-color: #e3e7ee;
+}
+
+.fax-table tbody tr[data-href] {
+    cursor: pointer;
+}
+
+.fax-sub {
+    max-width: 22rem;
+}
+
+/* Compact tables (My account > Display) */
+.compact-tables .table {
+    font-size: .875rem;
+}
+
+.compact-tables .table > :not(caption) > * > * {
+    padding-top: .3rem;
+    padding-bottom: .3rem;
+}
+
+.compact-tables .table .btn-sm {
+    --bs-btn-padding-y: .1rem;
+    --bs-btn-padding-x: .35rem;
+    --bs-btn-font-size: .8rem;
+}
+
+.compact-tables .table .badge {
+    font-size: .7rem;
+}
+
+.compact-tables .table .fax-sub {
+    font-size: .78rem;
+    line-height: 1.2;
+}
+
+.status-reason {
+    cursor: help;
+}
+
+.unread-dot {
+    display: inline-block;
+    width: .55rem;
+    height: .55rem;
+    border-radius: 50%;
+    background: var(--bs-primary);
+    vertical-align: middle;
+}
+
+.fax-viewer {
+    display: block;
+    width: 100%;
+    height: 80vh;
+    min-height: 480px;
+    border: 0;
+    border-radius: var(--bs-card-border-radius);
+}
+
+.fax-details dt {
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--bs-secondary-color);
+    text-transform: uppercase;
+    letter-spacing: .02em;
+}
+
+.fax-details dd {
+    margin-bottom: .75rem;
+}
+
+.fax-details dd:last-child {
+    margin-bottom: 0;
+}
+
+/* Signed-out pages */
+body.bare {
+    background: linear-gradient(160deg, #1e3a5f 0%, #2c5282 100%);
+    min-height: 100vh;
+}
+
+.auth-wrap {
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 8vh 1rem 2rem;
+}
+
+.auth-wrap > .small {
+    color: rgba(255, 255, 255, .8) !important;
+}
+
+.auth-logo {
+    width: 3.5rem;
+    height: 3.5rem;
+    margin: 0 auto .75rem;
+    border-radius: 50%;
+    background: var(--app-brand);
+    color: #fff;
+    font-size: 1.6rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.settings-int .form-control {
+    max-width: 9rem;
+}
+
+/* ---- Dashboard */
+.stat-tile {
+    transition: border-color .15s, box-shadow .15s;
+}
+.stat-tile:hover {
+    border-color: #c5cdd9;
+    box-shadow: 0 2px 8px rgba(30, 58, 95, .08);
+}
+.stat-label {
+    font-size: .875rem;
+    color: var(--bs-secondary-color);
+}
+.stat-value {
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1.2;
+    margin: .25rem 0;
+}
+.stat-sub {
+    font-size: .8125rem;
+    color: var(--bs-secondary-color);
+}
+.stat-accent {
+    box-shadow: inset 3px 0 0 var(--app-brand);
+}
+.stat-accent .stat-label i {
+    color: var(--app-brand);
+}
+.stat-critical {
+    box-shadow: inset 3px 0 0 #dc3c3d;
+}
+.stat-critical .stat-label i {
+    color: #dc3c3d;
+}
+
+/* Faxes per day: stacked columns, received at the base and sent on top */
+.act-chart, .act-legend {
+    --series-in: #257de0;
+    --series-out: #f47230;
+}
+.act-chart {
+    position: relative;
+    height: 190px;
+    margin-left: 2rem;
+}
+.act-tick {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 1px solid #e7e7e7;
+}
+.act-tick.act-base {
+    border-top-color: #c2c2c2;
+}
+.act-tick span {
+    position: absolute;
+    right: 100%;
+    margin-right: .5rem;
+    transform: translateY(-50%);
+    font-size: .75rem;
+    line-height: 1;
+    color: #666;
+    font-variant-numeric: tabular-nums;
+}
+.act-cols, .act-x {
+    display: flex;
+    gap: 2px;
+}
+.act-cols {
+    position: absolute;
+    inset: 0;
+}
+.act-day {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    border-radius: 4px 4px 0 0;
+}
+.act-day:hover {
+    background: rgba(30, 58, 95, .05);
+}
+.act-bar {
+    width: 70%;
+    max-width: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.act-seg {
+    flex-basis: 0;
+    min-height: 2px;
+}
+.act-bar > .act-seg:first-child {
+    border-radius: 4px 4px 0 0;
+}
+.act-in {
+    background: var(--series-in);
+}
+.act-out {
+    background: var(--series-out);
+}
+.act-day:hover .act-seg {
+    filter: brightness(1.1);
+}
+.act-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--bs-secondary-color);
+}
+.act-x {
+    margin: .4rem 0 0 2rem;
+    font-size: .75rem;
+    color: #666;
+}
+.act-x > span {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+    white-space: nowrap;
+}
+.act-legend {
+    display: flex;
+    gap: 1rem;
+    color: #666;
+}
+.act-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: .375rem;
+}
+.act-table summary {
+    font-size: .875rem;
+    color: var(--bs-secondary-color);
+    cursor: pointer;
+}
+.act-table table {
+    max-width: 24rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Busiest clients: ranked bars on one baseline, count at the tip */
+.rank-row {
+    display: grid;
+    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+    gap: .75rem;
+    align-items: center;
+    padding: .375rem 0;
+}
+.rank-track {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+}
+.rank-bar {
+    flex: 0 0 calc((100% - 3.5rem) * var(--share));
+    min-width: 2px;
+    height: 12px;
+    background: #257de0;
+    border-radius: 0 4px 4px 0;
+}
+.rank-value {
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+}
+@media (max-width: 575.98px) {
+    .rank-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .25rem;
+    }
+}
+
+.dash-table td {
+    padding-top: .55rem;
+    padding-bottom: .55rem;
+}

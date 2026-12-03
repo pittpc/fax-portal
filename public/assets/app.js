@@ -1,0 +1,284 @@
+/* PittPC Fax Portal - small page helpers, no framework */
+(function () {
+    'use strict';
+
+    if (window.bootstrap) {
+        // Hover text (failed fax reasons)
+        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
+            new bootstrap.Tooltip(el);
+        });
+
+        // Row action menus sit inside .table-responsive, which scrolls and so cuts off anything
+        // past its edge. Placing them against the window instead keeps the whole menu visible
+        // when it opens on one of the last rows.
+        document.querySelectorAll('.table-responsive [data-bs-toggle="dropdown"]').forEach(function (toggle) {
+            bootstrap.Dropdown.getOrCreateInstance(toggle, { popperConfig: { strategy: 'fixed' } });
+        });
+    }
+
+    // Forms that ask first
+    document.addEventListener('submit', function (e) {
+        var msg = e.target.getAttribute('data-confirm');
+        if (msg && !window.confirm(msg)) {
+            e.preventDefault();
+        }
+    }, true);
+
+    // Whole table rows open the fax
+    document.addEventListener('click', function (e) {
+        var row = e.target.closest('tr[data-href]');
+        if (!row || e.target.closest('a, button, form, input, select')) {
+            return;
+        }
+        window.location = row.getAttribute('data-href');
+    });
+
+    // Password fields: show/hide, and generate a random one (shown so it can be copied)
+    document.addEventListener('click', function (e) {
+        var show = e.target.closest('[data-show-password]');
+        if (show) {
+            var f = document.querySelector(show.getAttribute('data-show-password'));
+            f.type = f.type === 'password' ? 'text' : 'password';
+            return;
+        }
+        var gen = e.target.closest('[data-generate-password]');
+        if (gen) {
+            var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+            var bytes = new Uint32Array(14);
+            window.crypto.getRandomValues(bytes);
+            var pw = '';
+            for (var i = 0; i < bytes.length; i++) {
+                pw += chars[bytes[i] % chars.length];
+            }
+            var field = document.querySelector(gen.getAttribute('data-generate-password'));
+            field.value = pw;
+            field.type = 'text';
+            field.focus();
+            field.select();
+        }
+    });
+
+    // Fax list date filter: a preset applies right away, "Pick dates" shows the from/to boxes
+    var dateRange = document.getElementById('dateRange');
+    if (dateRange) {
+        var customDates = document.getElementById('customDates');
+        dateRange.addEventListener('change', function () {
+            var custom = dateRange.value === 'custom';
+            customDates.classList.toggle('d-none', !custom);
+            if (custom) {
+                document.getElementById('dateFrom').focus();
+                return;
+            }
+            customDates.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+            dateRange.form.submit();
+        });
+    }
+
+    // Switches that show or hide a section
+    document.querySelectorAll('[data-toggle-target]').forEach(function (box) {
+        var target = document.querySelector(box.getAttribute('data-toggle-target'));
+        box.addEventListener('change', function () {
+            target.classList.toggle('d-none', !box.checked);
+        });
+    });
+
+    // Edit windows: the button that opens the modal carries the values in data-fill
+    document.addEventListener('show.bs.modal', function (e) {
+        var modal = e.target;
+        var btn = e.relatedTarget;
+        if (!btn || !btn.hasAttribute('data-fill')) {
+            return;
+        }
+        var data = JSON.parse(btn.getAttribute('data-fill') || '{}');
+        var form = modal.querySelector('form');
+        form.reset();
+        form.querySelectorAll('input[data-password]').forEach(function (p) {
+            p.type = 'password';
+        });
+        form.querySelectorAll('input[type=hidden]').forEach(function (h) {
+            if (h.name !== 'csrf' && h.name !== 'action') {
+                h.value = '';
+            }
+        });
+        Object.keys(data).forEach(function (key) {
+            var field = form.querySelector('[name="' + key + '"]:not([type=hidden])') || form.querySelector('[name="' + key + '"]');
+            if (!field) {
+                return;
+            }
+            if (field.type === 'checkbox') {
+                field.checked = !!data[key];
+            } else {
+                field.value = data[key] === null ? '' : data[key];
+            }
+        });
+        var title = modal.querySelector('.modal-title');
+        if (title && btn.getAttribute('data-title')) {
+            title.textContent = btn.getAttribute('data-title');
+        }
+        var isNew = btn.getAttribute('data-mode') === 'new';
+        modal.querySelectorAll('.new-only').forEach(function (el) {
+            el.classList.toggle('d-none', !isNew);
+        });
+        modal.dispatchEvent(new CustomEvent('filled', { detail: data }));
+    });
+
+    // Send a fax: list the picked files, and don't let a double click send twice
+    var sendForm = document.getElementById('sendForm');
+    if (sendForm) {
+        var files = document.getElementById('files');
+        var list = document.getElementById('fileList');
+        files.addEventListener('change', function () {
+            list.innerHTML = '';
+            Array.prototype.forEach.call(files.files, function (f, i) {
+                var li = document.createElement('li');
+                li.textContent = (i + 1) + '. ' + f.name + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' KB)';
+                list.appendChild(li);
+            });
+        });
+        sendForm.addEventListener('submit', function (e) {
+            if (e.submitter && e.submitter.id === 'sendButton') {
+                var b = e.submitter;
+                setTimeout(function () {
+                    b.disabled = true;
+                    b.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending...';
+                }, 0);
+            }
+        });
+    }
+
+    // Admin users: client users pick a client, and optionally some of its numbers
+    var userModal = document.getElementById('userModal');
+    if (userModal) {
+        var role = document.getElementById('userRole');
+        var client = document.getElementById('userClient');
+        var limit = document.getElementById('limitNumbers');
+        var choices = document.getElementById('numberChoices');
+        var selected = [];
+
+        var renderNumbers = function () {
+            var nums = (window.NUMBERS_BY_CLIENT || {})[client.value] || [];
+            choices.innerHTML = '';
+            if (!nums.length) {
+                choices.innerHTML = '<div class="small text-body-secondary">This client has no numbers yet.</div>';
+            }
+            nums.forEach(function (n) {
+                var id = 'num' + n.id;
+                var div = document.createElement('div');
+                div.className = 'form-check';
+                div.innerHTML = '<input class="form-check-input" type="checkbox" name="numbers[]" value="' + n.id + '" id="' + id + '">'
+                    + '<label class="form-check-label" for="' + id + '"></label>';
+                div.querySelector('label').textContent = n.text;
+                div.querySelector('input').checked = selected.indexOf(n.id) !== -1;
+                choices.appendChild(div);
+            });
+            choices.classList.toggle('d-none', !limit.checked);
+        };
+        var applyRole = function () {
+            var isUser = role.value === 'user';
+            userModal.querySelectorAll('.user-only').forEach(function (el) {
+                el.classList.toggle('d-none', !isUser);
+            });
+            client.required = isUser;
+        };
+
+        // New user: setting a password now replaces the invite
+        var setPassword = document.getElementById('setPassword');
+        var newPasswordWrap = document.getElementById('newPasswordWrap');
+        var newPassword = document.getElementById('newPassword');
+        var inviteWrap = document.getElementById('inviteWrap');
+        var sendInvite = document.getElementById('sendInvite');
+        var applyPasswordChoice = function () {
+            newPasswordWrap.classList.toggle('d-none', !setPassword.checked);
+            inviteWrap.classList.toggle('d-none', setPassword.checked);
+            newPassword.required = setPassword.checked && !setPassword.closest('.new-only').classList.contains('d-none');
+            if (setPassword.checked) {
+                sendInvite.checked = false;
+            }
+        };
+        setPassword.addEventListener('change', function () {
+            applyPasswordChoice();
+            if (!setPassword.checked) {
+                sendInvite.checked = true;
+            }
+        });
+
+        userModal.addEventListener('filled', function (e) {
+            selected = (e.detail.numbers || []).map(Number);
+            applyRole();
+            renderNumbers();
+            applyPasswordChoice();
+        });
+        role.addEventListener('change', applyRole);
+        client.addEventListener('change', function () {
+            selected = [];
+            renderNumbers();
+        });
+        limit.addEventListener('change', renderNumbers);
+    }
+
+    // Admin numbers: pick from the numbers on the Skyetel account
+    var addNumberModal = document.getElementById('addNumberModal');
+    if (addNumberModal) {
+        var select = document.getElementById('skyetelNumber');
+        var help = document.getElementById('skyetelNumberHelp');
+        var form = document.getElementById('addNumberForm');
+        var manualWrap = document.getElementById('manualNumberWrap');
+        var enableWrap = document.getElementById('enableFaxWrap');
+        var mfaxWarning = document.getElementById('mfaxWarning');
+        var loaded = false;
+        var byValue = {};
+
+        var showManual = function (on) {
+            manualWrap.classList.toggle('d-none', !on);
+        };
+
+        select.addEventListener('change', function () {
+            var n = byValue[select.value];
+            form.elements.skyetel_id.value = n ? n.id : '';
+            form.elements.digits.value = n ? n.digits : '';
+            enableWrap.classList.toggle('d-none', !n || n.fax || n.mfax);
+            mfaxWarning.classList.toggle('d-none', !n || !n.mfax);
+            showManual(select.value === 'manual');
+            if (n && !form.elements.number_label.value && n.note) {
+                form.elements.number_label.value = n.note.substring(0, 100);
+            }
+        });
+
+        addNumberModal.addEventListener('show.bs.modal', function () {
+            if (loaded) {
+                return;
+            }
+            loaded = true;
+            fetch('/admin/skyetel_numbers.php', { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    select.innerHTML = '';
+                    if (data.error) {
+                        throw new Error(data.error);
+                    }
+                    var first = document.createElement('option');
+                    first.value = '';
+                    first.textContent = 'Choose a number';
+                    select.appendChild(first);
+                    data.numbers.forEach(function (n, i) {
+                        var o = document.createElement('option');
+                        o.value = 'n' + i;
+                        o.textContent = n.display + (n.note ? ' - ' + n.note : '') + (n.added ? ' (already set up)' : (n.fax ? ' (Skyetel fax on)' : (n.mfax ? ' (mFax)' : ' (voice)')));
+                        o.disabled = n.added;
+                        byValue[o.value] = n;
+                        select.appendChild(o);
+                    });
+                    var manual = document.createElement('option');
+                    manual.value = 'manual';
+                    manual.textContent = 'Type a number instead';
+                    select.appendChild(manual);
+                })
+                .catch(function (err) {
+                    select.innerHTML = '<option value="manual">Couldn\'t load numbers from Skyetel</option>';
+                    help.textContent = err.message + ' You can still type the number.';
+                    help.classList.add('text-danger');
+                    showManual(true);
+                });
+        });
+    }
+})();

@@ -1,0 +1,520 @@
+<?php
+/*
+ * Admin: users. Client users see their client's faxes (optionally only some numbers);
+ * PittPC admins see everything and manage the portal.
+ */
+require dirname(__DIR__, 2) . '/src/bootstrap.php';
+
+$me = requireAdmin();
+$clients = all('SELECT client_id, client_name FROM clients WHERE client_archived_at IS NULL ORDER BY client_name');
+
+$numbersByClient = [];
+foreach (all('SELECT number_id, number_client_id, number_digits, number_label FROM fax_numbers ORDER BY number_label, number_digits') as $n) {
+    $numbersByClient[$n['number_client_id']][] = [
+        'id' => (int) $n['number_id'],
+        'text' => formatPhone($n['number_digits']) . ($n['number_label'] ? ' - ' . $n['number_label'] : ''),
+    ];
+}
+
+/** Sends an invite, and when email fails hands the admin the link to pass on */
+function inviteOrShowLink(array $user): void
+{
+    if (sendInvite($user)) {
+        flash('success', 'Invite emailed to ' . $user['user_email'] . '.');
+        return;
+    }
+    $token = createPasswordToken((int) $user['user_id'], 72);
+    flash('warning', 'The invite email couldn\'t be sent (see System status). Give ' . $user['user_name'] . ' this link to set a password: ' . absUrl('reset.php', ['token' => $token]));
+}
+
+/** "new faxes on (with PDF), sent results off" for the audit log */
+function emailAlertsSummary(array $alerts, string $role): string
+{
+    $parts = [];
+    if ($role === 'user') {
+        $parts[] = 'new faxes ' . ($alerts['user_notify_received'] ? 'on' : 'off')
+            . (!empty($alerts['user_attach_pdf']) && $alerts['user_notify_received'] ? ' (with PDF)' : '');
+    }
+    $parts[] = 'sent results ' . ($alerts['user_notify_sent'] ? 'on' : 'off');
+    return implode(', ', $parts);
+}
+
+if (isPost()) {
+    csrfCheck();
+    $action = post('action');
+    $id = (int) post('user_id');
+    $target = $id ? one('SELECT * FROM users WHERE user_id = ?', [$id]) : null;
+
+    if ($action === 'save') {
+        $name = mb_substr(post('user_name'), 0, 200);
+        $email = mb_strtolower(post('user_email'));
+        $role = post('user_role') === 'admin' ? 'admin' : 'user';
+        $clientId = $role === 'user' ? (int) post('client_id') : null;
+        $validNumbers = array_column($numbersByClient[$clientId] ?? [], 'id');
+        $picked = array_values(array_intersect(array_map('intval', (array) ($_POST['numbers'] ?? [])), $validNumbers));
+        $clash = one('SELECT user_id FROM users WHERE user_email = ? AND user_id <> ?', [$email, $id]);
+        // New users only: set a password now instead of (or as well as not) sending an invite
+        $setPassword = !$target && post('set_password') === '1';
+        $newPassword = (string) ($_POST['new_password'] ?? '');
+        $passwordError = $setPassword ? passwordProblem($newPassword, $newPassword) : null;
+
+        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            flash('error', 'Enter a name and a valid email.');
+        } elseif ($passwordError) {
+            flash('error', 'Password: ' . $passwordError);
+        } elseif ($clash) {
+            flash('error', $email . ' already has an account.');
+        } elseif ($role === 'user' && !one('SELECT 1 FROM clients WHERE client_id = ?', [$clientId])) {
+            flash('error', 'Choose which client this user works for.');
+        } elseif ($target && (int) $target['user_id'] === (int) $me['user_id'] && $role !== 'admin') {
+            flash('error', 'You can\'t take admin away from your own account.');
+        } else {
+            if ($target) {
+                q('UPDATE users SET user_name = ?, user_email = ?, user_role = ?, user_client_id = ? WHERE user_id = ?', [$name, $email, $role, $clientId, $id]);
+                audit('user_updated', $name . ' <' . $email . '>', null, $clientId, null);
+                flash('success', 'Saved ' . $name . '.');
+            } else {
+                q(
+                    'INSERT INTO users (user_client_id, user_role, user_name, user_email, user_password_hash, user_attach_pdf, user_created_at) VALUES (?, ?, ?, ?, ?, 0, NOW())',
+                    [$clientId, $role, $name, $email, $setPassword ? password_hash($newPassword, PASSWORD_DEFAULT) : null]
+                );
+                $id = lastId();
+                audit('user_created', $name . ' <' . $email . '>' . ($role === 'admin' ? ' as admin' : '') . ($setPassword ? ', password set by admin' : ''), null, $clientId);
+                if ($setPassword) {
+                    flash('success', 'Added ' . $name . ' with the password you set. Give it to them yourself; it isn\'t emailed.');
+                } elseif (post('send_invite') === '1') {
+                    inviteOrShowLink(one('SELECT * FROM users WHERE user_id = ?', [$id]));
+                } else {
+                    flash('success', 'Added ' . $name . '. Send them an invite from the list when you\'re ready.');
+                }
+            }
+
+            // Email alerts. The attach-the-PDF choice is only changed when the site allows attachments.
+            $alerts = [
+                'user_notify_received' => post('user_notify_received') === '1' ? 1 : 0,
+                'user_notify_sent' => post('user_notify_sent') === '1' ? 1 : 0,
+            ];
+            if (config('allow_pdf_attachments')) {
+                $alerts['user_attach_pdf'] = post('user_attach_pdf') === '1' ? 1 : 0;
+            }
+            q(
+                'UPDATE users SET ' . implode(', ', array_map(fn ($col) => "$col = ?", array_keys($alerts))) . ' WHERE user_id = ?',
+                array_merge(array_values($alerts), [$id])
+            );
+            if ($target && array_map('intval', array_intersect_key($target, $alerts)) != $alerts) {
+                audit('user_email_alerts_changed', $name . ' <' . $email . '>: ' . emailAlertsSummary($alerts, $role), null, $clientId);
+            }
+
+            q('DELETE FROM user_numbers WHERE user_id = ?', [$id]);
+            if ($role === 'user' && post('limit_numbers') === '1') {
+                foreach ($picked as $nid) {
+                    q('INSERT INTO user_numbers (user_id, number_id) VALUES (?, ?)', [$id, $nid]);
+                }
+                if (!$picked) {
+                    flash('warning', 'No numbers were ticked, so ' . $name . ' sees all of the client\'s numbers.');
+                }
+            }
+        }
+    }
+
+    if ($target && $action === 'invite') {
+        if ($target['user_password_hash'] === null) {
+            inviteOrShowLink($target);
+        } else {
+            sendPasswordReset($target)
+                ? flash('success', 'Password reset link emailed to ' . $target['user_email'] . '.')
+                : flash('error', 'The email couldn\'t be sent. Check System status.');
+        }
+        audit($target['user_password_hash'] === null ? 'invite_sent' : 'password_reset_sent', $target['user_email'], null, $target['user_client_id'] ? (int) $target['user_client_id'] : null);
+    }
+
+    if ($target && $action === 'set_password') {
+        $newPassword = (string) ($_POST['new_password'] ?? '');
+        $problem = passwordProblem($newPassword, $newPassword);
+        if ($problem) {
+            flash('error', 'Password: ' . $problem);
+        } else {
+            $hash = password_hash($newPassword, PASSWORD_DEFAULT);
+            q('UPDATE users SET user_password_hash = ? WHERE user_id = ?', [$hash, $id]);
+            // Any invite or reset link still out there stops working
+            q('DELETE FROM password_tokens WHERE token_user_id = ?', [$id]);
+            if ((int) $target['user_id'] === (int) $me['user_id']) {
+                $_SESSION['pw_sig'] = passwordSignature($hash);
+            }
+            audit('password_set_by_admin', $target['user_name'] . ' <' . $target['user_email'] . '>', null, $target['user_client_id'] ? (int) $target['user_client_id'] : null);
+            flash('success', 'Password set for ' . $target['user_name'] . '. They\'re signed out everywhere else. Give them the password yourself; it isn\'t emailed.');
+        }
+    }
+
+    if ($target && ($action === 'disable' || $action === 'enable')) {
+        if ((int) $target['user_id'] === (int) $me['user_id']) {
+            flash('error', 'You can\'t turn off your own account.');
+        } else {
+            q('UPDATE users SET user_disabled_at = ' . ($action === 'disable' ? 'NOW()' : 'NULL') . ' WHERE user_id = ?', [$id]);
+            if ($action === 'disable') {
+                q('DELETE FROM password_tokens WHERE token_user_id = ?', [$id]);
+            }
+            audit('user_' . $action . 'd', $target['user_email'], null, $target['user_client_id'] ? (int) $target['user_client_id'] : null);
+            flash('success', ($action === 'disable' ? 'Turned off ' : 'Turned on ') . $target['user_name'] . '.');
+        }
+    }
+
+    if ($target && $action === 'delete') {
+        if ((int) $target['user_id'] === (int) $me['user_id']) {
+            flash('error', 'You can\'t delete your own account.');
+        } else {
+            q('DELETE FROM users WHERE user_id = ?', [$id]);
+            audit('user_deleted', $target['user_name'] . ' <' . $target['user_email'] . '>', null, $target['user_client_id'] ? (int) $target['user_client_id'] : null);
+            flash('success', 'Deleted ' . $target['user_name'] . '. Faxes they sent stay.');
+        }
+    }
+
+    redirect(queryWith([]));
+}
+
+// List
+$clientFilter = (int) get('client');
+$roleFilter = get('role');
+$statusFilter = get('status');
+$search = get('q');
+$where = ['1 = 1'];
+$params = [];
+if ($clientFilter) {
+    $where[] = 'u.user_client_id = ?';
+    $params[] = $clientFilter;
+}
+if (in_array($roleFilter, ['admin', 'user'], true)) {
+    $where[] = 'u.user_role = ?';
+    $params[] = $roleFilter;
+}
+if ($statusFilter === 'active') {
+    $where[] = 'u.user_disabled_at IS NULL AND u.user_password_hash IS NOT NULL';
+} elseif ($statusFilter === 'invited') {
+    $where[] = 'u.user_disabled_at IS NULL AND u.user_password_hash IS NULL';
+} elseif ($statusFilter === 'off') {
+    $where[] = 'u.user_disabled_at IS NOT NULL';
+}
+if ($search !== '') {
+    $where[] = '(u.user_name LIKE ? OR u.user_email LIKE ? OR c.client_name LIKE ?)';
+    array_push($params, '%' . $search . '%', '%' . $search . '%', '%' . $search . '%');
+}
+$whereSql = implode(' AND ', $where);
+
+[$sortKey, $sortDir, $sortSql] = sortParams([
+    'name' => 'u.user_name',
+    'email' => 'u.user_email',
+    'client' => 'c.client_name',
+    'login' => 'u.user_last_login_at',
+], 'name', 'ASC');
+
+$perPage = perPage();
+$page = currentPage();
+$total = (int) val("SELECT COUNT(*) FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id WHERE $whereSql", $params);
+$offset = ($page - 1) * $perPage;
+$users = all(
+    "SELECT u.*, c.client_name,
+        (SELECT GROUP_CONCAT(un.number_id) FROM user_numbers un WHERE un.user_id = u.user_id) AS number_ids
+     FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id
+     WHERE $whereSql ORDER BY $sortSql $sortDir, u.user_id LIMIT $perPage OFFSET $offset",
+    $params
+);
+$numberText = [];
+foreach ($numbersByClient as $list) {
+    foreach ($list as $n) {
+        $numberText[$n['id']] = $n['text'];
+    }
+}
+
+pageHeader('Users', 'admin');
+?>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0">Users</h1>
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#userModal" data-title="New user" data-mode="new"
+            data-fill="<?= e(json_encode(['user_role' => 'user', 'client_id' => $clientFilter ?: '', 'send_invite' => true, 'numbers' => [],
+                'user_notify_received' => true, 'user_notify_sent' => true, 'user_attach_pdf' => false])) ?>">
+        <i class="bi bi-plus-lg me-1"></i>New user
+    </button>
+</div>
+
+<form class="card card-body mb-3 py-3" method="get">
+    <div class="row g-2 align-items-center">
+        <div class="col-12 col-lg">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input class="form-control" type="search" name="q" value="<?= e($search) ?>" placeholder="Search by name, email or client">
+            </div>
+        </div>
+        <div class="col-6 col-lg-auto">
+            <select class="form-select" name="client" onchange="this.form.submit()">
+                <option value="">All clients</option>
+                <?php foreach ($clients as $c): ?>
+                    <option value="<?= (int) $c['client_id'] ?>" <?= $clientFilter === (int) $c['client_id'] ? 'selected' : '' ?>><?= e($c['client_name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-6 col-lg-auto">
+            <select class="form-select" name="role" onchange="this.form.submit()">
+                <option value="">Everyone</option>
+                <option value="user" <?= $roleFilter === 'user' ? 'selected' : '' ?>>Client users</option>
+                <option value="admin" <?= $roleFilter === 'admin' ? 'selected' : '' ?>><?= e(config('company_name')) ?> admins</option>
+            </select>
+        </div>
+        <div class="col-6 col-lg-auto">
+            <select class="form-select" name="status" onchange="this.form.submit()">
+                <option value="">Any status</option>
+                <option value="active" <?= $statusFilter === 'active' ? 'selected' : '' ?>>Active</option>
+                <option value="invited" <?= $statusFilter === 'invited' ? 'selected' : '' ?>>Invited</option>
+                <option value="off" <?= $statusFilter === 'off' ? 'selected' : '' ?>>Turned off</option>
+            </select>
+        </div>
+        <div class="col-auto"><button class="btn btn-outline-secondary" type="submit">Search</button></div>
+    </div>
+</form>
+
+<div class="card">
+    <?php if (!$users): ?>
+        <div class="card-body text-center text-body-secondary py-5">No users match.</div>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th><?= sortLink('Name', 'name', $sortKey, $sortDir) ?></th>
+                    <th><?= sortLink('Email', 'email', $sortKey, $sortDir) ?></th>
+                    <th><?= sortLink('Client', 'client', $sortKey, $sortDir) ?></th>
+                    <th>Numbers</th>
+                    <th>Email alerts</th>
+                    <th>Status</th>
+                    <th><?= sortLink('Last sign-in', 'login', $sortKey, $sortDir) ?></th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($users as $u):
+                    $ids = $u['number_ids'] ? array_map('intval', explode(',', $u['number_ids'])) : [];
+                    $fill = [
+                        'user_id' => $u['user_id'], 'user_name' => $u['user_name'], 'user_email' => $u['user_email'],
+                        'user_role' => $u['user_role'], 'client_id' => $u['user_client_id'] ?? '', 'numbers' => $ids, 'limit_numbers' => (bool) $ids,
+                        'user_notify_received' => (bool) $u['user_notify_received'], 'user_notify_sent' => (bool) $u['user_notify_sent'], 'user_attach_pdf' => (bool) $u['user_attach_pdf'],
+                    ];
+                    $alertsOn = [];
+                    if ($u['user_role'] === 'user' && $u['user_notify_received']) {
+                        $alertsOn[] = ['bi-inbox', 'New faxes' . ($u['user_attach_pdf'] && config('allow_pdf_attachments') ? ', PDF attached' : '')];
+                    }
+                    if ($u['user_notify_sent']) {
+                        $alertsOn[] = ['bi-send', 'Delivered or failed'];
+                    }
+                    ?>
+                    <tr class="<?= $u['user_disabled_at'] ? 'text-body-secondary' : '' ?>">
+                        <td class="fw-semibold"><?= e($u['user_name']) ?></td>
+                        <td><?= e($u['user_email']) ?></td>
+                        <td><?= $u['user_role'] === 'admin' ? '<span class="badge text-bg-dark">' . e(config('company_name')) . ' admin</span>' : e($u['client_name']) ?></td>
+                        <td class="small">
+                            <?php if ($u['user_role'] === 'admin'): ?>
+                                All
+                            <?php elseif ($ids): ?>
+                                <?= e(implode(', ', array_map(fn ($i) => $numberText[$i] ?? '', $ids))) ?>
+                            <?php else: ?>
+                                All of the client's
+                            <?php endif; ?>
+                        </td>
+                        <td class="small text-nowrap">
+                            <?php if (!$alertsOn): ?>
+                                <span class="text-body-secondary">None</span>
+                            <?php endif; ?>
+                            <?php foreach ($alertsOn as [$icon, $label]): ?>
+                                <div><i class="bi <?= $icon ?> me-1"></i><?= e($label) ?></div>
+                            <?php endforeach; ?>
+                        </td>
+                        <td>
+                            <?php if ($u['user_disabled_at']): ?>
+                                <span class="badge text-bg-secondary">Turned off</span>
+                            <?php elseif ($u['user_password_hash'] === null): ?>
+                                <span class="badge text-bg-warning">Invited</span>
+                            <?php else: ?>
+                                <span class="badge text-bg-success">Active</span>
+                            <?php endif; ?>
+                        </td>
+                        <td class="text-nowrap small"><?= $u['user_last_login_at'] ? e(fmtDateShort($u['user_last_login_at'])) : '<span class="text-body-secondary">Never</span>' ?></td>
+                        <td class="text-end">
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Actions"><i class="bi bi-three-dots"></i></button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#userModal" data-title="Edit <?= e($u['user_name']) ?>" data-fill="<?= e(json_encode($fill)) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
+                                    <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#passwordModal" data-title="Set password for <?= e($u['user_name']) ?>" data-fill="<?= e(json_encode(['user_id' => $u['user_id']])) ?>"><i class="bi bi-key me-2"></i>Set password</button></li>
+                                    <?php if (!$u['user_disabled_at']): ?>
+                                        <li>
+                                            <form method="post">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                                <input type="hidden" name="action" value="invite">
+                                                <button class="dropdown-item" type="submit"><i class="bi bi-envelope me-2"></i><?= $u['user_password_hash'] === null ? 'Send the invite again' : 'Email a password reset link' ?></button>
+                                            </form>
+                                        </li>
+                                    <?php endif; ?>
+                                    <?php if ((int) $u['user_id'] !== (int) $me['user_id']): ?>
+                                        <li>
+                                            <form method="post">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                                <input type="hidden" name="action" value="<?= $u['user_disabled_at'] ? 'enable' : 'disable' ?>">
+                                                <button class="dropdown-item" type="submit"><i class="bi bi-<?= $u['user_disabled_at'] ? 'person-check' : 'person-slash' ?> me-2"></i><?= $u['user_disabled_at'] ? 'Turn on' : 'Turn off' ?></button>
+                                            </form>
+                                        </li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li>
+                                            <form method="post" data-confirm="Delete <?= e($u['user_name']) ?>? Faxes they sent stay. Turning the account off keeps their name on them.">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                                <input type="hidden" name="action" value="delete">
+                                                <button class="dropdown-item text-danger" type="submit"><i class="bi bi-trash me-2"></i>Delete</button>
+                                            </form>
+                                        </li>
+                                    <?php endif; ?>
+                                </ul>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</div>
+<?= paginationNav($total, $perPage, $page) ?>
+
+<div class="modal fade" id="userModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form class="modal-content" method="post">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="save">
+            <input type="hidden" name="user_id" value="">
+            <div class="modal-header">
+                <h2 class="modal-title h5">User</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Name</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-person"></i></span>
+                            <input class="form-control" name="user_name" maxlength="200" required>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Email</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                            <input class="form-control" type="email" name="user_email" maxlength="254" required>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Type</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-shield"></i></span>
+                            <select class="form-select" name="user_role" id="userRole">
+                                <option value="user">Client user</option>
+                                <option value="admin"><?= e(config('company_name')) ?> admin (sees everything)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-6 user-only">
+                        <label class="form-label">Client</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-building"></i></span>
+                            <select class="form-select" name="client_id" id="userClient">
+                                <option value="">Choose a client</option>
+                                <?php foreach ($clients as $c): ?>
+                                    <option value="<?= (int) $c['client_id'] ?>"><?= e($c['client_name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-12 user-only">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" name="limit_numbers" value="1" id="limitNumbers">
+                            <label class="form-check-label" for="limitNumbers">Only some of the client's numbers</label>
+                        </div>
+                        <div class="form-text mt-0 mb-2">Off: they see faxes on all of the client's numbers, including ones added later.</div>
+                        <div id="numberChoices" class="border rounded p-2 d-none"></div>
+                    </div>
+                    <div class="col-12">
+                        <div class="fw-semibold mb-2 border-top pt-3">Email alerts</div>
+                        <div class="form-check form-switch mb-2 user-only">
+                            <input class="form-check-input" type="checkbox" role="switch" name="user_notify_received" value="1" id="alertReceived">
+                            <label class="form-check-label" for="alertReceived">When a fax comes in</label>
+                        </div>
+                        <?php if (config('allow_pdf_attachments')): ?>
+                            <div class="form-check form-switch mb-2 ms-4 user-only">
+                                <input class="form-check-input" type="checkbox" role="switch" name="user_attach_pdf" value="1" id="alertAttach">
+                                <label class="form-check-label" for="alertAttach">Attach the fax to the email</label>
+                                <div class="form-text mt-0">Leave off if their faxes may hold medical or other private information. They get a link instead.</div>
+                            </div>
+                        <?php endif; ?>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" name="user_notify_sent" value="1" id="alertSent">
+                            <label class="form-check-label" for="alertSent">When a fax they sent is delivered or fails</label>
+                        </div>
+                        <div class="form-text">They can also change these themselves under My account.</div>
+                    </div>
+                    <div class="col-12 new-only">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" role="switch" name="set_password" value="1" id="setPassword">
+                            <label class="form-check-label" for="setPassword">Set their password now</label>
+                        </div>
+                        <div id="newPasswordWrap" class="d-none mb-2">
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-key"></i></span>
+                                <input class="form-control" type="password" name="new_password" id="newPassword" minlength="10" autocomplete="new-password" data-password>
+                                <button class="btn btn-outline-secondary" type="button" data-show-password="#newPassword" title="Show"><i class="bi bi-eye"></i></button>
+                                <button class="btn btn-outline-secondary" type="button" data-generate-password="#newPassword">Generate</button>
+                            </div>
+                            <div class="form-text">At least 10 characters. It isn't emailed, so give it to them yourself. They can change it under My account.</div>
+                        </div>
+                        <div class="form-check" id="inviteWrap">
+                            <input class="form-check-input" type="checkbox" name="send_invite" value="1" id="sendInvite">
+                            <label class="form-check-label" for="sendInvite">Email them an invite to set a password</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="passwordModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="set_password">
+            <input type="hidden" name="user_id" value="">
+            <div class="modal-header">
+                <h2 class="modal-title h5">Set password</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="setPasswordInput">New password</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-key"></i></span>
+                    <input class="form-control" type="password" name="new_password" id="setPasswordInput" minlength="10" autocomplete="new-password" required data-password>
+                    <button class="btn btn-outline-secondary" type="button" data-show-password="#setPasswordInput" title="Show"><i class="bi bi-eye"></i></button>
+                    <button class="btn btn-outline-secondary" type="button" data-generate-password="#setPasswordInput">Generate</button>
+                </div>
+                <div class="form-text">At least 10 characters. It replaces their current password, cancels any invite or reset link they haven't used, and signs them out on every device.
+                    It isn't emailed, so give it to them yourself.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Set password</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>window.NUMBERS_BY_CLIENT = <?= json_encode($numbersByClient, JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+<?php
+pageFooter();

@@ -1,0 +1,70 @@
+<?php
+/*
+ * PittPC Fax Portal configuration.
+ * Copy to config.php (next to this file, outside the web root) and fill in the first section.
+ */
+
+return [
+
+    // ------------------------------------------------------------------
+    // Server settings: only here, never on the Settings page
+    // ------------------------------------------------------------------
+
+    'db' => [
+        'host' => 'localhost',
+        'name' => 'pittpc_fax',
+        'user' => 'pittpc_fax',
+        'pass' => '',
+    ],
+
+    // Where fax PDFs (and secret.key, which encrypts passwords saved on the Settings page) are kept.
+    // Must be outside the web root and writable by PHP. Back it up with the database.
+    'storage_path' => __DIR__ . '/storage',
+
+    // qpdf joins the cover page and documents into one PDF (apt install qpdf)
+    'qpdf_path' => '/usr/bin/qpdf',
+
+    // Set to the LibreOffice binary (e.g. /usr/bin/soffice) to also accept Word, Excel, text and TIFF files.
+    // Leave empty to accept PDF and pictures only.
+    'soffice_path' => '',
+
+    // ------------------------------------------------------------------
+    // Everything below is set in Admin > Settings once you can sign in.
+    // These are only starting values: anything saved there takes priority.
+    // ------------------------------------------------------------------
+
+    'app_name'       => 'PittPC Fax',
+    'company_name'   => 'PittPC',
+    'base_url'       => 'https://fax.pittpc.com',
+    'support_email'  => 'support@pittpc.com',
+    'support_phone'  => '',
+    'timezone'       => 'America/New_York',
+
+    'skyetel' => [
+        'sid'           => '',
+        'secret'        => '',
+        'base_url'      => 'https://api.skyetel.com/v1',
+        'number_format' => '11',
+        'timezone'      => 'UTC',
+    ],
+
+    'mail' => [
+        'from_email'  => 'fax@pittpc.com',
+        'from_name'   => 'PittPC Fax',
+        'smtp_host'   => '',
+        'smtp_port'   => 587,
+        'smtp_secure' => 'tls',
+        'smtp_user'   => '',
+        'smtp_pass'   => '',
+    ],
+
+    'max_upload_mb'         => 20,
+    'max_pages'             => 100,
+    'allow_pdf_attachments' => true,
+    'retention_days'        => 0,
+    'session_idle_minutes'  => 120,
+    'trusted_proxies'       => [],
+    'trust_this_server'     => true,
+    'initial_import_pages'  => 1,
+    'cover_notice'          => 'CONFIDENTIALITY NOTICE: This fax may contain confidential or privileged information intended only for the recipient named above. If you received it in error, please notify the sender by phone and destroy all copies. Any review, use or distribution by anyone else is prohibited.',
+];

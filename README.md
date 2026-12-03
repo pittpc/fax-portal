@@ -1,0 +1,166 @@
+# PittPC Fax Portal
+
+A web portal where PittPC's clients send and receive faxes on their Skyetel fax numbers.
+
+- **Clients' staff** sign in to a dashboard (new faxes, received and sent in the last 30 days, failed sends, a chart of faxes per day, their fax numbers and the latest faxes) and see their faxes (Received, Sent, or All together, with the reason a fax failed shown on hover, and a date filter), send faxes (PDFs, pictures, and Word/Excel/TIFF when LibreOffice is installed) with an optional cover page, preview before sending, forward or reply to a received fax, and send a fax again (from the fax page, or straight from the list when it failed, including faxes sent from a fax machine or by email). They get an email when a fax comes in and when one they sent is delivered or fails.
+- **PittPC admins** manage clients, their fax numbers (picked straight from the Skyetel account, with fax switched on from here), and their users (email invites). Admins see every client's faxes, faxes on numbers nobody owns yet, system status and an audit log. Their dashboard covers every client, ranks the busiest ones, and lists anything that needs attention (Skyetel checks stopped or failing, faxes stuck sending, unassigned faxes, failed downloads, email errors, database updates).
+
+Each user can set rows per page and compact tables under My account > Display.
+
+It is a small standalone PHP/MariaDB app: no framework, no Composer, no build step. PHPMailer, FPDF and Bootstrap are in the repo.
+
+## Requirements
+
+- PHP 8.1 or newer with `pdo_mysql`, `curl`, `gd`, `fileinfo`, `mbstring`, and `proc_open` allowed
+- MariaDB 10.5+ or MySQL 8+
+- `qpdf` (joins the cover page and documents into one PDF): `apt install qpdf`
+- Optional: LibreOffice, to accept Word, Excel, text and TIFF files: `apt install libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-draw-nogui`
+- A Skyetel API key (Skyetel Portal > Settings > API Keys)
+
+## Install on HestiaCP
+
+Replace `USER` with the Hestia user and `fax.pittpc.com` with the portal's address.
+
+1. **Add the web domain** in Hestia and turn on SSL (Let's Encrypt).
+
+2. **Put the app in the domain's `private` folder** and point `public_html` at its `public` folder. Hestia's PHP `open_basedir` allows `private/`, so the code, config and stored faxes stay out of the web root and PHP can still reach them.
+   ```
+   cd /home/USER/web/fax.pittpc.com
+   tar xzf pittpc-fax.tar.gz -C private/        # or git clone into private/pittpc-fax
+   rm -rf public_html
+   ln -s private/pittpc-fax/public public_html
+   ```
+
+3. **Create a database** in Hestia (Hestia adds the `USER_` prefix), then load the tables:
+   ```
+   mysql -u USER_fax -p USER_fax < private/pittpc-fax/sql/schema.sql
+   ```
+
+4. **Point it at the database:**
+   ```
+   cd private/pittpc-fax
+   cp config.sample.php config.php
+   chmod 640 config.php
+   ```
+   Fill in the `db` section. Everything else is set from the portal in step 7.
+
+5. **Install qpdf** (as root): `apt install qpdf`. Optionally install LibreOffice and set `soffice_path` to `/usr/bin/soffice` in `config.php`.
+
+6. **Create your admin account:**
+   ```
+   php bin/create_admin.php you@pittpc.com "Your Name"
+   ```
+
+7. **Sign in** at `https://fax.pittpc.com` and open **Admin > Settings**:
+   - **General:** the portal address (`https://fax.pittpc.com`), your company name and support contact, time zone.
+   - **Skyetel:** the API SID and secret (Skyetel portal > Settings > API Keys). Use **Test Skyetel**.
+   - **Email:** the send-from address. Leave the SMTP server empty to send through the server's own mail (Exim on Hestia), or use an SMTP account. Use **Send a test email**.
+
+8. **Add the cron job** in Hestia (Cron Jobs, as USER, every minute):
+   ```
+   php /home/USER/web/fax.pittpc.com/private/pittpc-fax/cron/poll.php >/dev/null
+   ```
+
+9. **Open Admin > System status.** Every check should be green.
+
+**Back up `storage/secret.key` with the database.** The Skyetel secret and SMTP password are stored encrypted, and this file is the key. It's created the first time one of them is saved. Without it, a restored database can't read them, and Settings asks for them again.
+
+**Visitor IP addresses.** With nginx in front of Apache (Hestia's default), the portal recognises its own proxy and reads each visitor's real address from the headers nginx adds. Nothing to set up. A request from the server's own address can only come from software on that server. If you put another proxy in front on a different machine, add its address under **Settings > Security**; System status tells you when that's needed.
+
+`public/.user.ini` raises PHP's upload limits for this site to fit 20 MB of attachments. If System status still shows the PHP defaults, set `upload_max_filesize = 25M` and `post_max_size = 30M` for the domain.
+
+## Updating
+
+After updating the code, apply any database changes:
+```
+php bin/update_db.php
+```
+It does nothing when there's nothing to apply, so it's safe to run every time. System status shows a warning when an update is waiting.
+
+An existing `config.php` keeps working. Its values are what **Admin > Settings** shows until you save something there; a saved value then takes priority. Only the database, storage folder, qpdf and LibreOffice paths stay in `config.php` only, since changing them needs server access anyway.
+
+## Setting up a client
+
+1. **Admin > Clients > New client.** The name goes at the top of their cover pages. You can also give them their own cover page notice (HIPAA wording for medical offices, for example).
+2. **Admin > Fax numbers > Add a number.** Pick the number from the list loaded from Skyetel. If it isn't routed to Skyetel fax yet, tick **Turn on Skyetel fax**. That sends every call on the number to the fax server, so only use it on a dedicated fax line. Faxes that came in on the number before you added it move to the client.
+3. **Admin > Users > New user.** Choose the client and leave **Email them an invite** ticked, or turn on **Set their password now** and give them the password yourself. By default a user sees all of the client's numbers. Turn on **Only some of the client's numbers** to limit them.
+
+A user's email alerts (new faxes, with or without the PDF attached, and delivered/failed results for faxes they send) can be set in the same window. They can also change these themselves under My account.
+
+To set or replace an existing user's password, use **Set password** in their row's menu. It also cancels any invite or reset link they haven't used, and signs them out on every device.
+
+If a number has Skyetel's own fax-to-email notices set up in the Skyetel portal, turn those off so people don't get two emails per fax.
+
+## Before relying on it: check against real faxes
+
+The Skyetel API docs leave some things out. The portal handles each of them, but check them with your first real faxes:
+
+- **Number format.** Numbers go to Skyetel as `14125551234` (**Settings > Skyetel > Number format**). If sending fails with a message about the number, try the 10-digit or +1 format.
+- **Statuses.** The docs show only `SUCCESS` and `SCHEDULED`. A sent fax counts as delivered when Skyetel says `SUCCESS` and the delivery state is no longer pending. It counts as failed on a failed status, or on an error with no retries left. Send one fax that works and one to a number that won't answer, and check that both end up right. The admin view of a fax shows Skyetel's raw status, delivery state, detail and error.
+- **Times.** Skyetel's times are read as UTC (**Settings > Skyetel > Time zone of Skyetel's times**). If received times are off by your UTC offset, change it.
+- **Direction.** Skyetel's `direction` field is a bare true/false and the docs don't say which value is which. The portal works out direction from which side is one of your numbers. It also learns the value for "sent" from the first fax it sends (shown on System status) and uses it for faxes between two of your own numbers.
+- **Fax machines on Skyetel's fax ATA.** Skyetel lists each fax from the machine twice: the machine handing it over (detail "Submitted by Faxback ATA", which stays queued for good) and the delivery a few seconds later. The portal hides the hand-off once its delivery shows up, so each fax is one row with the real result. A hand-off with no delivery stays listed as Queued, and the dashboard flags it after an hour: check that fax in the Skyetel portal.
+- **First run.** The first check imports the newest 100 faxes already on the Skyetel account (**Settings > Skyetel > First import**) and sends no alerts for them.
+
+## Things the Skyetel API doesn't do
+
+- **No web hooks for faxes.** The cron job checks every minute, so a received fax shows up and alerts within about a minute.
+- **PDF only.** Everything is turned into one PDF before it's sent.
+- **No delete.** Deleting a fax in the portal removes it here only. Skyetel keeps its copy, and the API can't remove it. **Settings > Faxes > Keep fax documents for** removes PDFs from this server after a set time. When it's set, users are told: a line on every fax list and the Send page, a "Kept until" date on each fax (highlighted in the last week), a marker on list rows whose document is due or already removed, and the date in alert emails.
+- **US and Canada only** for sending, by choice. The portal checks for a valid 10-digit number.
+
+---
+
+## Technical notes
+
+### Layout
+
+```
+config.sample.php     copy to config.php (database and server paths; the rest is in Admin > Settings)
+sql/schema.sql        tables for a new install (already includes every update)
+sql/updates/          numbered database changes, applied by bin/update_db.php
+public/               web root (pages, admin/, assets/)
+src/                  bootstrap, db, auth, Skyetel client, PDF building, mail, poller, layout
+cron/poll.php         the every-minute job
+bin/create_admin.php  first admin / admin password reset
+bin/update_db.php     applies pending sql/updates/ files (settings.schema_version tracks the last one)
+lib/                  PHPMailer 6.10, FPDF 1.9
+storage/              fax PDFs and work folders (not web-reachable)
+tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
+```
+
+### How the poller works (`src/poller.php`)
+
+1. `GET /vfaxes?sort=-id` page by page until it reaches a fax id it has already seen (up to 10 pages). If Skyetel refuses the sort, or lists oldest first, it reads every page (up to 50) and System status says so. Faxes still in progress that fell off those pages are looked up one at a time with `filter[id]`.
+2. Each record is matched to a fax sent from the portal by `callid` (from the send response), or by from/to within two hours when there was no callid. Otherwise it's new. It's inbound when the "to" number is one of ours, outbound when the "from" number is.
+3. PDFs of received faxes, and of faxes sent outside the portal that were delivered or failed (so failed ones can be sent again from here), are downloaded from `GET /vfaxes/{id}/download`, 40 per run, retrying after 2, 4, 8 ... minutes up to 10 tries.
+4. Fax machine hand-offs (`hideAtaHandoffs()`): a "Submitted by ..." record is hidden once a delivery record with the same numbers and pages, a higher id, and a start time within 30 minutes after it is here. Hidden faxes aren't looked up again.
+5. Alerts: a received fax waits up to 15 minutes for its PDF so the email can include it. Sent faxes email the sender when they're delivered or fail.
+6. Once a day it clears old sign-in attempts, expired links and work folders, and removes PDFs past the retention setting.
+
+A Skyetel outage in step 1 doesn't stop steps 3 to 6. Errors show on System status. Runs are locked with `flock`, so a slow run never overlaps the next one.
+
+### Security
+
+- PDO prepared statements everywhere. Sort columns come from whitelists.
+- CSRF token on every form. Session id replaced at sign-in. Strict session mode. HttpOnly, SameSite=Lax cookies, Secure over HTTPS. Idle sign-out (**Settings > Security**).
+- Sign-in limited to 5 failures per email and 20 per IP in 15 minutes. The IP is the visitor's real address: X-Forwarded-For / X-Real-IP are only read when the request comes from this server itself (its own nginx) or a proxy listed under **Settings > Security**, walking X-Forwarded-For from the right so a visitor can't fake it. Password reset requests count against the same limit and always give the same answer.
+- Invite and reset links are stored hashed, used once, and expire (72 hours / 1 hour).
+- A password change (by the user, a reset link, or an admin) signs that user out everywhere else: each session holds a fingerprint of the password hash it signed in with (`passwordSignature()`), checked on every request.
+- Every fax read goes through one scope check (`faxScope()` / `findFaxForUser()`), so a user only ever sees their client's faxes, and only their numbers when limited.
+- PDFs live outside the web root and are streamed by `file.php` after the same check. Uploads are checked by content type, not by name.
+- The audit log records sign-ins, fax views, downloads, sends, deletes and every admin change.
+- CSS and JS links carry the file's last-changed time (`asset()`), because Hestia's nginx tells browsers to cache them for years. After an update, browsers fetch the new files instead of running the old ones.
+- Every page and fax PDF is sent with `X-Robots-Tag: noindex, nofollow, noarchive` (plus the matching meta tag), so search engines don't list the site. There's deliberately no `robots.txt` block: it would stop search engines from fetching the sign-in page and seeing the noindex.
+- Admin > Settings stores each saved value as a `cfg.*` row in the `settings` table, applied over `config.php` at startup (`applySavedSettings()`), so the web pages and the cron job use the same values. Only values that differ from `config.php` are saved. The Skyetel secret and SMTP password are encrypted with libsodium (`secretbox`) using `storage/secret.key` and are never sent back to the browser.
+- Received-fax emails carry a link, not the PDF, unless the user turns attachments on and **Settings > Faxes** allows it.
+
+### Trying it without Skyetel
+
+```
+php -S 127.0.0.1:8090 tests/mock_skyetel.php          # fake Skyetel
+php -S 127.0.0.1:8080 -t public                       # the portal
+```
+Set **Settings > Skyetel > API address** to `http://127.0.0.1:8090/v1` (any SID/secret). Make a fax arrive with
+`curl -F to=4125550101 -F from=4125557777 -F file=@some.pdf http://127.0.0.1:8090/_test/inbound`,
+and move a sent fax along with `curl -F id=1001 -F result=delivered http://127.0.0.1:8090/_test/advance` (or `failed`, `retry`). Then run `php cron/poll.php -v`.

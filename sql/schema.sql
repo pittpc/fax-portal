@@ -1,0 +1,145 @@
+-- PittPC Fax Portal schema (MariaDB 10.5+ / MySQL 8+)
+
+SET NAMES utf8mb4;
+
+CREATE TABLE clients (
+    client_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    client_name VARCHAR(200) NOT NULL,
+    client_cover_notice TEXT NULL,
+    client_archived_at DATETIME NULL,
+    client_created_at DATETIME NOT NULL,
+    PRIMARY KEY (client_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE fax_numbers (
+    number_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    number_client_id INT UNSIGNED NOT NULL,
+    number_digits CHAR(10) NOT NULL,
+    number_label VARCHAR(100) NULL,
+    number_skyetel_id INT UNSIGNED NULL,
+    number_created_at DATETIME NOT NULL,
+    PRIMARY KEY (number_id),
+    UNIQUE KEY uq_number_digits (number_digits),
+    KEY idx_number_client (number_client_id),
+    CONSTRAINT fk_number_client FOREIGN KEY (number_client_id) REFERENCES clients (client_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE users (
+    user_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_client_id INT UNSIGNED NULL,
+    user_role ENUM('admin','user') NOT NULL DEFAULT 'user',
+    user_name VARCHAR(200) NOT NULL,
+    user_email VARCHAR(254) NOT NULL,
+    user_password_hash VARCHAR(255) NULL,
+    user_notify_received TINYINT(1) NOT NULL DEFAULT 1,
+    user_notify_sent TINYINT(1) NOT NULL DEFAULT 1,
+    user_attach_pdf TINYINT(1) NOT NULL DEFAULT 0,
+    user_rows_per_page TINYINT UNSIGNED NOT NULL DEFAULT 10,
+    user_compact_tables TINYINT(1) NOT NULL DEFAULT 0,
+    user_disabled_at DATETIME NULL,
+    user_last_login_at DATETIME NULL,
+    user_created_at DATETIME NOT NULL,
+    PRIMARY KEY (user_id),
+    UNIQUE KEY uq_user_email (user_email),
+    KEY idx_user_client (user_client_id),
+    CONSTRAINT fk_user_client FOREIGN KEY (user_client_id) REFERENCES clients (client_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Limits a client user to some of the client's numbers. No rows = all of the client's numbers.
+CREATE TABLE user_numbers (
+    user_id INT UNSIGNED NOT NULL,
+    number_id INT UNSIGNED NOT NULL,
+    PRIMARY KEY (user_id, number_id),
+    CONSTRAINT fk_un_user FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_un_number FOREIGN KEY (number_id) REFERENCES fax_numbers (number_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE faxes (
+    fax_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    fax_client_id INT UNSIGNED NULL,
+    fax_number_id INT UNSIGNED NULL,
+    fax_direction ENUM('in','out') NOT NULL,
+    fax_status ENUM('sending','delivered','receiving','received','failed') NOT NULL,
+    fax_from VARCHAR(20) NOT NULL DEFAULT '',
+    fax_to VARCHAR(20) NOT NULL DEFAULT '',
+    fax_recipient_name VARCHAR(200) NULL,
+    fax_subject VARCHAR(200) NULL,
+    fax_pages SMALLINT UNSIGNED NULL,
+    fax_file VARCHAR(255) NULL,
+    fax_file_size INT UNSIGNED NULL,
+    fax_sent_by_user_id INT UNSIGNED NULL,
+    fax_time DATETIME NOT NULL,
+    fax_read_at DATETIME NULL,
+    fax_read_by_user_id INT UNSIGNED NULL,
+    fax_notified_at DATETIME NULL,
+    fax_download_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    fax_download_error VARCHAR(500) NULL,
+    fax_purged_at DATETIME NULL,
+    fax_deleted_at DATETIME NULL,
+    fax_skyetel_id INT UNSIGNED NULL,
+    fax_skyetel_callid VARCHAR(100) NULL,
+    fax_skyetel_status VARCHAR(50) NULL,
+    fax_skyetel_state VARCHAR(50) NULL,
+    fax_skyetel_detail VARCHAR(500) NULL,
+    fax_skyetel_error VARCHAR(500) NULL,
+    fax_skyetel_retries_left SMALLINT NULL,
+    fax_skyetel_cost DECIMAL(10,4) NULL,
+    fax_skyetel_direction VARCHAR(10) NULL,
+    fax_created_at DATETIME NOT NULL,
+    fax_updated_at DATETIME NOT NULL,
+    PRIMARY KEY (fax_id),
+    UNIQUE KEY uq_fax_skyetel_id (fax_skyetel_id),
+    KEY idx_fax_callid (fax_skyetel_callid),
+    KEY idx_fax_list (fax_client_id, fax_direction, fax_deleted_at, fax_time),
+    KEY idx_fax_number (fax_number_id),
+    KEY idx_fax_status (fax_status),
+    CONSTRAINT fk_fax_client FOREIGN KEY (fax_client_id) REFERENCES clients (client_id),
+    CONSTRAINT fk_fax_number FOREIGN KEY (fax_number_id) REFERENCES fax_numbers (number_id) ON DELETE SET NULL,
+    CONSTRAINT fk_fax_sender FOREIGN KEY (fax_sent_by_user_id) REFERENCES users (user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE password_tokens (
+    token_hash CHAR(64) NOT NULL,
+    token_user_id INT UNSIGNED NOT NULL,
+    token_expires_at DATETIME NOT NULL,
+    token_created_at DATETIME NOT NULL,
+    PRIMARY KEY (token_hash),
+    KEY idx_token_user (token_user_id),
+    CONSTRAINT fk_token_user FOREIGN KEY (token_user_id) REFERENCES users (user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE login_attempts (
+    attempt_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    attempt_ip VARCHAR(45) NOT NULL,
+    attempt_email VARCHAR(254) NOT NULL,
+    attempt_success TINYINT(1) NOT NULL,
+    attempt_at DATETIME NOT NULL,
+    PRIMARY KEY (attempt_id),
+    KEY idx_attempt_ip (attempt_ip, attempt_at),
+    KEY idx_attempt_email (attempt_email, attempt_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE audit_log (
+    log_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    log_user_id INT UNSIGNED NULL,
+    log_client_id INT UNSIGNED NULL,
+    log_fax_id INT UNSIGNED NULL,
+    log_action VARCHAR(50) NOT NULL,
+    log_details VARCHAR(500) NULL,
+    log_ip VARCHAR(45) NULL,
+    log_created_at DATETIME NOT NULL,
+    PRIMARY KEY (log_id),
+    KEY idx_log_created (log_created_at),
+    KEY idx_log_client (log_client_id, log_created_at),
+    KEY idx_log_user (log_user_id, log_created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Poller state and other small values the app keeps for itself
+CREATE TABLE settings (
+    setting_key VARCHAR(64) NOT NULL,
+    setting_value TEXT NULL,
+    PRIMARY KEY (setting_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- This file already includes every update in sql/updates/ up to this number
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '2');

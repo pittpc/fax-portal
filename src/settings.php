@@ -1,0 +1,268 @@
+<?php
+/*
+ * Admin > Settings.
+ *
+ * config.php holds what the portal needs before it can reach the database (db), and what only the
+ * server owner should change (storage_path, qpdf_path, soffice_path: program paths can't be edited
+ * from a web page, so a stolen admin login can't point them at another program).
+ * Everything else can be changed on the Settings page. Saved values live in the settings table as
+ * "cfg.<key>" and take priority over config.php, which stays as the default.
+ * Secrets (Skyetel secret, SMTP password) are encrypted with a key kept in storage/secret.key.
+ */
+
+/** Tabs and fields. Keys are config() keys. */
+function settingsSchema(): array
+{
+    $zones = array_combine(timezone_identifiers_list(), timezone_identifiers_list());
+
+    return [
+        'general' => ['label' => 'General', 'icon' => 'bi-building', 'fields' => [
+            'app_name' => ['label' => 'Portal name', 'type' => 'text', 'required' => true, 'max' => 100, 'icon' => 'bi-printer',
+                'help' => 'Shown in the top bar, browser tabs and emails.'],
+            'company_name' => ['label' => 'Company name', 'type' => 'text', 'required' => true, 'max' => 100, 'icon' => 'bi-building',
+                'help' => 'Your company, as clients know it.'],
+            'base_url' => ['label' => 'Portal address', 'type' => 'url', 'required' => true, 'icon' => 'bi-link-45deg',
+                'help' => 'The https:// address people use, without a trailing slash. Used in email links.'],
+            'support_email' => ['label' => 'Support email', 'type' => 'email', 'icon' => 'bi-envelope',
+                'help' => 'Shown on the sign-in page and in emails.'],
+            'support_phone' => ['label' => 'Support phone', 'type' => 'text', 'max' => 50, 'icon' => 'bi-telephone'],
+            'timezone' => ['label' => 'Time zone', 'type' => 'select', 'options' => $zones, 'required' => true, 'icon' => 'bi-clock'],
+        ]],
+        'skyetel' => ['label' => 'Skyetel', 'icon' => 'bi-cloud', 'fields' => [
+            'skyetel.sid' => ['label' => 'API SID', 'type' => 'text', 'required' => true, 'max' => 200, 'icon' => 'bi-key',
+                'help' => 'Skyetel Portal > Settings > API Keys.'],
+            'skyetel.secret' => ['label' => 'API secret', 'type' => 'secret', 'icon' => 'bi-shield-lock'],
+            'skyetel.number_format' => ['label' => 'Number format', 'type' => 'select', 'icon' => 'bi-123', 'required' => true,
+                'options' => ['11' => '14125551234 (11 digits)', '10' => '4125551234 (10 digits)', 'e164' => '+14125551234 (E.164)'],
+                'help' => 'How fax numbers are sent to Skyetel. Change it if sending fails over the number.'],
+            'skyetel.timezone' => ['label' => 'Time zone of Skyetel\'s times', 'type' => 'select', 'options' => $zones, 'required' => true, 'icon' => 'bi-clock',
+                'help' => 'Used when Skyetel returns a time without an offset. If fax times are off by hours, change this.'],
+            'skyetel.base_url' => ['label' => 'API address', 'type' => 'url', 'required' => true, 'icon' => 'bi-link-45deg',
+                'help' => 'Leave as https://api.skyetel.com/v1 unless you are testing.'],
+            'initial_import_pages' => ['label' => 'First import', 'type' => 'int', 'min' => 1, 'max' => 50, 'suffix' => 'pages of 100 faxes', 'icon' => 'bi-download',
+                'help' => 'How much fax history the very first check brings in from Skyetel (no email alerts for it).'],
+        ]],
+        'email' => ['label' => 'Email', 'icon' => 'bi-envelope', 'fields' => [
+            'mail.from_email' => ['label' => 'Send from address', 'type' => 'email', 'required' => true, 'icon' => 'bi-envelope'],
+            'mail.from_name' => ['label' => 'Send from name', 'type' => 'text', 'max' => 100, 'icon' => 'bi-person'],
+            'mail.smtp_host' => ['label' => 'SMTP server', 'type' => 'text', 'max' => 200, 'icon' => 'bi-hdd-network',
+                'help' => 'Leave empty to send through this server\'s own mail (Exim on Hestia).'],
+            'mail.smtp_port' => ['label' => 'SMTP port', 'type' => 'int', 'min' => 1, 'max' => 65535, 'icon' => 'bi-plug'],
+            'mail.smtp_secure' => ['label' => 'Encryption', 'type' => 'select', 'icon' => 'bi-lock',
+                'options' => ['tls' => 'STARTTLS (usually port 587)', 'ssl' => 'SSL/TLS (usually port 465)', '' => 'None']],
+            'mail.smtp_user' => ['label' => 'SMTP username', 'type' => 'text', 'max' => 200, 'icon' => 'bi-person-badge',
+                'help' => 'Leave empty if the server doesn\'t need a sign-in.'],
+            'mail.smtp_pass' => ['label' => 'SMTP password', 'type' => 'secret', 'icon' => 'bi-shield-lock'],
+        ]],
+        'faxes' => ['label' => 'Faxes', 'icon' => 'bi-files', 'fields' => [
+            'max_upload_mb' => ['label' => 'Largest upload', 'type' => 'int', 'min' => 1, 'max' => 100, 'suffix' => 'MB in all', 'icon' => 'bi-upload',
+                'help' => 'PHP\'s own upload limits must allow this too (System status checks them).'],
+            'max_pages' => ['label' => 'Most pages per fax', 'type' => 'int', 'min' => 1, 'max' => 500, 'suffix' => 'pages', 'icon' => 'bi-files'],
+            'retention_days' => ['label' => 'Keep fax documents for', 'type' => 'int', 'min' => 0, 'max' => 3650, 'suffix' => 'days', 'icon' => 'bi-clock-history',
+                'help' => '0 keeps them forever. After this many days the document is removed; the fax stays listed. Users are told on every list.'],
+            'allow_pdf_attachments' => ['label' => 'Let users get received faxes attached to the alert email', 'type' => 'bool',
+                'help' => 'When off, alert emails always carry a link instead of the PDF.'],
+            'cover_notice' => ['label' => 'Standard cover page notice', 'type' => 'textarea', 'max' => 1000,
+                'help' => 'Printed small at the bottom of cover pages. Each client can have its own under Clients.'],
+        ]],
+        'security' => ['label' => 'Security', 'icon' => 'bi-shield-check', 'fields' => [
+            'session_idle_minutes' => ['label' => 'Sign people out after', 'type' => 'int', 'min' => 5, 'max' => 1440, 'suffix' => 'idle minutes', 'icon' => 'bi-hourglass'],
+            'trust_this_server' => ['label' => 'Trust a proxy on this server for visitor IP addresses', 'type' => 'bool',
+                'help' => 'On for Hestia\'s nginx in front of Apache. Only turn off if other people can run programs on this server.'],
+            'trusted_proxies' => ['label' => 'Proxies on other machines', 'type' => 'iplist',
+                'help' => 'One address or range (like 10.0.0.0/8) per line. Only list proxies you run. System status tells you if one is needed.'],
+        ]],
+    ];
+}
+
+/** Settings that stay in config.php, shown read-only */
+function settingsFromFileOnly(): array
+{
+    $db = config('db', []);
+    return [
+        'Database' => ($db['user'] ?? '') . '@' . ($db['host'] ?? '') . ' / ' . ($db['name'] ?? ''),
+        'Storage folder' => (string) config('storage_path'),
+        'qpdf' => (string) config('qpdf_path'),
+        'LibreOffice' => (string) config('soffice_path') ?: '(not set: Word, Excel and TIFF uploads are off)',
+    ];
+}
+
+// ---------------------------------------------------------------- reading saved settings
+
+/** Puts saved settings over config.php. Called once from bootstrap, after the database is reachable. */
+function applySavedSettings(): void
+{
+    try {
+        $rows = all("SELECT setting_key, setting_value FROM settings WHERE setting_key LIKE 'cfg.%'");
+    } catch (Throwable) {
+        return; // no database or no tables yet (fresh install): config.php only
+    }
+    foreach ($rows as $row) {
+        $key = substr($row['setting_key'], 4);
+        $value = json_decode((string) $row['setting_value'], true);
+        if (is_string($value) && str_starts_with($value, 'enc:')) {
+            $value = decryptSecret($value);
+            if ($value === null) {
+                $GLOBALS['SETTINGS_UNREADABLE'][] = $key;
+                continue;
+            }
+        }
+        configSet($key, $value);
+    }
+}
+
+function configSet(string $key, mixed $value): void
+{
+    $ref = &$GLOBALS['APP_CONFIG'];
+    foreach (explode('.', $key) as $part) {
+        if (!is_array($ref)) {
+            $ref = [];
+        }
+        $ref = &$ref[$part];
+    }
+    $ref = $value;
+}
+
+// ---------------------------------------------------------------- secrets
+
+/** $create: make the key file the first time a secret is saved (never when reading) */
+function secretKey(bool $create = false): string
+{
+    $file = storagePath('secret.key');
+    if (!is_file($file)) {
+        if (!$create) {
+            throw new RuntimeException('storage/secret.key is missing.');
+        }
+        if (!function_exists('sodium_crypto_secretbox')) {
+            throw new RuntimeException('PHP\'s sodium extension is needed to store passwords.');
+        }
+        file_put_contents($file, sodium_bin2hex(random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES)), LOCK_EX);
+        @chmod($file, 0600);
+    }
+    $key = @sodium_hex2bin(trim((string) file_get_contents($file)));
+    if (strlen($key) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
+        throw new RuntimeException('storage/secret.key is damaged.');
+    }
+    return $key;
+}
+
+function encryptSecret(string $plain): string
+{
+    $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+    return 'enc:' . base64_encode($nonce . sodium_crypto_secretbox($plain, $nonce, secretKey(true)));
+}
+
+/** Null when it can't be decrypted (the key file was lost or replaced) */
+function decryptSecret(string $stored): ?string
+{
+    try {
+        $raw = base64_decode(substr($stored, 4), true);
+        if ($raw === false || strlen($raw) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES) {
+            return null;
+        }
+        $plain = sodium_crypto_secretbox_open(
+            substr($raw, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES),
+            substr($raw, 0, SODIUM_CRYPTO_SECRETBOX_NONCEBYTES),
+            secretKey()
+        );
+        return $plain === false ? null : $plain;
+    } catch (Throwable) {
+        return null;
+    }
+}
+
+// ---------------------------------------------------------------- saving a tab
+
+/**
+ * Checks and saves the posted fields of one tab.
+ * Returns [errors by key, changed keys]. Nothing is saved when there are errors.
+ */
+function saveSettingsTab(string $tab, array $post): array
+{
+    $fields = settingsSchema()[$tab]['fields'] ?? [];
+    $errors = [];
+    $values = [];
+
+    foreach ($fields as $key => $f) {
+        $name = str_replace('.', '__', $key);
+        $raw = $post[$name] ?? null;
+        $raw = is_string($raw) ? trim($raw) : $raw;
+        $label = $f['label'];
+
+        switch ($f['type']) {
+            case 'secret':
+                if ($raw === null || $raw === '') {
+                    continue 2; // blank keeps what's saved
+                }
+                $values[$key] = (string) $raw;
+                break;
+            case 'bool':
+                $values[$key] = ($raw ?? '') === '1';
+                break;
+            case 'int':
+                if ($raw === '' || $raw === null || !preg_match('/^\d+$/', (string) $raw) || (int) $raw < $f['min'] || (int) $raw > $f['max']) {
+                    $errors[$key] = $label . ' must be a whole number from ' . $f['min'] . ' to ' . $f['max'] . '.';
+                    continue 2;
+                }
+                $values[$key] = (int) $raw;
+                break;
+            case 'select':
+                if (!array_key_exists((string) $raw, $f['options'])) {
+                    $errors[$key] = 'Choose a ' . strtolower($label) . '.';
+                    continue 2;
+                }
+                $values[$key] = (string) $raw;
+                break;
+            case 'email':
+                if ((string) $raw !== '' && !filter_var($raw, FILTER_VALIDATE_EMAIL)) {
+                    $errors[$key] = $label . ' isn\'t a valid email address.';
+                    continue 2;
+                }
+                $values[$key] = (string) $raw;
+                break;
+            case 'url':
+                $raw = rtrim((string) $raw, '/');
+                if ($raw !== '' && (!filter_var($raw, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $raw))) {
+                    $errors[$key] = $label . ' must start with https:// (or http://).';
+                    continue 2;
+                }
+                $values[$key] = $raw;
+                break;
+            case 'iplist':
+                $list = array_values(array_filter(array_map('trim', preg_split('/[\s,]+/', (string) $raw))));
+                foreach ($list as $entry) {
+                    [$ip, $bits] = str_contains($entry, '/') ? explode('/', $entry, 2) : [$entry, null];
+                    $max = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? 128 : 32;
+                    if (!filter_var($ip, FILTER_VALIDATE_IP) || ($bits !== null && (!ctype_digit($bits) || (int) $bits > $max))) {
+                        $errors[$key] = '"' . $entry . '" isn\'t an IP address or range.';
+                        continue 3;
+                    }
+                }
+                $values[$key] = $list;
+                break;
+            default: // text, textarea
+                $values[$key] = mb_substr((string) $raw, 0, $f['max'] ?? 1000);
+        }
+
+        if (!empty($f['required']) && ($values[$key] === '' || $values[$key] === null)) {
+            $errors[$key] = $label . ' is required.';
+        }
+    }
+
+    if ($errors) {
+        return [$errors, []];
+    }
+
+    // Only what actually changed is saved, so untouched fields keep following config.php
+    $changed = [];
+    foreach ($values as $key => $value) {
+        if (config($key) === $value) {
+            continue;
+        }
+        $stored = $fields[$key]['type'] === 'secret' ? encryptSecret($value) : $value;
+        setSetting('cfg.' . $key, json_encode($stored, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        configSet($key, $value);
+        $changed[] = $fields[$key]['label'];
+    }
+    return [[], $changed];
+}
