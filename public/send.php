@@ -1,7 +1,7 @@
 <?php
 /*
  * Send a fax: pick a number, a recipient, attach documents, optional cover page.
- * ?forward=ID attaches a fax already in the portal; ?to= and ?to_name= prefill the recipient.
+ * ?forward=ID attaches a fax already in the portal; ?to= and ?to_name= prefill the recipient (Contacts, Reply).
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -19,9 +19,9 @@ $old = [
     'message' => '',
 ];
 
-// ?from= picks the sending number (Reply uses the number the fax came in on)
-foreach ($numbers as $n) {
-    if ((int) get('from') === (int) $n['number_id']) {
+// ?from= picks the sending number (Reply uses the number the fax came in on), ?client= one of that client's (admins, from Contacts)
+foreach (array_reverse($numbers) as $n) {
+    if ((int) get('from') === (int) $n['number_id'] || (get('from') === '' && (int) get('client') === (int) $n['number_client_id'])) {
         $old['number_id'] = (string) $n['number_id'];
     }
 }
@@ -55,11 +55,22 @@ if (postTooLarge()) {
         } else {
             flash('success', 'Your fax to ' . formatPhone($fax['to']) . ' is on its way (' . $fax['pages'] . ' page' . ($fax['pages'] === 1 ? '' : 's') . '). You\'ll get an email when it\'s delivered.');
         }
+        // "Save to contacts" was ticked, and nobody else saved the number meanwhile
+        if (post('save_contact') === '1' && $fax['meta']['recipient_name'] !== '' && contactName((int) $fax['number']['number_client_id'], $fax['to']) === null) {
+            saveContact((int) $fax['number']['number_client_id'], $fax['meta']['recipient_name'], $fax['to']);
+        }
         redirect('/fax.php?id=' . $result['fax_id']);
     } catch (FaxFormException $e) {
         flash('error', $e->getMessage() . (!empty($_FILES['files']['name'][0]) ? ' (Attach your files again.)' : ''));
     }
 }
+
+// Contacts of the clients whose numbers this user can send from. The page shows the ones for the number picked.
+$clientIds = array_values(array_unique(array_map(fn ($n) => (int) $n['number_client_id'], $numbers)));
+$contacts = $clientIds && schemaAtLeast(7) ? array_map(
+    fn ($c) => ['c' => (int) $c['contact_client_id'], 'name' => $c['contact_name'], 'fax' => $c['contact_fax'], 'show' => formatPhone($c['contact_fax']), 'note' => (string) $c['contact_note']],
+    all('SELECT * FROM contacts WHERE contact_client_id IN (' . placeholders($clientIds) . ') ORDER BY contact_name', $clientIds)
+) : [];
 
 // Recent recipients for the To box
 [$scope, $scopeParams] = faxScope($user);
@@ -90,6 +101,7 @@ pageHeader('Send a fax', 'send');
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-telephone"></i></span>
                                 <input class="form-control" type="tel" id="to" name="to" value="<?= e($old['to']) ?>" list="recentList" placeholder="(412) 555-1234" autocomplete="off" required autofocus>
+                                <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#pickContact"><i class="bi bi-person-rolodex me-1"></i>Contacts</button>
                             </div>
                             <datalist id="recentList">
                                 <?php foreach ($recent as $r): ?>
@@ -102,6 +114,10 @@ pageHeader('Send a fax', 'send');
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-person"></i></span>
                                 <input class="form-control" type="text" id="to_name" name="to_name" value="<?= e($old['to_name']) ?>" maxlength="200" placeholder="Dr. Smith's office">
+                            </div>
+                            <div class="form-check mt-2 d-none" id="saveContactWrap">
+                                <input class="form-check-input" type="checkbox" id="save_contact" name="save_contact" value="1">
+                                <label class="form-check-label small" for="save_contact">Save to contacts</label>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -118,7 +134,7 @@ pageHeader('Send a fax', 'send');
                                             echo '<optgroup label="' . e($group) . '">';
                                         endif;
                                         ?>
-                                        <option value="<?= (int) $n['number_id'] ?>" <?= $old['number_id'] === (string) $n['number_id'] ? 'selected' : '' ?>>
+                                        <option value="<?= (int) $n['number_id'] ?>" data-client="<?= (int) $n['number_client_id'] ?>" <?= $old['number_id'] === (string) $n['number_id'] ? 'selected' : '' ?>>
                                             <?= e(formatPhone($n['number_digits']) . ($n['number_label'] ? ' - ' . $n['number_label'] : '')) ?>
                                         </option>
                                     <?php endforeach;
@@ -198,6 +214,27 @@ pageHeader('Send a fax', 'send');
         </div>
     </div>
 </form>
+
+<div class="modal" id="pickContact" tabindex="-1" aria-labelledby="pickContactTitle">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="pickContactTitle">Contacts</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="input-group mb-3">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input class="form-control" type="search" id="contactSearch" placeholder="Search by name or number" aria-label="Search contacts" autocomplete="off">
+                </div>
+                <div class="list-group" id="contactList"></div>
+                <div class="text-center text-body-secondary py-3 d-none" id="contactNone"></div>
+            </div>
+            <div class="modal-footer justify-content-start"><a class="small" href="/contacts.php">Add or change contacts</a></div>
+        </div>
+    </div>
+</div>
+<script>window.CONTACTS = <?= json_encode($contacts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
 <?php endif; ?>
 <?php
 pageFooter();

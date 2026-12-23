@@ -97,6 +97,8 @@ $checks = [
     ['Skyetel API keys', (new Skyetel())->configured(), 'Enter the API SID and secret under Settings > Skyetel.'],
     ['qpdf (joins cover pages and documents)', qpdfBinary() !== null, function_exists('proc_open') ? 'Install it (apt install qpdf) and check qpdf_path in config.php.' : 'PHP\'s proc_open is turned off for this site. Remove it from disable_functions.'],
     ['Office and TIFF files (LibreOffice)', $sofficeVersion !== null, config('soffice_path') ? 'soffice_path is set but LibreOffice won\'t run. Check the path, or clear soffice_path.' : 'Optional. Install LibreOffice and set soffice_path to accept Word, Excel and TIFF.'],
+    ['PHP zip (downloads several faxes at once)', class_exists('ZipArchive'), 'Install PHP\'s zip extension for this site\'s PHP version (apt install php8.3-zip, for example).'],
+    ['PHP sodium (saved passwords and two-step sign-in)', function_exists('sodium_crypto_secretbox'), 'Install PHP\'s sodium extension for this site\'s PHP version.'],
     ['Fax storage is writable', $storageOk, storagePath('faxes') . ' must exist and be writable by PHP.'],
     ['PHP upload limits fit ' . config('max_upload_mb') . ' MB', $uploadOk, 'upload_max_filesize is ' . ini_get('upload_max_filesize') . ', post_max_size is ' . ini_get('post_max_size') . '. Raise them in the PHP settings for this site.'],
     ['Site address uses HTTPS', str_starts_with((string) config('base_url'), 'https://'), 'Set the portal address to its https:// address under Settings > General. Faxes may hold private information.'],

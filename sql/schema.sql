@@ -81,6 +81,11 @@ CREATE TABLE faxes (
     fax_time DATETIME NOT NULL,
     fax_read_at DATETIME NULL,
     fax_read_by_user_id INT UNSIGNED NULL,
+    fax_handled_by_user_id INT UNSIGNED NULL,
+    fax_handled_at DATETIME NULL,
+    fax_note VARCHAR(500) NULL,
+    fax_note_by_user_id INT UNSIGNED NULL,
+    fax_note_at DATETIME NULL,
     fax_notified_at DATETIME NULL,
     fax_download_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
     fax_download_error VARCHAR(500) NULL,
@@ -106,6 +111,20 @@ CREATE TABLE faxes (
     CONSTRAINT fk_fax_client FOREIGN KEY (fax_client_id) REFERENCES clients (client_id),
     CONSTRAINT fk_fax_number FOREIGN KEY (fax_number_id) REFERENCES fax_numbers (number_id) ON DELETE SET NULL,
     CONSTRAINT fk_fax_sender FOREIGN KEY (fax_sent_by_user_id) REFERENCES users (user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Contacts shared by everyone at a client. One per fax number, so a number always shows the same name.
+CREATE TABLE contacts (
+    contact_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    contact_client_id INT UNSIGNED NOT NULL,
+    contact_name VARCHAR(200) NOT NULL,
+    contact_fax CHAR(10) NOT NULL,
+    contact_note VARCHAR(200) NULL,
+    contact_created_at DATETIME NOT NULL,
+    contact_updated_at DATETIME NOT NULL,
+    PRIMARY KEY (contact_id),
+    UNIQUE KEY uq_contact_fax (contact_client_id, contact_fax),
+    CONSTRAINT fk_contact_client FOREIGN KEY (contact_client_id) REFERENCES clients (client_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE password_tokens (
@@ -174,4 +193,4 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- This file already includes every update in sql/updates/ up to this number
-INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '6');
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '7');

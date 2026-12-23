@@ -27,7 +27,7 @@
     // Whole table rows open the fax
     document.addEventListener('click', function (e) {
         var row = e.target.closest('tr[data-href]');
-        if (!row || e.target.closest('a, button, form, input, select')) {
+        if (!row || e.target.closest('a, button, form, input, select, label')) {
             return;
         }
         window.location = row.getAttribute('data-href');
@@ -163,7 +163,7 @@
             setPasswordShown(p, false);
         });
         form.querySelectorAll('input[type=hidden]').forEach(function (h) {
-            if (h.name !== 'csrf' && h.name !== 'action') {
+            if (h.name !== 'csrf' && h.name !== 'action' && !h.hasAttribute('data-keep')) {
                 h.value = '';
             }
         });
@@ -188,6 +188,173 @@
         });
         modal.dispatchEvent(new CustomEvent('filled', { detail: data }));
     });
+
+    // Fax lists: tick several, then act on them together
+    var bulkForm = document.getElementById('bulkForm');
+    if (bulkForm) {
+        var pickAll = document.getElementById('pickAll');
+        var picks = Array.prototype.slice.call(document.querySelectorAll('input[name="ids[]"]'));
+        var ticked = function () {
+            return picks.filter(function (p) { return p.checked; });
+        };
+        var showPicked = function () {
+            var on = ticked();
+            var bare = on.filter(function (p) { return !p.hasAttribute('data-file'); }).length;
+            bulkForm.classList.toggle('d-none', !on.length);
+            document.getElementById('bulkCount').textContent = on.length + ' selected';
+            document.getElementById('bulkNote').textContent = bare ? (bare === on.length ? 'No documents to print or download' : bare + ' without a document') : '';
+            bulkForm.querySelectorAll('[data-needs-file]').forEach(function (b) {
+                b.disabled = bare === on.length;
+            });
+            pickAll.checked = on.length === picks.length;
+            pickAll.indeterminate = on.length > 0 && on.length < picks.length;
+            picks.forEach(function (p) {
+                p.closest('tr').classList.toggle('table-active', p.checked);
+            });
+        };
+        pickAll.addEventListener('change', function () {
+            picks.forEach(function (p) { p.checked = pickAll.checked; });
+            showPicked();
+        });
+        // Shift-click ticks everything in between
+        var lastPick = null;
+        picks.forEach(function (p, i) {
+            p.addEventListener('click', function (e) {
+                if (e.shiftKey && lastPick !== null) {
+                    for (var j = Math.min(i, lastPick); j <= Math.max(i, lastPick); j++) {
+                        picks[j].checked = p.checked;
+                    }
+                }
+                lastPick = i;
+                showPicked();
+            });
+        });
+        bulkForm.addEventListener('submit', function (e) {
+            var n = ticked().length;
+            if (e.submitter && e.submitter.id === 'bulkDelete'
+                && !window.confirm('Delete ' + n + (n === 1 ? ' fax' : ' faxes') + ' from the portal? This can\'t be undone.')) {
+                e.preventDefault();
+            }
+        });
+        showPicked(); // the browser may bring ticks back after "Back"
+        window.addEventListener('pageshow', showPicked);
+    }
+
+    // Send a fax: contacts for the number being sent from
+    var toBox = document.getElementById('to');
+    if (toBox && window.CONTACTS) {
+        var toName = document.getElementById('to_name');
+        var fromBox = document.getElementById('number_id');
+        var picker = document.getElementById('pickContact');
+        var contactSearch = document.getElementById('contactSearch');
+        var contactList = document.getElementById('contactList');
+        var contactNone = document.getElementById('contactNone');
+        var saveWrap = document.getElementById('saveContactWrap');
+        var saveBox = document.getElementById('save_contact');
+        var recentOptions = document.getElementById('recentList');
+        var recentHtml = recentOptions.innerHTML;
+        var filledName = '';
+
+        var digitsOf = function (s) {
+            var d = s.replace(/\D/g, '');
+            return d.length === 11 && d[0] === '1' ? d.substring(1) : d;
+        };
+        var mine = function () {
+            var c = Number(fromBox.options[fromBox.selectedIndex].getAttribute('data-client'));
+            return window.CONTACTS.filter(function (x) { return x.c === c; });
+        };
+        var contactFor = function (digits) {
+            return mine().filter(function (x) { return x.fax === digits; })[0];
+        };
+        // Suggestions while typing: contacts first, then recent numbers that aren't contacts
+        var fillSuggestions = function () {
+            recentOptions.innerHTML = recentHtml;
+            var known = {};
+            var first = recentOptions.firstChild;
+            mine().forEach(function (x) {
+                known[x.show] = true;
+                var o = document.createElement('option');
+                o.value = x.show;
+                o.textContent = x.name;
+                recentOptions.insertBefore(o, first);
+            });
+            Array.prototype.slice.call(recentOptions.querySelectorAll('option')).forEach(function (o, i) {
+                if (i >= mine().length && known[o.value]) {
+                    o.remove();
+                }
+            });
+        };
+        var onNumber = function () {
+            var d = digitsOf(toBox.value);
+            var c = contactFor(d);
+            // Fill in the contact's name, unless someone typed their own
+            if (c && (toName.value === '' || toName.value === filledName)) {
+                toName.value = filledName = c.name;
+            } else if (!c && filledName !== '' && toName.value === filledName) {
+                toName.value = filledName = '';
+            }
+            var offer = !c && d.length === 10;
+            saveWrap.classList.toggle('d-none', !offer);
+            if (!offer) {
+                saveBox.checked = false;
+            }
+            toName.required = saveBox.checked;
+        };
+        var drawContacts = function () {
+            var all = mine();
+            var want = contactSearch.value.trim().toLowerCase();
+            var wantDigits = want.replace(/\D/g, '');
+            var hits = all.filter(function (x) {
+                return want === '' || (x.name + ' ' + x.note).toLowerCase().indexOf(want) !== -1 || (wantDigits.length >= 3 && x.fax.indexOf(wantDigits) !== -1);
+            });
+            contactList.innerHTML = '';
+            hits.slice(0, 200).forEach(function (x) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'list-group-item list-group-item-action';
+                var name = document.createElement('div');
+                name.className = 'fw-semibold';
+                name.textContent = x.name;
+                var sub = document.createElement('div');
+                sub.className = 'small text-body-secondary';
+                sub.textContent = x.show + (x.note ? ' · ' + x.note : '');
+                b.appendChild(name);
+                b.appendChild(sub);
+                b.addEventListener('click', function () {
+                    toBox.value = x.show;
+                    toName.value = filledName = x.name;
+                    onNumber();
+                    bootstrap.Modal.getInstance(picker).hide();
+                });
+                contactList.appendChild(b);
+            });
+            contactNone.classList.toggle('d-none', hits.length > 0);
+            contactNone.textContent = all.length ? 'No contacts match.' : 'No contacts yet. Tick "Save to contacts" when you send to a new number, or add them on the Contacts page.';
+        };
+
+        toBox.addEventListener('input', onNumber);
+        toBox.addEventListener('change', onNumber);
+        saveBox.addEventListener('change', onNumber);
+        fromBox.addEventListener('change', function () {
+            fillSuggestions();
+            onNumber();
+        });
+        contactSearch.addEventListener('input', drawContacts);
+        contactSearch.addEventListener('keydown', function (e) {
+            var firstHit = contactList.querySelector('button');
+            if (e.key === 'Enter' && firstHit) {
+                e.preventDefault();
+                firstHit.click();
+            }
+        });
+        picker.addEventListener('show.bs.modal', function () {
+            contactSearch.value = '';
+            drawContacts();
+        });
+        picker.addEventListener('shown.bs.modal', function () { contactSearch.focus(); });
+        fillSuggestions();
+        onNumber();
+    }
 
     // Send a fax: list the picked files, and don't let a double click send twice
     var sendForm = document.getElementById('sendForm');

@@ -343,6 +343,7 @@ function sendFaxNotifications(): string
 
         $pages = (int) $fax['fax_pages'];
         $from = formatPhone($fax['fax_from']);
+        $fromName = phoneWithName((int) $fax['fax_client_id'], $fax['fax_from']);
         $line = formatPhone($fax['fax_to']) . ($fax['number_label'] ? ' (' . $fax['number_label'] . ')' : '');
         $path = faxFilePath($fax);
 
@@ -350,7 +351,7 @@ function sendFaxNotifications(): string
             $attach = $path && $user['user_attach_pdf'] && attachmentsAllowed($fax);
             $html = '<p>Hi ' . e($user['user_name']) . ', a fax just came in.</p>'
                 . emailDetails([
-                    'From' => $from,
+                    'From' => $fromName,
                     'To' => $line,
                     'Pages' => $pages ?: 'Unknown',
                     'Received' => fmtDate($fax['fax_time']),

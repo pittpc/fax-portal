@@ -187,7 +187,7 @@ function sendMissedFaxAlerts(): int
         $tries = count($faxes);
         foreach ($office as $user) {
             $html = '<p>Hi ' . e($user['user_name']) . ',</p>'
-                . '<p>Someone at ' . e($from) . ' tried to fax ' . e(numberText($last)) . ($tries > 1 ? ' ' . $tries . ' times, most recently ' : ' ') . e(whenText($last['fax_time']))
+                . '<p>Someone at ' . e(phoneWithName((int) $last['fax_client_id'], $last['fax_from'])) . ' tried to fax ' . e(numberText($last)) . ($tries > 1 ? ' ' . $tries . ' times, most recently ' : ' ') . e(whenText($last['fax_time']))
                 . ', but it didn\'t come through.</p>'
                 . emailSteps([
                     'If you\'re expecting a fax from ' . $from . ', ask them to send it again.',
@@ -219,7 +219,7 @@ function alertOutsideFaxFailed(array $fax): int
         $html = '<p>Hi ' . e($user['user_name']) . ',</p>'
             . '<p>A fax ' . ($machine ? 'from your fax machine' : 'sent from your fax number') . ' to ' . e($to) . ' didn\'t go through. ' . helpText($help['what'] ?? '') . '</p>'
             . emailDetails([
-                'To' => $to,
+                'To' => phoneWithName((int) $fax['fax_client_id'], $fax['fax_to']),
                 'From' => numberText($fax),
                 'Pages' => (int) $fax['fax_pages'] ?: 'Unknown',
                 'Sent' => fmtDate($fax['fax_time']),

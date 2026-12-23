@@ -224,11 +224,11 @@ function findFaxForUser(array $user, int $faxId): ?array
 {
     [$scope, $params] = faxScope($user);
     return one(
-        "SELECT f.*, n.number_label, n.number_digits, c.client_name, u.user_name AS sent_by_name
+        "SELECT f.*, n.number_label, n.number_digits, c.client_name, u.user_name AS sent_by_name, " . faxPeopleColumns() . "
          FROM faxes f
          LEFT JOIN fax_numbers n ON n.number_id = f.fax_number_id
          LEFT JOIN clients c ON c.client_id = f.fax_client_id
-         LEFT JOIN users u ON u.user_id = f.fax_sent_by_user_id
+         LEFT JOIN users u ON u.user_id = f.fax_sent_by_user_id" . faxPeopleJoins() . "
          WHERE f.fax_id = ? AND f.fax_deleted_at IS NULL AND $scope",
         array_merge([$faxId], $params)
     );

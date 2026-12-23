@@ -67,12 +67,14 @@ foreach ($box === 'unassigned' ? [] : $numbers as $n) {
 $statusFilter = get('status');
 $statusOptions = match ($box) {
     'sent' => ['sending' => 'Sending', 'delivered' => 'Delivered', 'failed' => 'Failed'],
-    'all' => ['new' => 'New', 'received' => 'Received', 'sending' => 'Sending', 'delivered' => 'Delivered', 'failed' => 'Failed'],
-    default => ['new' => 'New', 'received' => 'Received', 'failed' => 'Not received'],
+    'all' => ['new' => 'New', 'unhandled' => 'Nobody\'s handling', 'received' => 'Received', 'sending' => 'Sending', 'delivered' => 'Delivered', 'failed' => 'Failed'],
+    default => ['new' => 'New', 'unhandled' => 'Nobody\'s handling', 'received' => 'Received', 'failed' => 'Not received'],
 };
 if (isset($statusOptions[$statusFilter])) {
     if ($statusFilter === 'new') {
         $where[] = "f.fax_status = 'received' AND f.fax_read_at IS NULL";
+    } elseif ($statusFilter === 'unhandled') {
+        $where[] = "f.fax_direction = 'in' AND f.fax_status = 'received'" . (schemaAtLeast(7) ? ' AND f.fax_handled_at IS NULL' : '');
     } else {
         $where[] = 'f.fax_status = ?';
         $params[] = $statusFilter;
@@ -85,6 +87,10 @@ if ($search !== '') {
     $like = '%' . $search . '%';
     $cond = 'f.fax_subject LIKE ? OR f.fax_recipient_name LIKE ? OR n.number_label LIKE ? OR c.client_name LIKE ?';
     $condParams = [$like, $like, $like, $like];
+    if (schemaAtLeast(7)) {
+        $cond .= ' OR ct.contact_name LIKE ? OR f.fax_note LIKE ?';
+        array_push($condParams, $like, $like);
+    }
     if (strlen($digits) >= 3) {
         $cond .= ' OR f.fax_from LIKE ? OR f.fax_to LIKE ?';
         $condParams[] = '%' . normalizeNumber($digits) . '%';
@@ -132,18 +138,30 @@ if ($range) {
 $whereSql = implode(' AND ', $where);
 $joins = 'LEFT JOIN fax_numbers n ON n.number_id = f.fax_number_id
           LEFT JOIN clients c ON c.client_id = f.fax_client_id
-          LEFT JOIN users u ON u.user_id = f.fax_sent_by_user_id';
+          LEFT JOIN users u ON u.user_id = f.fax_sent_by_user_id' . faxPeopleJoins();
 
 $page = currentPage();
 $total = (int) val("SELECT COUNT(*) FROM faxes f $joins WHERE $whereSql", $params);
 $offset = ($page - 1) * $perPage;
 $faxes = all(
-    "SELECT f.*, n.number_label, n.number_digits, c.client_name, u.user_name AS sent_by_name
+    "SELECT f.*, n.number_label, n.number_digits, c.client_name, u.user_name AS sent_by_name, " . faxPeopleColumns() . "
      FROM faxes f $joins WHERE $whereSql
      ORDER BY $sortSql $sortDir, f.fax_id $sortDir
      LIMIT $perPage OFFSET $offset",
     $params
 );
+
+/** Under the status: who's handling it, and a note's first words on hover */
+$people = function (array $f): string {
+    $html = '';
+    if (!empty($f['fax_handled_at'])) {
+        $html .= '<span class="me-2"><i class="bi bi-person-check me-1"></i>' . e($f['handled_by_name'] ?? 'Handled') . '</span>';
+    }
+    if (!empty($f['fax_note'])) {
+        $html .= '<span tabindex="0" data-bs-toggle="tooltip" data-bs-title="' . e(mb_strimwidth($f['fax_note'], 0, 160, '...')) . '"><i class="bi bi-sticky"></i> Note</span>';
+    }
+    return $html !== '' ? '<div class="small text-body-secondary fw-normal fax-people">' . $html . '</div>' : '';
+};
 
 $titles = ['received' => 'Received faxes', 'sent' => 'Sent faxes', 'all' => 'All faxes', 'unassigned' => 'Unassigned faxes'];
 $filtering = $search !== '' || $clientFilter || $numberFilter || isset($statusOptions[$statusFilter]) || $range !== null;
@@ -189,7 +207,7 @@ pageHeader($titles[$box], $box);
         <div class="col-12 col-lg">
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-search"></i></span>
-                <input class="form-control" type="search" name="q" value="<?= e($search) ?>" placeholder="Search by fax number, name or subject">
+                <input class="form-control" type="search" name="q" value="<?= e($search) ?>" placeholder="Search by fax number, name, subject or note">
             </div>
         </div>
         <?php if ($showClient && $clients): ?>
@@ -237,6 +255,22 @@ pageHeader($titles[$box], $box);
     </div>
 </form>
 
+<?php if ($faxes): ?>
+    <form method="post" action="/fax_bulk.php" id="bulkForm" class="bulk-bar d-none" aria-live="polite">
+        <?= csrfField() ?>
+        <input type="hidden" name="back" value="<?= e(queryWith([])) ?>">
+        <span class="fw-semibold" id="bulkCount"></span>
+        <span class="small text-body-secondary" id="bulkNote"></span>
+        <div class="d-flex flex-wrap gap-2 ms-auto">
+            <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="print" formtarget="_blank" data-needs-file><i class="bi bi-printer me-1"></i>Open to print</button>
+            <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="download" data-needs-file><i class="bi bi-download me-1"></i>Download</button>
+            <?php if ($canMarkRead): ?>
+                <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="read"><i class="bi bi-envelope-open me-1"></i>Mark as read</button>
+            <?php endif; ?>
+            <button class="btn btn-sm btn-outline-danger" type="submit" name="action" value="delete" id="bulkDelete"><i class="bi bi-trash me-1"></i>Delete</button>
+        </div>
+    </form>
+<?php endif; ?>
 <div class="card">
     <?php if (!$faxes): ?>
         <div class="card-body text-center text-body-secondary py-5">
@@ -260,6 +294,7 @@ pageHeader($titles[$box], $box);
             <table class="table table-hover align-middle mb-0 fax-table">
                 <thead class="table-light">
                 <tr>
+                    <th class="pick"><label><input class="form-check-input" type="checkbox" id="pickAll" aria-label="Select all on this page"></label></th>
                     <?php if ($box === 'received'): ?>
                         <th><?= sortLink('From', 'from', $sortKey, $sortDir) ?></th>
                         <?php if ($showLine): ?><th><?= sortLink('To', 'line', $sortKey, $sortDir) ?></th><?php endif; ?>
@@ -300,29 +335,32 @@ pageHeader($titles[$box], $box);
                     $href = '/fax.php?id=' . (int) $f['fax_id'];
                     ?>
                     <tr class="<?= $unread ? 'fw-semibold' : '' ?>" data-href="<?= e($href) ?>">
+                        <td class="pick"><label><input class="form-check-input" type="checkbox" name="ids[]" value="<?= (int) $f['fax_id'] ?>" form="bulkForm" <?= $f['fax_file'] ? 'data-file' : '' ?>
+                            aria-label="Select the fax <?= $f['fax_direction'] === 'in' ? 'from ' . e(formatPhone($f['fax_from'])) : 'to ' . e(formatPhone($f['fax_to'])) ?>"></label></td>
                         <?php if ($box === 'received'): ?>
-                            <td><?= $unread ? '<span class="unread-dot me-2"></span>' : '' ?><a class="text-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($f['fax_from'])) ?></a></td>
+                            <td><?= $unread ? '<span class="unread-dot me-2"></span>' : '' ?><a class="text-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($f['fax_from'])) ?></a>
+                                <?php if ($f['contact_name']): ?><div class="small text-body-secondary text-truncate fax-sub fw-normal"><?= e($f['contact_name']) ?></div><?php endif; ?></td>
                             <?php if ($showLine): ?><td><?= e($lineText($f)) ?></td><?php endif; ?>
                             <?php if ($showClient): ?><td><?= e($f['client_name']) ?></td><?php endif; ?>
                             <td class="text-end"><?= $f['fax_pages'] ? (int) $f['fax_pages'] : '' ?></td>
-                            <td><?= faxStatusBadge($f, $unread) ?></td>
+                            <td><?= faxStatusBadge($f, $unread) . $people($f) ?></td>
                             <td class="text-nowrap" title="<?= e(fmtDate($f['fax_time'])) ?>"><?= e(fmtDateShort($f['fax_time'])) ?></td>
                         <?php elseif ($box === 'sent'): ?>
                             <td>
                                 <a class="text-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($f['fax_to'])) ?></a>
-                                <?php if ($f['fax_recipient_name'] || $f['fax_subject']): ?>
-                                    <div class="small text-body-secondary text-truncate fax-sub"><?= e(implode(' · ', array_filter([$f['fax_recipient_name'], $f['fax_subject']]))) ?></div>
+                                <?php if (faxOtherName($f) || $f['fax_subject']): ?>
+                                    <div class="small text-body-secondary text-truncate fax-sub"><?= e(implode(' · ', array_filter([faxOtherName($f), $f['fax_subject']]))) ?></div>
                                 <?php endif; ?>
                             </td>
                             <?php if ($showLine): ?><td><?= e($lineText($f)) ?></td><?php endif; ?>
                             <?php if ($showClient): ?><td><?= e($f['client_name']) ?></td><?php endif; ?>
                             <td class="text-end"><?= $f['fax_pages'] ? (int) $f['fax_pages'] : '' ?></td>
-                            <td><?= faxStatusBadge($f) ?></td>
+                            <td><?= faxStatusBadge($f) . $people($f) ?></td>
                             <td class="text-nowrap" title="<?= e(fmtDate($f['fax_time'])) ?>"><?= e(fmtDateShort($f['fax_time'])) ?></td>
                             <td class="small"><?= e($f['sent_by_name'] ?? faxSourceLabel($f)) ?></td>
                         <?php elseif ($box === 'all'):
                             $in = $f['fax_direction'] === 'in';
-                            $sub = $in ? [] : array_filter([$f['fax_recipient_name'], $f['fax_subject']]);
+                            $sub = array_filter([faxOtherName($f), $f['fax_subject']]);
                             ?>
                             <td class="text-nowrap small">
                                 <?= $unread ? '<span class="unread-dot me-2"></span>' : '' ?>
@@ -337,7 +375,7 @@ pageHeader($titles[$box], $box);
                             <?php if ($showLine): ?><td><?= e($lineText($f)) ?></td><?php endif; ?>
                             <?php if ($showClient): ?><td><?= e($f['client_name']) ?></td><?php endif; ?>
                             <td class="text-end"><?= $f['fax_pages'] ? (int) $f['fax_pages'] : '' ?></td>
-                            <td><?= faxStatusBadge($f, $unread) ?></td>
+                            <td><?= faxStatusBadge($f, $unread) . $people($f) ?></td>
                             <td class="text-nowrap" title="<?= e(fmtDate($f['fax_time'])) ?>"><?= e(fmtDateShort($f['fax_time'])) ?></td>
                         <?php else: ?>
                             <td><?= $f['fax_direction'] === 'in' ? '<i class="bi bi-box-arrow-in-down"></i> In' : '<i class="bi bi-box-arrow-up"></i> Out' ?></td>

@@ -55,6 +55,9 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
                 <?= $nav('received', '/inbox.php', 'bi-inbox', 'Received', $unread) ?>
                 <?= $nav('sent', '/inbox.php?box=sent', 'bi-send', 'Sent') ?>
                 <?= $nav('all', '/inbox.php?box=all', 'bi-files', 'All') ?>
+                <?php if (!isAdmin($user)): ?>
+                    <?= $nav('contacts', '/contacts.php', 'bi-person-rolodex', 'Contacts') ?>
+                <?php endif; ?>
                 <?php if (isAdmin($user)): ?>
                     <?php if ($unassigned): ?>
                         <?= $nav('unassigned', '/inbox.php?box=unassigned', 'bi-question-circle', 'Unassigned', $unassigned) ?>
@@ -67,6 +70,8 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
                             <li><a class="dropdown-item" href="/admin/clients.php"><i class="bi bi-building me-2"></i>Clients</a></li>
                             <li><a class="dropdown-item" href="/admin/numbers.php"><i class="bi bi-telephone me-2"></i>Fax numbers</a></li>
                             <li><a class="dropdown-item" href="/admin/users.php"><i class="bi bi-people me-2"></i>Users</a></li>
+                            <li><a class="dropdown-item" href="/contacts.php"><i class="bi bi-person-rolodex me-2"></i>Contacts</a></li>
+                            <li><a class="dropdown-item" href="/admin/usage.php"><i class="bi bi-bar-chart me-2"></i>Usage</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="/admin/system.php"><i class="bi bi-activity me-2"></i>System status</a></li>
                             <li><a class="dropdown-item" href="/admin/audit.php"><i class="bi bi-journal-text me-2"></i>Audit log</a></li>

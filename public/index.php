@@ -47,10 +47,10 @@ for ($i = 29; $i >= 0; $i--) {
     $days[$d] = ['in' => $perDay[$d][0] ?? 0, 'out' => $perDay[$d][1] ?? 0];
 }
 
-$faxSelect = "SELECT f.*, n.number_label, n.number_digits, c.client_name
+$faxSelect = "SELECT f.*, n.number_label, n.number_digits, c.client_name, " . faxPeopleColumns() . "
               FROM faxes f
               LEFT JOIN fax_numbers n ON n.number_id = f.fax_number_id
-              LEFT JOIN clients c ON c.client_id = f.fax_client_id";
+              LEFT JOIN clients c ON c.client_id = f.fax_client_id" . faxPeopleJoins();
 
 if ($admin) {
     $recent = all("$faxSelect WHERE $base ORDER BY f.fax_time DESC, f.fax_id DESC LIMIT 8", $scopeParams);
@@ -237,8 +237,8 @@ function faxRow(array $f, bool $showClient = false, bool $showType = false): str
     $unread = $in && $f['fax_status'] === 'received' && !$f['fax_read_at'];
     $href = '/fax.php?id=' . (int) $f['fax_id'];
     $detail = $in
-        ? ($f['number_label'] ? 'To ' . $f['number_label'] : '')
-        : implode(' · ', array_filter([$f['fax_recipient_name'], $f['fax_subject']]));
+        ? implode(' · ', array_filter([$f['contact_name'], $f['number_label'] ? 'To ' . $f['number_label'] : '']))
+        : implode(' · ', array_filter([faxOtherName($f), $f['fax_subject']]));
     if ($showClient) {
         $detail = implode(' · ', array_filter([$f['client_name'], $detail]));
     }

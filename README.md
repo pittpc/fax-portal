@@ -2,8 +2,8 @@
 
 A web portal where PittPC's clients send and receive faxes on their Skyetel fax numbers.
 
-- **Clients' staff** sign in to a dashboard (new faxes, received and sent in the last 30 days, failed sends, a chart of faxes per day, their fax numbers and the latest faxes) and see their faxes (Received, Sent, or All together, with **Mark all as read**, with the reason a fax failed shown on hover, and a date filter), send faxes (PDFs, pictures, and Word/Excel/TIFF when LibreOffice is installed) with an optional cover page, preview before sending, forward or reply to a received fax, and send a fax again (from the fax page, or straight from the list when it failed, including faxes sent from a fax machine or by email). They get an email when a fax comes in, when one they sent is delivered or fails, and when something goes wrong that nobody would notice (a fax to the office didn't come through, a fax from the fax machine failed, or the fax machine stopped printing). Any fax that didn't go as planned explains, in plain words, what happened and what to do next (on the fax page, on hover in the lists, and in the failure email), and **Help with faxes** in the user menu covers fax machine troubleshooting for the offices that have one.
-- **PittPC admins** manage clients, their fax numbers (picked straight from the Skyetel account, with fax switched on from here), and their users (email invites). Admins see every client's faxes, faxes on numbers nobody owns yet, system status and an audit log. **Debug view** on any fax (in its Skyetel box or the ⋯ menu, and from the audit log) shows Skyetel's live record next to what's stored, how the portal reads it, the fax machine hand-off it was paired with, and a timeline with the audit log, with buttons to check it with Skyetel now or download its PDF again. It opens hidden and deleted faxes too. Their dashboard covers every client, ranks the busiest ones, and lists anything that needs attention (Skyetel checks stopped or failing, faxes stuck sending, unassigned faxes, failed downloads, email errors, database updates).
+- **Clients' staff** sign in to a dashboard (new faxes, received and sent in the last 30 days, failed sends, a chart of faxes per day, their fax numbers and the latest faxes) and see their faxes (Received, Sent, or All together, with **Mark all as read**, with the reason a fax failed shown on hover, and a date filter), print, download, mark read or delete several faxes at once, mark a received fax as theirs to handle and leave a note on it for the rest of the office, keep contacts the whole office shares, send faxes (PDFs, pictures, and Word/Excel/TIFF when LibreOffice is installed) with an optional cover page, preview before sending, forward or reply to a received fax, and send a fax again (from the fax page, or straight from the list when it failed, including faxes sent from a fax machine or by email). They get an email when a fax comes in, when one they sent is delivered or fails, and when something goes wrong that nobody would notice (a fax to the office didn't come through, a fax from the fax machine failed, or the fax machine stopped printing). Any fax that didn't go as planned explains, in plain words, what happened and what to do next (on the fax page, on hover in the lists, and in the failure email), and **Help with faxes** in the user menu covers fax machine troubleshooting for the offices that have one.
+- **PittPC admins** manage clients, their fax numbers (picked straight from the Skyetel account, with fax switched on from here), and their users (email invites). Admins see every client's faxes, faxes on numbers nobody owns yet, system status, monthly usage by client (faxes, pages and Skyetel's cost, with a CSV for billing) and an audit log. **Debug view** on any fax (in its Skyetel box or the ⋯ menu, and from the audit log) shows Skyetel's live record next to what's stored, how the portal reads it, the fax machine hand-off it was paired with, and a timeline with the audit log, with buttons to check it with Skyetel now or download its PDF again. It opens hidden and deleted faxes too. Their dashboard covers every client, ranks the busiest ones, and lists anything that needs attention (Skyetel checks stopped or failing, faxes stuck sending, unassigned faxes, failed downloads, email errors, database updates).
 
 Each user can set rows per page and compact tables under My account > Display.
 
@@ -11,7 +11,7 @@ It is a small standalone PHP/MariaDB app: no framework, no Composer, no build st
 
 ## Requirements
 
-- PHP 8.1 or newer with `pdo_mysql`, `curl`, `gd`, `fileinfo`, `mbstring`, and `proc_open` allowed
+- PHP 8.1 or newer with `pdo_mysql`, `curl`, `gd`, `fileinfo`, `mbstring`, `sodium`, `zip`, and `proc_open` allowed
 - MariaDB 10.5+ or MySQL 8+
 - `qpdf` (joins the cover page and documents into one PDF): `apt install qpdf`
 - Optional: LibreOffice, to accept Word, Excel, text and TIFF files: `apt install libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-draw-nogui`
@@ -114,6 +114,12 @@ A user's email alerts (new faxes, with or without the PDF attached, delivered/fa
 To set or replace an existing user's password, use **Set password** in their row's menu. It also cancels any invite or reset link they haven't used, and signs them out on every device.
 
 If a number has Skyetel's own fax-to-email notices set up in the Skyetel portal, turn those off so people don't get two emails per fax.
+
+## Contacts, handling and usage
+
+- **Contacts** belong to the client, and everyone there can add and change them. The Send page picks from them, and lists, the fax page and alert emails show the name instead of just a number. **Import** reads a CSV with a name and fax number per line, or an Outlook export. There's one contact per fax number.
+- **I'll handle this** on a received fax puts someone's name on it for the whole office. The first person to press it gets it. **Nobody's handling** in the status filter lists the rest. PittPC admins see who's handling a fax and its note, but can't change them.
+- **Admin > Usage** counts each client's faxes and pages by month, including ones deleted from the portal. A fax from a fax machine counts once, though Skyetel lists it twice. Cost is the total of what Skyetel reports for each fax; number rental isn't in it.
 
 ## Two-step sign-in
 

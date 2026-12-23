@@ -1,6 +1,6 @@
 <?php
 /*
- * One fax: the PDF, its details, and actions (download, forward, send again, mark unread, delete).
+ * One fax: the PDF, its details, who's handling it, a note, and actions (download, forward, send again, mark unread, delete).
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -30,6 +30,34 @@ if (isPost()) {
         q('UPDATE faxes SET fax_read_at = NULL, fax_read_by_user_id = NULL WHERE fax_id = ?', [$fax['fax_id']]);
         flash('success', 'Marked as unread.');
         redirect($back);
+    }
+
+    // Who's handling it: the office's own business, so not for PittPC staff. First one to press it gets it.
+    if ($action === 'handle' && !$admin && $fax['fax_direction'] === 'in') {
+        $mine = q('UPDATE faxes SET fax_handled_by_user_id = ?, fax_handled_at = NOW() WHERE fax_id = ? AND fax_handled_at IS NULL', [$user['user_id'], $fax['fax_id']])->rowCount();
+        if ($mine) {
+            audit('fax_handled', '', (int) $fax['fax_id'], (int) $fax['fax_client_id']);
+        } else {
+            $who = val('SELECT u.user_name FROM faxes f LEFT JOIN users u ON u.user_id = f.fax_handled_by_user_id WHERE f.fax_id = ?', [$fax['fax_id']]);
+            flash('info', ($who ?? 'Someone else') . ' is already handling this one.');
+        }
+    }
+
+    if ($action === 'unhandle' && !$admin && $fax['fax_direction'] === 'in') {
+        q('UPDATE faxes SET fax_handled_by_user_id = NULL, fax_handled_at = NULL WHERE fax_id = ?', [$fax['fax_id']]);
+        audit('fax_handled_undone', '', (int) $fax['fax_id'], (int) $fax['fax_client_id']);
+    }
+
+    if ($action === 'note' && !$admin && $fax['fax_client_id']) {
+        $note = mb_substr(post('note'), 0, 500);
+        if ($note !== (string) ($fax['fax_note'] ?? '')) {
+            q(
+                'UPDATE faxes SET fax_note = ?, fax_note_by_user_id = ?, fax_note_at = ? WHERE fax_id = ?',
+                $note !== '' ? [$note, $user['user_id'], now(), $fax['fax_id']] : [null, null, null, $fax['fax_id']]
+            );
+            audit($note !== '' ? 'fax_note_saved' : 'fax_note_removed', '', (int) $fax['fax_id'], (int) $fax['fax_client_id']);
+            flash('success', $note !== '' ? 'Note saved.' : 'Note removed.');
+        }
     }
 
     if ($action === 'delete') {
@@ -76,6 +104,15 @@ if (empty($_SESSION['viewed'][$fax['fax_id']])) {
 $readBy = $fax['fax_read_by_user_id'] ? val('SELECT user_name FROM users WHERE user_id = ?', [$fax['fax_read_by_user_id']]) : null;
 $line = ($fax['number_label'] ? $fax['number_label'] . ' ' : '');
 $incoming = $fax['fax_direction'] === 'in';
+$otherNumber = normalizeNumber($incoming ? $fax['fax_from'] : $fax['fax_to']);
+$noteBy = !empty($fax['fax_note_by_user_id']) ? val('SELECT user_name FROM users WHERE user_id = ?', [$fax['fax_note_by_user_id']]) : null;
+// Saving the other side as a contact, when it's a real number that isn't one yet
+$canSaveContact = $fax['fax_client_id'] && empty($fax['contact_id']) && isNanp($otherNumber) && schemaAtLeast(7);
+$saveContactLink = $canSaveContact
+    ? '<div><button class="btn btn-link btn-sm p-0" type="button" data-bs-toggle="modal" data-bs-target="#contactModal" data-title="Save to contacts" data-fill="'
+        . e(json_encode(['contact_fax' => formatPhone($otherNumber), 'contact_name' => $incoming ? '' : (string) $fax['fax_recipient_name'], 'client_id' => $fax['fax_client_id']]))
+        . '"><i class="bi bi-person-plus me-1"></i>Save to contacts</button></div>'
+    : '';
 $title = $incoming ? 'Fax from ' . formatPhone($fax['fax_from']) : 'Fax to ' . formatPhone($fax['fax_to']);
 
 pageHeader($title, $box);
@@ -84,10 +121,11 @@ pageHeader($title, $box);
     <div>
         <a class="small text-decoration-none" href="<?= e($back) ?>"><i class="bi bi-arrow-left"></i> Back</a>
         <h1 class="h3 mb-0"><?= e($title) ?></h1>
+        <?php if (faxOtherName($fax)): ?><div class="text-body-secondary"><?= e(faxOtherName($fax)) ?></div><?php endif; ?>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <?php if ($incoming && $fax['fax_client_id'] && isNanp(normalizeNumber($fax['fax_from']))): ?>
-            <a class="btn btn-outline-secondary" href="/send.php?to=<?= e($fax['fax_from']) ?>&amp;from=<?= (int) $fax['fax_number_id'] ?>"><i class="bi bi-reply me-1"></i>Reply</a>
+            <a class="btn btn-outline-secondary" href="<?= e(url('send.php', array_filter(['to' => $fax['fax_from'], 'to_name' => $fax['contact_name'], 'from' => (int) $fax['fax_number_id']]))) ?>"><i class="bi bi-reply me-1"></i>Reply</a>
         <?php endif; ?>
         <?php if ($path): ?>
             <a class="btn btn-outline-secondary" href="/file.php?id=<?= (int) $fax['fax_id'] ?>&dl=1"><i class="bi bi-download me-1"></i>Download</a>
@@ -181,18 +219,70 @@ pageHeader($title, $box);
         </div>
     </div>
     <div class="col-lg-4 order-1 order-lg-2">
+        <?php
+        $handled = !empty($fax['fax_handled_at']);
+        $showHandled = $incoming && $fax['fax_client_id'] && $fax['fax_status'] === 'received' && (!$admin || $handled);
+        $showNote = $fax['fax_client_id'] && (!$admin || !empty($fax['fax_note']));
+        ?>
+        <?php if (($showHandled || $showNote) && schemaAtLeast(7)): ?>
+            <div class="card mb-3" id="office">
+                <?php if ($showHandled): ?>
+                    <div class="card-body d-flex justify-content-between align-items-center gap-2">
+                        <div>
+                            <?php if ($handled): ?>
+                                <i class="bi bi-person-check-fill text-success me-1"></i><strong><?= e($fax['handled_by_name'] ?? 'Someone') ?></strong> is handling this
+                                <div class="small text-body-secondary">since <?= e(fmtDate($fax['fax_handled_at'])) ?></div>
+                            <?php else: ?>
+                                <span class="text-body-secondary">Nobody's handling this yet</span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if (!$admin): ?>
+                            <form method="post" action="/fax.php">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
+                                <input type="hidden" name="action" value="<?= $handled ? 'unhandle' : 'handle' ?>">
+                                <button class="btn btn-sm btn-<?= $handled ? 'link' : 'outline-primary' ?> text-nowrap" type="submit"><?= $handled ? 'Undo' : 'I\'ll handle this' ?></button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+                <?php if ($showNote): ?>
+                    <div class="card-body<?= $showHandled ? ' border-top' : '' ?>">
+                        <?php if ($admin): ?>
+                            <div class="small fw-semibold mb-1"><i class="bi bi-sticky me-1"></i>Note</div>
+                            <div class="fax-note"><?= e($fax['fax_note']) ?></div>
+                        <?php else: ?>
+                            <form method="post" action="/fax.php">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
+                                <input type="hidden" name="action" value="note">
+                                <label class="form-label small fw-semibold" for="note"><i class="bi bi-sticky me-1"></i>Note for your office</label>
+                                <textarea class="form-control form-control-sm" id="note" name="note" rows="2" maxlength="500" placeholder="Filed in the chart, waiting on Dr. Lee..."><?= e($fax['fax_note'] ?? '') ?></textarea>
+                                <div class="d-flex justify-content-between align-items-center mt-2">
+                                    <span class="small text-body-secondary"><?= $noteBy !== null || !empty($fax['fax_note_at']) ? e(($noteBy ?? 'Someone') . ', ' . fmtDateShort($fax['fax_note_at'])) : '' ?></span>
+                                    <button class="btn btn-sm btn-outline-secondary" type="submit">Save note</button>
+                                </div>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
         <div class="card">
             <div class="card-body">
                 <dl class="fax-details mb-0">
                     <dt>Status</dt>
                     <dd><?= faxStatusBadge($fax) ?></dd>
                     <dt>From</dt>
-                    <dd><?= e(formatPhone($fax['fax_from'])) ?><?= !$incoming && $fax['number_label'] ? ' <span class="text-body-secondary">(' . e($fax['number_label']) . ')</span>' : '' ?></dd>
+                    <dd><?= e(formatPhone($fax['fax_from'])) ?><?= !$incoming && $fax['number_label'] ? ' <span class="text-body-secondary">(' . e($fax['number_label']) . ')</span>' : '' ?>
+                        <?php if ($incoming && $fax['contact_name']): ?><div><?= e($fax['contact_name']) ?></div><?php endif; ?>
+                        <?= $incoming ? $saveContactLink : '' ?></dd>
                     <dt>To</dt>
                     <dd>
                         <?= e(formatPhone($fax['fax_to'])) ?>
                         <?php if ($incoming && $fax['number_label']): ?><span class="text-body-secondary">(<?= e($fax['number_label']) ?>)</span><?php endif; ?>
-                        <?php if (!$incoming && $fax['fax_recipient_name']): ?><div><?= e($fax['fax_recipient_name']) ?></div><?php endif; ?>
+                        <?php if (!$incoming && faxOtherName($fax)): ?><div><?= e(faxOtherName($fax)) ?></div><?php endif; ?>
+                        <?= !$incoming ? $saveContactLink : '' ?>
                     </dd>
                     <?php if ($fax['fax_subject']): ?>
                         <dt>Subject</dt>
@@ -246,5 +336,6 @@ pageHeader($title, $box);
         <?php endif; ?>
     </div>
 </div>
+<?= $canSaveContact ? contactModal([(int) $fax['fax_client_id'] => (string) $fax['client_name']], '/fax.php?id=' . (int) $fax['fax_id']) : '' ?>
 <?php
 pageFooter();
