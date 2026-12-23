@@ -220,6 +220,12 @@ function faxDownloadName(array $fax): string
     return 'fax-' . date('Y-m-d-Hi', strtotime($fax['fax_time'])) . ($other !== '' ? '-' . $other : '') . '.pdf';
 }
 
+/** May received faxes be attached to alert emails? Settings > Faxes for everyone, then each client. $row has the client's columns. */
+function attachmentsAllowed(array $row): bool
+{
+    return config('allow_pdf_attachments') && ($row['client_allow_attachments'] ?? 1);
+}
+
 // ---------------------------------------------------------------- numbers
 
 function numberByDigits(string $digits): ?array

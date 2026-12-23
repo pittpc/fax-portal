@@ -1,6 +1,6 @@
 <?php
 /*
- * My account: name, email alerts, password.
+ * My account: name, email alerts, display, password, two-step sign-in.
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -16,9 +16,12 @@ if (isPost()) {
             flash('error', 'Enter your name.');
         } else {
             q(
-                'UPDATE users SET user_name = ?, user_notify_received = ?, user_notify_sent = ?, user_notify_problems = ?, user_attach_pdf = ? WHERE user_id = ?',
-                [$name, post('notify_received') === '1' ? 1 : 0, post('notify_sent') === '1' ? 1 : 0, post('notify_problems') === '1' ? 1 : 0, post('attach_pdf') === '1' ? 1 : 0, $user['user_id']]
+                'UPDATE users SET user_name = ?, user_notify_received = ?, user_notify_sent = ?, user_notify_problems = ? WHERE user_id = ?',
+                [$name, post('notify_received') === '1' ? 1 : 0, post('notify_sent') === '1' ? 1 : 0, post('notify_problems') === '1' ? 1 : 0, $user['user_id']]
             );
+            if (attachmentsAllowed($user)) {
+                q('UPDATE users SET user_attach_pdf = ? WHERE user_id = ?', [post('attach_pdf') === '1' ? 1 : 0, $user['user_id']]);
+            }
             flash('success', 'Saved.');
         }
     }
@@ -48,13 +51,44 @@ if (isPost()) {
             session_regenerate_id(true);
             // Keeps this session signed in; sessions on other devices sign out
             $_SESSION['pw_sig'] = passwordSignature($hash);
+            forgetTrustedDevices((int) $user['user_id']);
             audit('password_changed', '', null, $user['user_client_id'] ? (int) $user['user_client_id'] : null);
             flash('success', 'Your password is changed. Any other devices signed in as you are signed out.');
         }
     }
 
+    // Two-step sign-in: anything that weakens it asks for the password again
+    if (in_array($action, ['two_step_off', 'two_step_codes'], true) && twoStepOn($user)) {
+        $clientId = $user['user_client_id'] ? (int) $user['user_client_id'] : null;
+        $try = countSignInTry($user['user_email']);
+        if ($try === null) {
+            flash('error', SIGN_IN_LOCKED);
+        } elseif (!password_verify((string) ($_POST['current'] ?? ''), (string) $user['user_password_hash'])) {
+            flash('error', 'Your password isn\'t right.');
+        } elseif ($action === 'two_step_codes') {
+            signInTryPassed($try);
+            $_SESSION['recovery_codes'] = newRecoveryCodes((int) $user['user_id']);
+            audit('two_step_new_codes', '', null, $clientId);
+            redirect('/two_step_setup.php');
+        } else {
+            signInTryPassed($try);
+            turnOffTwoStep((int) $user['user_id']);
+            audit('two_step_off', '', null, $clientId);
+            flash('success', twoStepRequired($user) ? 'Now set up two-step sign-in on your new phone.' : 'Two-step sign-in is off. Your password is all it takes to sign in.');
+        }
+    }
+
+    if ($action === 'forget_devices') {
+        $n = forgetTrustedDevices((int) $user['user_id']);
+        flash('success', $n ? 'Every computer asks for a code again.' : 'No computers were skipping the code.');
+    }
+
     redirect('/account.php');
 }
+
+$twoStep = twoStepOn($user);
+$codesLeft = $twoStep ? recoveryCodesLeft((int) $user['user_id']) : 0;
+$devices = $twoStep ? (int) val('SELECT COUNT(*) FROM trusted_devices WHERE device_user_id = ? AND device_expires_at > NOW()', [$user['user_id']]) : 0;
 
 $numbers = userNumbers($user);
 pageHeader('My account', 'account');
@@ -88,7 +122,7 @@ pageHeader('My account', 'account');
                         <input class="form-check-input" type="checkbox" role="switch" id="notify_received" name="notify_received" value="1" <?= $user['user_notify_received'] ? 'checked' : '' ?>>
                         <label class="form-check-label" for="notify_received">Email me when a fax comes in</label>
                     </div>
-                    <?php if (config('allow_pdf_attachments')): ?>
+                    <?php if (attachmentsAllowed($user)): ?>
                         <div class="form-check form-switch mb-2 ms-4">
                             <input type="hidden" name="attach_pdf" value="0">
                             <input class="form-check-input" type="checkbox" role="switch" id="attach_pdf" name="attach_pdf" value="1" <?= $user['user_attach_pdf'] ? 'checked' : '' ?>>
@@ -190,7 +224,74 @@ pageHeader('My account', 'account');
             </div>
             <div class="card-footer text-end"><button class="btn btn-primary" type="submit">Change password</button></div>
         </form>
+
+        <div class="card mt-3" id="two-step">
+            <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                <span>Two-step sign-in</span>
+                <?= $twoStep ? '<span class="badge text-bg-success">On</span>' : '<span class="badge text-bg-secondary">Off</span>' ?>
+            </div>
+            <?php if (!$twoStep): ?>
+                <div class="card-body">
+                    <p class="mb-0">After your password, you also type a code from an app on your phone. Someone who gets hold of your password still can't open your faxes.</p>
+                </div>
+                <div class="card-footer text-end"><a class="btn btn-primary" href="/two_step_setup.php">Set it up</a></div>
+            <?php else: ?>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                        <span>Recovery codes<div class="small <?= $codesLeft <= 2 ? 'text-danger' : 'text-body-secondary' ?>"><?= $codesLeft ?> of <?= RECOVERY_CODE_COUNT ?> left, for when you don't have your phone</div></span>
+                        <button class="btn btn-sm btn-outline-secondary text-nowrap" type="button" data-bs-toggle="modal" data-bs-target="#twoStepModal" data-title="New recovery codes"
+                                data-fill="<?= e(json_encode(['action' => 'two_step_codes'])) ?>">New codes</button>
+                    </li>
+                    <?php if ($devices): ?>
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                            <span>Computers that don't ask for a code<div class="small text-body-secondary"><?= $devices ?></div></span>
+                            <form method="post" action="/account.php">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="forget_devices">
+                                <button class="btn btn-sm btn-outline-secondary text-nowrap" type="submit">Ask on all</button>
+                            </form>
+                        </li>
+                    <?php endif; ?>
+                    <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                        <?php if (twoStepRequired($user)): ?>
+                            <span>New phone?<div class="small text-body-secondary">It's required for your account, so you set it up again right away.</div></span>
+                        <?php else: ?>
+                            <span>New phone, or don't want it?<div class="small text-body-secondary">For a new phone, turn it off, then set it up again.</div></span>
+                        <?php endif; ?>
+                        <button class="btn btn-sm btn-outline-<?= twoStepRequired($user) ? 'secondary' : 'danger' ?> text-nowrap" type="button" data-bs-toggle="modal" data-bs-target="#twoStepModal"
+                                data-title="<?= twoStepRequired($user) ? 'Set up a new phone' : 'Turn off two-step sign-in' ?>" data-fill="<?= e(json_encode(['action' => 'two_step_off'])) ?>"><?= twoStepRequired($user) ? 'Set up again' : 'Turn off' ?></button>
+                    </li>
+                </ul>
+            <?php endif; ?>
+        </div>
     </div>
 </div>
+
+<?php if ($twoStep): ?>
+<div class="modal fade" id="twoStepModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" action="/account.php">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="">
+            <div class="modal-header">
+                <h2 class="modal-title h5">Two-step sign-in</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="twoStepPassword">Your password</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                    <input class="form-control" type="password" id="twoStepPassword" name="current" autocomplete="current-password" required data-password>
+                    <?= showPasswordButton('#twoStepPassword') ?>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Continue</button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
 <?php
 pageFooter();

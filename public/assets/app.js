@@ -84,6 +84,20 @@
         }
     });
 
+    // Two-step setup: the QR code is drawn here, so the secret isn't sent to anyone else to draw it
+    var qr = document.getElementById('qr');
+    if (qr && window.qrcode) {
+        var code = window.qrcode(0, 'M');
+        code.addData(qr.getAttribute('data-qr'));
+        code.make();
+        qr.innerHTML = code.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
+    }
+    document.addEventListener('click', function (e) {
+        if (e.target.closest('[data-print]')) {
+            window.print();
+        }
+    });
+
     // Copy buttons: data-copy="#id" copies that element's text
     document.addEventListener('click', function (e) {
         var btn = e.target.closest('[data-copy]');
@@ -237,6 +251,20 @@
             client.required = isUser;
         };
 
+        // A client can rule out faxes in emails, whatever its users choose
+        var attach = document.getElementById('alertAttach');
+        var attachText = document.getElementById('alertAttachText');
+        var attachHelp = attachText ? attachText.textContent : '';
+        var applyAttachRule = function () {
+            if (!attach) {
+                return;
+            }
+            var picked = client.options[client.selectedIndex];
+            var ruledOut = !!picked && picked.hasAttribute('data-no-attachments');
+            attach.disabled = ruledOut;
+            attachText.textContent = ruledOut ? 'Turned off for this client, so they get a link instead.' : attachHelp;
+        };
+
         // New user: setting a password now replaces the invite
         var setPassword = document.getElementById('setPassword');
         var newPasswordWrap = document.getElementById('newPasswordWrap');
@@ -263,11 +291,13 @@
             applyRole();
             renderNumbers();
             applyPasswordChoice();
+            applyAttachRule();
         });
         role.addEventListener('change', applyRole);
         client.addEventListener('change', function () {
             selected = [];
             renderNumbers();
+            applyAttachRule();
         });
         limit.addEventListener('change', renderNumbers);
     }

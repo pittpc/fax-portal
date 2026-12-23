@@ -2,6 +2,7 @@
 /*
  * Creates a PittPC admin account (or resets an existing one's password).
  *   php bin/create_admin.php you@pittpc.com "Your Name"
+ * On an existing account it also turns two-step sign-in off, for an admin who lost their phone and recovery codes.
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -35,7 +36,10 @@ $existing = one('SELECT user_id FROM users WHERE user_email = ?', [$email]);
 
 if ($existing) {
     q("UPDATE users SET user_role = 'admin', user_client_id = NULL, user_name = ?, user_password_hash = ?, user_disabled_at = NULL WHERE user_id = ?", [$name, $hash, $existing['user_id']]);
-    echo "Updated $email as an admin.\n";
+    if (schemaAtLeast(6)) {
+        turnOffTwoStep((int) $existing['user_id']);
+    }
+    echo "Updated $email as an admin. Two-step sign-in is off for it.\n";
 } else {
     q("INSERT INTO users (user_role, user_name, user_email, user_password_hash, user_created_at) VALUES ('admin', ?, ?, ?, NOW())", [$name, $email, $hash]);
     echo "Created admin $email.\n";

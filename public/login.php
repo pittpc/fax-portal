@@ -15,6 +15,9 @@ if (isPost()) {
     if ($result === true) {
         redirect($next);
     }
+    if ($result === SIGN_IN_NEEDS_CODE) {
+        redirect(url('two_step.php', ['next' => $next]));
+    }
     flash('error', $result);
 }
 

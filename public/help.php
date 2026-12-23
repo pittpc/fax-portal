@@ -80,6 +80,18 @@ $sections = [
     ],
 ];
 
+$sections['two-step'] = [
+    'bi-shield-check', 'You can\'t get past two-step sign-in',
+    '',
+    [
+        'Use the code the app shows right now. Codes change every 30 seconds and each works once.',
+        'Codes never work? Check that your phone sets its time automatically. A clock that\'s off by a minute gives wrong codes.',
+        'No phone with you? Press **Lost your phone?** on the sign-in page and type one of your recovery codes.',
+        'New phone? Sign in, then set two-step sign-in up again under <a href="/account.php#two-step">My account</a>.',
+        'No phone and no recovery codes? ' . ucfirst(supportContact()) . ' to have it reset.',
+    ],
+];
+
 if (!$hasMachine) {
     unset($sections['not-sent'], $sections['not-printed'], $sections['machine']);
 }

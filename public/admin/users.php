@@ -6,7 +6,7 @@
 require dirname(__DIR__, 2) . '/src/bootstrap.php';
 
 $me = requireAdmin();
-$clients = all('SELECT client_id, client_name FROM clients WHERE client_archived_at IS NULL ORDER BY client_name');
+$clients = all('SELECT * FROM clients WHERE client_archived_at IS NULL ORDER BY client_name');
 
 $numbersByClient = [];
 foreach (all('SELECT number_id, number_client_id, number_digits, number_label FROM fax_numbers ORDER BY number_label, number_digits') as $n) {
@@ -90,13 +90,13 @@ if (isPost()) {
                 }
             }
 
-            // Email alerts. The attach-the-PDF choice is only changed when the site allows attachments.
+            // Email alerts. The attach-the-PDF choice is only changed when the site and the client allow attachments.
             $alerts = [
                 'user_notify_received' => post('user_notify_received') === '1' ? 1 : 0,
                 'user_notify_sent' => post('user_notify_sent') === '1' ? 1 : 0,
                 'user_notify_problems' => post('user_notify_problems') === '1' ? 1 : 0,
             ];
-            if (config('allow_pdf_attachments')) {
+            if ($role === 'user' && attachmentsAllowed(one('SELECT * FROM clients WHERE client_id = ?', [$clientId]) ?? [])) {
                 $alerts['user_attach_pdf'] = post('user_attach_pdf') === '1' ? 1 : 0;
             }
             q(
@@ -140,12 +140,21 @@ if (isPost()) {
             q('UPDATE users SET user_password_hash = ? WHERE user_id = ?', [$hash, $id]);
             // Any invite or reset link still out there stops working
             q('DELETE FROM password_tokens WHERE token_user_id = ?', [$id]);
+            forgetTrustedDevices($id);
             if ((int) $target['user_id'] === (int) $me['user_id']) {
                 $_SESSION['pw_sig'] = passwordSignature($hash);
             }
             audit('password_set_by_admin', $target['user_name'] . ' <' . $target['user_email'] . '>', null, $target['user_client_id'] ? (int) $target['user_client_id'] : null);
             flash('success', 'Password set for ' . $target['user_name'] . '. They\'re signed out everywhere else. Give them the password yourself; it isn\'t emailed.');
         }
+    }
+
+    if ($target && $action === 'two_step_reset' && twoStepOn($target)) {
+        turnOffTwoStep($id);
+        audit('two_step_reset', $target['user_name'] . ' <' . $target['user_email'] . '>', null, $target['user_client_id'] ? (int) $target['user_client_id'] : null);
+        $client = $target['user_client_id'] ? one('SELECT * FROM clients WHERE client_id = ?', [$target['user_client_id']]) : [];
+        flash('success', 'Two-step sign-in reset for ' . $target['user_name'] . '. They sign in with their password, ' . (twoStepRequired($target + ($client ?? []))
+            ? 'then set it up again.' : 'and can set it up again under My account.'));
     }
 
     if ($target && ($action === 'disable' || $action === 'enable')) {
@@ -214,7 +223,7 @@ $page = currentPage();
 $total = (int) val("SELECT COUNT(*) FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id WHERE $whereSql", $params);
 $offset = ($page - 1) * $perPage;
 $users = all(
-    "SELECT u.*, c.client_name,
+    "SELECT u.*, c.client_name, c.client_allow_attachments, c.client_require_two_step,
         (SELECT GROUP_CONCAT(un.number_id) FROM user_numbers un WHERE un.user_id = u.user_id) AS number_ids
      FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id
      WHERE $whereSql ORDER BY $sortSql $sortDir, u.user_id LIMIT $perPage OFFSET $offset",
@@ -301,7 +310,7 @@ pageHeader('Users', 'admin');
                     ];
                     $alertsOn = [];
                     if ($u['user_role'] === 'user' && $u['user_notify_received']) {
-                        $alertsOn[] = ['bi-inbox', 'New faxes' . ($u['user_attach_pdf'] && config('allow_pdf_attachments') ? ', PDF attached' : '')];
+                        $alertsOn[] = ['bi-inbox', 'New faxes' . ($u['user_attach_pdf'] && attachmentsAllowed($u) ? ', PDF attached' : '')];
                     }
                     if ($u['user_notify_sent']) {
                         $alertsOn[] = ['bi-send', 'Delivered or failed'];
@@ -339,6 +348,11 @@ pageHeader('Users', 'admin');
                             <?php else: ?>
                                 <span class="badge text-bg-success">Active</span>
                             <?php endif; ?>
+                            <?php if (twoStepOn($u)): ?>
+                                <div class="small text-body-secondary text-nowrap mt-1"><i class="bi bi-shield-check me-1"></i>Two-step on</div>
+                            <?php elseif (twoStepRequired($u) && !$u['user_disabled_at'] && $u['user_password_hash'] !== null): ?>
+                                <div class="small text-warning-emphasis text-nowrap mt-1"><i class="bi bi-shield-exclamation me-1"></i>Two-step not set up yet</div>
+                            <?php endif; ?>
                         </td>
                         <td class="text-nowrap small"><?= $u['user_last_login_at'] ? e(fmtDateShort($u['user_last_login_at'])) : '<span class="text-body-secondary">Never</span>' ?></td>
                         <td class="text-end">
@@ -347,6 +361,16 @@ pageHeader('Users', 'admin');
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#userModal" data-title="Edit <?= e($u['user_name']) ?>" data-fill="<?= e(json_encode($fill)) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#passwordModal" data-title="Set password for <?= e($u['user_name']) ?>" data-fill="<?= e(json_encode(['user_id' => $u['user_id']])) ?>"><i class="bi bi-key me-2"></i>Set password</button></li>
+                                    <?php if (twoStepOn($u)): ?>
+                                        <li>
+                                            <form method="post" data-confirm="Reset two-step sign-in for <?= e($u['user_name']) ?>? Do this when they've lost their phone and their recovery codes. Make sure it's really them asking: until they set it up again, their password is all it takes.">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                                <input type="hidden" name="action" value="two_step_reset">
+                                                <button class="dropdown-item" type="submit"><i class="bi bi-phone me-2"></i>Reset two-step sign-in</button>
+                                            </form>
+                                        </li>
+                                    <?php endif; ?>
                                     <?php if (!$u['user_disabled_at']): ?>
                                         <li>
                                             <form method="post">
@@ -431,7 +455,7 @@ pageHeader('Users', 'admin');
                             <select class="form-select" name="client_id" id="userClient">
                                 <option value="">Choose a client</option>
                                 <?php foreach ($clients as $c): ?>
-                                    <option value="<?= (int) $c['client_id'] ?>"><?= e($c['client_name']) ?></option>
+                                    <option value="<?= (int) $c['client_id'] ?>"<?= attachmentsAllowed($c) ? '' : ' data-no-attachments' ?>><?= e($c['client_name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -451,10 +475,10 @@ pageHeader('Users', 'admin');
                             <label class="form-check-label" for="alertReceived">When a fax comes in</label>
                         </div>
                         <?php if (config('allow_pdf_attachments')): ?>
-                            <div class="form-check form-switch mb-2 ms-4 user-only">
+                            <div class="form-check form-switch mb-2 ms-4 user-only" id="alertAttachWrap">
                                 <input class="form-check-input" type="checkbox" role="switch" name="user_attach_pdf" value="1" id="alertAttach">
                                 <label class="form-check-label" for="alertAttach">Attach the fax to the email</label>
-                                <div class="form-text mt-0">Leave off if their faxes may hold medical or other private information. They get a link instead.</div>
+                                <div class="form-text mt-0" id="alertAttachText">Leave off if their faxes may hold medical or other private information. They get a link instead.</div>
                             </div>
                         <?php endif; ?>
                         <div class="form-check form-switch mb-2">

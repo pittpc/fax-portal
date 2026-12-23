@@ -66,6 +66,9 @@ return [
     'allow_pdf_attachments' => true,
     'retention_days'        => 0,
     'session_idle_minutes'  => 120,
+    // Two-step sign-in: require it for admins, and how long "Don't ask on this computer" lasts (0 = always ask)
+    'two_step_admins'        => false,
+    'two_step_remember_days' => 30,
     'trusted_proxies'       => [],
     'trust_this_server'     => true,
     'initial_import_pages'  => 1,

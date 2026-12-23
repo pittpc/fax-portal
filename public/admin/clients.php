@@ -14,14 +14,29 @@ if (isPost()) {
     if ($action === 'save') {
         $name = mb_substr(post('client_name'), 0, 200);
         $notice = post('client_cover_notice');
+        $twoStep = post('client_require_two_step') === '1' ? 1 : 0;
+        $attach = post('client_allow_attachments') === '1' ? 1 : 0;
         if ($name === '') {
             flash('error', 'Enter the client\'s name.');
         } elseif ($id) {
-            q('UPDATE clients SET client_name = ?, client_cover_notice = ? WHERE client_id = ?', [$name, $notice !== '' ? $notice : null, $id]);
-            audit('client_updated', $name, null, $id);
-            flash('success', 'Saved ' . $name . '.');
+            $was = one('SELECT * FROM clients WHERE client_id = ?', [$id]);
+            q(
+                'UPDATE clients SET client_name = ?, client_cover_notice = ?, client_require_two_step = ?, client_allow_attachments = ? WHERE client_id = ?',
+                [$name, $notice !== '' ? $notice : null, $twoStep, $attach, $id]
+            );
+            $changes = array_filter([
+                $was && (int) $was['client_require_two_step'] !== $twoStep ? 'two-step sign-in ' . ($twoStep ? 'required' : 'optional') : '',
+                $was && (int) $was['client_allow_attachments'] !== $attach ? 'faxes attached to emails ' . ($attach ? 'allowed' : 'not allowed') : '',
+            ]);
+            audit('client_updated', implode(', ', array_merge([$name], $changes)), null, $id);
+            $toSetUp = $twoStep ? (int) val('SELECT COUNT(*) FROM users WHERE user_client_id = ? AND user_disabled_at IS NULL AND user_totp_enabled_at IS NULL', [$id]) : 0;
+            flash('success', 'Saved ' . $name . '.' . ($was && !$was['client_require_two_step'] && $toSetUp
+                ? ' ' . $toSetUp . ' ' . ($toSetUp === 1 ? 'person has' : 'people have') . ' to set up two-step sign-in the next time they open the portal, so let them know.' : ''));
         } else {
-            q('INSERT INTO clients (client_name, client_cover_notice, client_created_at) VALUES (?, ?, NOW())', [$name, $notice !== '' ? $notice : null]);
+            q(
+                'INSERT INTO clients (client_name, client_cover_notice, client_require_two_step, client_allow_attachments, client_created_at) VALUES (?, ?, ?, ?, NOW())',
+                [$name, $notice !== '' ? $notice : null, $twoStep, $attach]
+            );
             $id = lastId();
             audit('client_created', $name, null, $id);
             flash('success', 'Added ' . $name . '. Next, give them a fax number and users.');
@@ -81,7 +96,7 @@ pageHeader('Clients', 'admin');
 ?>
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <h1 class="h3 mb-0">Clients</h1>
-    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="New client" data-fill='{}'>
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="New client" data-fill="<?= e(json_encode(['client_allow_attachments' => true])) ?>">
         <i class="bi bi-plus-lg me-1"></i>New client
     </button>
 </div>
@@ -125,7 +140,11 @@ pageHeader('Clients', 'admin');
                 <tbody>
                 <?php foreach ($clients as $c): ?>
                     <tr>
-                        <td class="fw-semibold"><?= e($c['client_name']) ?></td>
+                        <td>
+                            <span class="fw-semibold"><?= e($c['client_name']) ?></span>
+                            <?php $rules = array_filter([$c['client_require_two_step'] ? 'Two-step sign-in required' : '', $c['client_allow_attachments'] ? '' : 'No faxes in emails']); ?>
+                            <?php if ($rules): ?><div class="small text-body-secondary"><?= e(implode(' · ', $rules)) ?></div><?php endif; ?>
+                        </td>
                         <td class="text-end"><a href="/admin/numbers.php?client=<?= (int) $c['client_id'] ?>"><?= (int) $c['numbers'] ?></a></td>
                         <td class="text-end"><a href="/admin/users.php?client=<?= (int) $c['client_id'] ?>"><?= (int) $c['users'] ?></a></td>
                         <td class="text-end">
@@ -138,7 +157,8 @@ pageHeader('Clients', 'admin');
                                 <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Actions"><i class="bi bi-three-dots"></i></button>
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="Edit client"
-                                                data-fill="<?= e(json_encode(['client_id' => $c['client_id'], 'client_name' => $c['client_name'], 'client_cover_notice' => $c['client_cover_notice'] ?? ''])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
+                                                data-fill="<?= e(json_encode(['client_id' => $c['client_id'], 'client_name' => $c['client_name'], 'client_cover_notice' => $c['client_cover_notice'] ?? '',
+                                                    'client_require_two_step' => (bool) $c['client_require_two_step'], 'client_allow_attachments' => (bool) $c['client_allow_attachments']])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
                                     <li><a class="dropdown-item" href="/admin/numbers.php?client=<?= (int) $c['client_id'] ?>"><i class="bi bi-telephone me-2"></i>Fax numbers</a></li>
                                     <li><a class="dropdown-item" href="/admin/users.php?client=<?= (int) $c['client_id'] ?>"><i class="bi bi-people me-2"></i>Users</a></li>
                                     <li><hr class="dropdown-divider"></li>
@@ -183,10 +203,23 @@ pageHeader('Clients', 'admin');
                     </div>
                     <div class="form-text">Shown at the top of their cover pages.</div>
                 </div>
-                <div>
+                <div class="mb-3">
                     <label class="form-label">Cover page notice <span class="text-body-secondary small">(optional)</span></label>
                     <textarea class="form-control" name="client_cover_notice" rows="4" placeholder="<?= e(config('cover_notice')) ?>"></textarea>
                     <div class="form-text">Printed small at the bottom of their cover pages. Leave empty to use the standard notice shown above.</div>
+                </div>
+                <div class="fw-semibold mb-2 border-top pt-3">Security</div>
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" role="switch" name="client_require_two_step" value="1" id="clientTwoStep">
+                    <label class="form-check-label" for="clientTwoStep">Require two-step sign-in</label>
+                    <div class="form-text mt-0">Everyone at this client types a code from their phone after their password. They set it up the next time they open the portal.</div>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" name="client_allow_attachments" value="1" id="clientAttachments">
+                    <label class="form-check-label" for="clientAttachments">Allow faxes attached to alert emails</label>
+                    <div class="form-text mt-0"><?= config('allow_pdf_attachments')
+                        ? 'Each user still chooses. Turn off for medical offices and others whose faxes shouldn\'t be in email: they get a link instead.'
+                        : 'Attachments are turned off for everyone under Settings > Faxes, so this has no effect.' ?></div>
                 </div>
             </div>
             <div class="modal-footer">

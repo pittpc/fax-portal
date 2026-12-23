@@ -20,15 +20,9 @@ function currentUser(): ?array
         return null;
     }
 
-    $row = one(
-        'SELECT u.*, c.client_name, c.client_archived_at
-         FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id
-         WHERE u.user_id = ?',
-        [(int) $_SESSION['user_id']]
-    );
+    $row = signInUser('u.user_id = ?', (int) $_SESSION['user_id']);
 
-    if (!$row || $row['user_disabled_at'] || $row['user_password_hash'] === null
-        || ($row['user_role'] === 'user' && ($row['client_archived_at'] || !$row['user_client_id']))
+    if (!$row || $row['user_password_hash'] === null || accountOff($row)
         // Password changed since this session signed in (by an admin, a reset, or on another device)
         || !hash_equals(passwordSignature($row['user_password_hash']), (string) ($_SESSION['pw_sig'] ?? ''))) {
         unset($_SESSION['user_id'], $_SESSION['pw_sig']);
@@ -37,6 +31,17 @@ function currentUser(): ?array
 
     $user = $row;
     return $user;
+}
+
+/** A user with their client's columns (null for admins) */
+function signInUser(string $where, mixed $value): ?array
+{
+    return one("SELECT u.*, c.* FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id WHERE $where", [$value]);
+}
+
+function accountOff(array $user): bool
+{
+    return $user['user_disabled_at'] || ($user['user_role'] === 'user' && ($user['client_archived_at'] || !$user['user_client_id']));
 }
 
 /** Short fingerprint of the stored password hash, kept in the session to notice password changes */
@@ -51,11 +56,15 @@ function isAdmin(?array $user = null): bool
     return $user !== null && $user['user_role'] === 'admin';
 }
 
-function requireLogin(): array
+/** $settingUp: the two-step setup page itself, which people who still have to set it up may open */
+function requireLogin(bool $settingUp = false): array
 {
     $user = currentUser();
     if (!$user) {
         redirect(url('login.php', ['next' => $_SERVER['REQUEST_URI'] ?? '']));
+    }
+    if (!$settingUp && !twoStepOn($user) && twoStepRequired($user)) {
+        redirect(url('two_step_setup.php', isPost() ? [] : ['next' => $_SERVER['REQUEST_URI'] ?? '']));
     }
     return $user;
 }
@@ -70,21 +79,46 @@ function requireAdmin(): array
     return $user;
 }
 
+const SIGN_IN_LOCKED = 'Too many failed sign-ins. Wait 15 minutes and try again.';
+const SIGN_IN_NEEDS_CODE = 'code';
+
 /**
- * Returns true, or a message saying why sign-in was refused.
+ * Counts a sign-in try before its password or code is checked, so a burst of tries at once can't get past the limit:
+ * 5 failures for one account, or 20 from one address, in 15 minutes. Returns the try's id, or null when it's over.
+ */
+function countSignInTry(string $email): ?int
+{
+    $ip = clientIp();
+    q('INSERT INTO login_attempts (attempt_ip, attempt_email, attempt_success, attempt_at) VALUES (?, ?, 0, NOW())', [$ip, $email]);
+    $id = lastId();
+    $emailFails = (int) val('SELECT COUNT(*) FROM login_attempts WHERE attempt_email = ? AND attempt_success = 0 AND attempt_at > NOW() - INTERVAL 15 MINUTE', [$email]);
+    $ipFails = (int) val('SELECT COUNT(*) FROM login_attempts WHERE attempt_ip = ? AND attempt_success = 0 AND attempt_at > NOW() - INTERVAL 15 MINUTE', [$ip]);
+    if ($emailFails > 5 || $ipFails > 20) {
+        // Not counted, so trying during the lockout doesn't make it longer
+        q('DELETE FROM login_attempts WHERE attempt_id = ?', [$id]);
+        return null;
+    }
+    return $id;
+}
+
+function signInTryPassed(int $tryId): void
+{
+    q('UPDATE login_attempts SET attempt_success = 1 WHERE attempt_id = ?', [$tryId]);
+}
+
+/**
+ * Returns true when signed in, SIGN_IN_NEEDS_CODE when two-step sign-in still wants a code (two_step.php),
+ * or a message saying why sign-in was refused.
  */
 function attemptLogin(string $email, string $password): bool|string
 {
     $email = mb_strtolower(trim($email));
-    $ip = clientIp();
-
-    $emailFails = (int) val('SELECT COUNT(*) FROM login_attempts WHERE attempt_email = ? AND attempt_success = 0 AND attempt_at > NOW() - INTERVAL 15 MINUTE', [$email]);
-    $ipFails = (int) val('SELECT COUNT(*) FROM login_attempts WHERE attempt_ip = ? AND attempt_success = 0 AND attempt_at > NOW() - INTERVAL 15 MINUTE', [$ip]);
-    if ($emailFails >= 5 || $ipFails >= 20) {
-        return 'Too many failed sign-ins. Wait 15 minutes and try again.';
+    $try = countSignInTry($email);
+    if ($try === null) {
+        return SIGN_IN_LOCKED;
     }
 
-    $user = one('SELECT u.*, c.client_archived_at FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id WHERE u.user_email = ?', [$email]);
+    $user = signInUser('u.user_email = ?', $email);
 
     $ok = $user && $user['user_password_hash'] !== null && password_verify($password, $user['user_password_hash']);
     if (!$user) {
@@ -92,12 +126,11 @@ function attemptLogin(string $email, string $password): bool|string
         password_verify($password, '$2y$10$QFjDOi9fo2583HuDPqxLBO/ZfNG5lIh/oFFVa3KXfbwVtnLtd1uIa');
     }
 
-    q('INSERT INTO login_attempts (attempt_ip, attempt_email, attempt_success, attempt_at) VALUES (?, ?, ?, NOW())', [$ip, $email, $ok ? 1 : 0]);
-
     if (!$ok) {
         return 'That email and password don\'t match.';
     }
-    if ($user['user_disabled_at'] || ($user['user_role'] === 'user' && ($user['client_archived_at'] || !$user['user_client_id']))) {
+    signInTryPassed($try);
+    if (accountOff($user)) {
         return 'This account is turned off. Contact ' . config('company_name') . ' for help.';
     }
 
@@ -107,16 +140,24 @@ function attemptLogin(string $email, string $password): bool|string
         q('UPDATE users SET user_password_hash = ? WHERE user_id = ?', [$hash, $user['user_id']]);
     }
 
+    if (twoStepOn($user) && !deviceTrusted((int) $user['user_id'])) {
+        startTwoStep($user, $hash);
+        return SIGN_IN_NEEDS_CODE;
+    }
+    completeSignIn($user, $hash, twoStepOn($user) ? 'Two-step code skipped on a trusted computer' : '');
+    return true;
+}
+
+function completeSignIn(array $user, string $passwordHash, string $details = ''): void
+{
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int) $user['user_id'];
-    $_SESSION['pw_sig'] = passwordSignature($hash);
+    $_SESSION['pw_sig'] = passwordSignature($passwordHash);
     $_SESSION['last_activity'] = time();
-    unset($_SESSION['csrf']);
+    unset($_SESSION['csrf'], $_SESSION['two_step']);
 
     q('UPDATE users SET user_last_login_at = NOW() WHERE user_id = ?', [$user['user_id']]);
-    audit('sign_in', '', null, $user['user_client_id'] ? (int) $user['user_client_id'] : null, (int) $user['user_id']);
-
-    return true;
+    audit('sign_in', $details, null, $user['user_client_id'] ? (int) $user['user_client_id'] : null, (int) $user['user_id']);
 }
 
 function logout(): void

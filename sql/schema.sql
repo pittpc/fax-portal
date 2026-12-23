@@ -6,6 +6,8 @@ CREATE TABLE clients (
     client_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     client_name VARCHAR(200) NOT NULL,
     client_cover_notice TEXT NULL,
+    client_require_two_step TINYINT(1) NOT NULL DEFAULT 0,
+    client_allow_attachments TINYINT(1) NOT NULL DEFAULT 1,
     client_archived_at DATETIME NULL,
     client_created_at DATETIME NOT NULL,
     PRIMARY KEY (client_id)
@@ -33,6 +35,9 @@ CREATE TABLE users (
     user_name VARCHAR(200) NOT NULL,
     user_email VARCHAR(254) NOT NULL,
     user_password_hash VARCHAR(255) NULL,
+    user_totp_secret VARCHAR(255) NULL,
+    user_totp_enabled_at DATETIME NULL,
+    user_totp_last_step INT UNSIGNED NULL,
     user_notify_received TINYINT(1) NOT NULL DEFAULT 1,
     user_notify_sent TINYINT(1) NOT NULL DEFAULT 1,
     user_notify_problems TINYINT(1) NOT NULL DEFAULT 1,
@@ -113,6 +118,28 @@ CREATE TABLE password_tokens (
     CONSTRAINT fk_token_user FOREIGN KEY (token_user_id) REFERENCES users (user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- One-time codes for two-step sign-in when someone's phone is lost
+CREATE TABLE recovery_codes (
+    code_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    code_user_id INT UNSIGNED NOT NULL,
+    code_hash CHAR(64) NOT NULL,
+    code_used_at DATETIME NULL,
+    PRIMARY KEY (code_id),
+    KEY idx_code_user (code_user_id),
+    CONSTRAINT fk_code_user FOREIGN KEY (code_user_id) REFERENCES users (user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Computers someone ticked "Don't ask here again" on
+CREATE TABLE trusted_devices (
+    device_token_hash CHAR(64) NOT NULL,
+    device_user_id INT UNSIGNED NOT NULL,
+    device_expires_at DATETIME NOT NULL,
+    device_created_at DATETIME NOT NULL,
+    PRIMARY KEY (device_token_hash),
+    KEY idx_device_user (device_user_id),
+    CONSTRAINT fk_device_user FOREIGN KEY (device_user_id) REFERENCES users (user_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE login_attempts (
     attempt_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     attempt_ip VARCHAR(45) NOT NULL,
@@ -147,4 +174,4 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- This file already includes every update in sql/updates/ up to this number
-INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '5');
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '6');

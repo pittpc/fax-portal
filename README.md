@@ -7,7 +7,7 @@ A web portal where PittPC's clients send and receive faxes on their Skyetel fax 
 
 Each user can set rows per page and compact tables under My account > Display.
 
-It is a small standalone PHP/MariaDB app: no framework, no Composer, no build step. PHPMailer, FPDF and Bootstrap are in the repo.
+It is a small standalone PHP/MariaDB app: no framework, no Composer, no build step. PHPMailer, FPDF, Bootstrap and a QR code script are in the repo.
 
 ## Requirements
 
@@ -63,7 +63,7 @@ Replace `USER` with the Hestia user and `fax.pittpc.com` with the portal's addre
 
 9. **Open Admin > System status.** Every check should be green.
 
-**Back up `storage/secret.key` with the database.** The Skyetel secret and SMTP password are stored encrypted, and this file is the key. It's created the first time one of them is saved. Without it, a restored database can't read them, and Settings asks for them again.
+**Back up `storage/secret.key` with the database.** The Skyetel secret, SMTP password and two-step sign-in keys are stored encrypted, and this file is the key. It's created the first time one of them is saved. Without it, a restored database can't read them: Settings asks for them again, and people with two-step sign-in need a recovery code or a reset.
 
 **Visitor IP addresses.** With nginx in front of Apache (Hestia's default), the portal recognises its own proxy and reads each visitor's real address from the headers nginx adds. Nothing to set up. A request from the server's own address can only come from software on that server. If you put another proxy in front on a different machine, add its address under **Settings > Security**; System status tells you when that's needed.
 
@@ -115,6 +115,19 @@ To set or replace an existing user's password, use **Set password** in their row
 
 If a number has Skyetel's own fax-to-email notices set up in the Skyetel portal, turn those off so people don't get two emails per fax.
 
+## Two-step sign-in
+
+After their password, people type a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, a password manager). Anyone can turn it on under **My account**. To require it:
+
+- **For a client:** Admin > Clients > Edit > **Require two-step sign-in**. Everyone there is walked through setting it up on the next page they open, so tell them first.
+- **For PittPC admins:** Settings > Security.
+
+**Don't ask on this computer** skips the code for 30 days (Settings > Security changes that; 0 always asks). Changing a password makes every computer ask again.
+
+When someone loses their phone, they use one of the 8 recovery codes they saved. Without those, use **Reset two-step sign-in** in their row under Admin > Users, once you're sure it's really them. If you lock yourself out, `php bin/create_admin.php you@pittpc.com "Your Name"` on the server sets a new password and turns it off for your account.
+
+**Faxes in emails.** Under Admin > Clients > Edit you can stop faxes being attached to a client's alert emails, whatever its users choose. They get a link instead. Do this for medical offices.
+
 ## Before relying on it: check against real faxes
 
 The Skyetel API docs leave some things out. The portal handles each of them, but check them with your first real faxes:
@@ -144,7 +157,7 @@ The Skyetel API docs leave some things out. The portal handles each of them, but
 config.sample.php     copy to config.php (database and server paths; the rest is in Admin > Settings)
 sql/schema.sql        tables for a new install (already includes every update)
 sql/updates/          numbered database changes, applied by bin/update_db.php
-public/               web root (pages, admin/, assets/)
+public/               web root (pages, admin/, assets/; Bootstrap 5.3, Bootstrap Icons 1.13 and qrcode-generator 2.0 are in assets/vendor/)
 src/                  bootstrap, db, auth, Skyetel client, PDF building, mail, poller, layout
 cron/poll.php         the every-minute job
 bin/create_admin.php  first admin / admin password reset
@@ -153,6 +166,12 @@ lib/                  PHPMailer 7.3, FPDF 1.9
 storage/              fax PDFs and work folders (not web-reachable)
 tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 ```
+
+### Signing in (`src/auth.php`, `src/two_step.php`)
+
+- Each try is counted before the password or code is checked (`countSignInTry()`), so many tries at once can't get past the limit of 5 failures per account or 20 per address in 15 minutes. Passwords and codes share it.
+- Codes are standard TOTP (SHA-1, 6 digits, 30 seconds), accepted one step either side, and each works once. The secret is encrypted with `storage/secret.key`; recovery codes and trusted-computer cookies are stored as SHA-256 hashes. The QR code is drawn in the browser, so the secret goes nowhere else.
+- `requireLogin()` sends anyone who has to set it up to `two_step_setup.php`, so every page and file is covered.
 
 ### How the poller works (`src/poller.php`)
 

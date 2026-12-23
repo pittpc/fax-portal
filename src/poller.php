@@ -324,7 +324,7 @@ function sendFaxNotifications(): string
 
     // Received faxes (ones that didn't come through are handled in sendMissedFaxAlerts())
     $rows = all(
-        "SELECT f.*, n.number_label, c.client_archived_at FROM faxes f
+        "SELECT f.*, n.number_label, c.client_archived_at, c.client_allow_attachments FROM faxes f
          LEFT JOIN fax_numbers n ON n.number_id = f.fax_number_id
          LEFT JOIN clients c ON c.client_id = f.fax_client_id
          WHERE f.fax_notified_at IS NULL AND f.fax_deleted_at IS NULL AND f.fax_direction = 'in' AND f.fax_status = 'received'
@@ -347,7 +347,7 @@ function sendFaxNotifications(): string
         $path = faxFilePath($fax);
 
         foreach (recipientsForNumber((int) $fax['fax_client_id'], $fax['fax_number_id'] ? (int) $fax['fax_number_id'] : null) as $user) {
-            $attach = $path && $user['user_attach_pdf'] && config('allow_pdf_attachments');
+            $attach = $path && $user['user_attach_pdf'] && attachmentsAllowed($fax);
             $html = '<p>Hi ' . e($user['user_name']) . ', a fax just came in.</p>'
                 . emailDetails([
                     'From' => $from,
@@ -423,6 +423,9 @@ function dailyHousekeeping(): string
 
     q('DELETE FROM login_attempts WHERE attempt_at < NOW() - INTERVAL 1 DAY');
     q('DELETE FROM password_tokens WHERE token_expires_at < NOW()');
+    if (schemaAtLeast(6)) {
+        q('DELETE FROM trusted_devices WHERE device_expires_at < NOW()');
+    }
 
     // Leftover work folders
     $tmp = storagePath('tmp');
