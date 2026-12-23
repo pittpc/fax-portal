@@ -45,6 +45,8 @@ function settingsSchema(): array
         'email' => ['label' => 'Email', 'icon' => 'bi-envelope', 'fields' => [
             'mail.from_email' => ['label' => 'Send from address', 'type' => 'email', 'required' => true, 'icon' => 'bi-envelope'],
             'mail.from_name' => ['label' => 'Send from name', 'type' => 'text', 'max' => 100, 'icon' => 'bi-person'],
+            'alerts_email' => ['label' => 'Also send problem alerts to', 'type' => 'email', 'icon' => 'bi-life-preserver',
+                'help' => 'A shared inbox or your helpdesk\'s address, so a client\'s fax machine going down opens a ticket. Admins get these too, unless they turn them off under My account.'],
             'mail.smtp_host' => ['label' => 'SMTP server', 'type' => 'text', 'max' => 200, 'icon' => 'bi-hdd-network',
                 'help' => 'Leave empty to send through this server\'s own mail (Exim on Hestia).'],
             'mail.smtp_port' => ['label' => 'SMTP port', 'type' => 'int', 'min' => 1, 'max' => 65535, 'icon' => 'bi-plug'],
@@ -89,9 +91,22 @@ function settingsFromFileOnly(): array
 
 // ---------------------------------------------------------------- reading saved settings
 
+/** For settings an older config.php doesn't have, so the Settings page shows what's really in effect */
+const SETTING_DEFAULTS = [
+    'alerts_email' => '',
+    'trust_this_server' => true,
+    'trusted_proxies' => [],
+    'session_idle_minutes' => 120,
+];
+
 /** Puts saved settings over config.php. Called once from bootstrap, after the database is reachable. */
 function applySavedSettings(): void
 {
+    foreach (SETTING_DEFAULTS as $key => $value) {
+        if (config($key) === null) {
+            configSet($key, $value);
+        }
+    }
     try {
         $rows = all("SELECT setting_key, setting_value FROM settings WHERE setting_key LIKE 'cfg.%'");
     } catch (Throwable) {

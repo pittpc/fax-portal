@@ -16,6 +16,8 @@ CREATE TABLE fax_numbers (
     number_client_id INT UNSIGNED NOT NULL,
     number_digits CHAR(10) NOT NULL,
     number_label VARCHAR(100) NULL,
+    number_has_machine TINYINT(1) NOT NULL DEFAULT 0,
+    number_machine_alerted_at DATETIME NULL,
     number_skyetel_id INT UNSIGNED NULL,
     number_created_at DATETIME NOT NULL,
     PRIMARY KEY (number_id),
@@ -33,6 +35,7 @@ CREATE TABLE users (
     user_password_hash VARCHAR(255) NULL,
     user_notify_received TINYINT(1) NOT NULL DEFAULT 1,
     user_notify_sent TINYINT(1) NOT NULL DEFAULT 1,
+    user_notify_problems TINYINT(1) NOT NULL DEFAULT 1,
     user_attach_pdf TINYINT(1) NOT NULL DEFAULT 0,
     user_rows_per_page TINYINT UNSIGNED NOT NULL DEFAULT 10,
     user_compact_tables TINYINT(1) NOT NULL DEFAULT 0,
@@ -144,4 +147,4 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- This file already includes every update in sql/updates/ up to this number
-INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '4');
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '5');

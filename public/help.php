@@ -1,13 +1,14 @@
 <?php
 /*
  * Help with faxes: plain-language troubleshooting for clients' staff (and PittPC staff helping them).
- * The fax page links here from its "What to do" box.
+ * The fax page links here from its "What to do" box. Offices without a fax machine don't see the parts about one.
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
 
 $user = requireLogin();
 $numbers = userNumbers($user);
 $fromEmail = (string) config('mail.from_email', '');
+$hasMachine = isAdmin($user) || array_filter($numbers, fn ($n) => !empty($n['number_has_machine']));
 
 $sections = [
     'not-sent' => [
@@ -40,7 +41,7 @@ $sections = [
         . '<tr><th class="text-nowrap">Refused the call</th><td>Some offices block numbers they don\'t know. Call them and ask them to accept faxes from your number.</td></tr>'
         . '<tr><th class="text-nowrap">Pages didn\'t get through, or the call dropped</th><td>Send it again. If it fails again, their machine may be out of paper or need attention, so give them a call.</td></tr>'
         . '</tbody></table></div>'
-        . '<p class="mb-0">Faxes from your fax machine that fail show up here too, with a <strong>Send again</strong> button, even though the machine itself printed a confirmation.</p>',
+        . ($hasMachine ? '<p class="mb-0">Faxes from your fax machine that fail show up here too, with a <strong>Send again</strong> button, even though the machine itself printed a confirmation.</p>' : ''),
         [],
     ],
     'machine' => [
@@ -78,6 +79,10 @@ $sections = [
         ],
     ],
 ];
+
+if (!$hasMachine) {
+    unset($sections['not-sent'], $sections['not-printed'], $sections['machine']);
+}
 
 pageHeader('Help with faxes', 'help');
 ?>

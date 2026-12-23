@@ -17,6 +17,7 @@ if (isPost()) {
         $clientId = (int) post('client_id');
         $label = mb_substr(post('number_label'), 0, 100);
         $skyetelId = (int) post('skyetel_id') ?: null;
+        $hasMachine = post('number_has_machine') === '1' ? 1 : 0;
         $client = one('SELECT * FROM clients WHERE client_id = ?', [$clientId]);
 
         if (!$client) {
@@ -24,12 +25,13 @@ if (isPost()) {
         } elseif ($id) {
             $number = one('SELECT * FROM fax_numbers WHERE number_id = ?', [$id]);
             if ($number) {
-                q('UPDATE fax_numbers SET number_client_id = ?, number_label = ? WHERE number_id = ?', [$clientId, $label !== '' ? $label : null, $id]);
+                q('UPDATE fax_numbers SET number_client_id = ?, number_label = ?, number_has_machine = ? WHERE number_id = ?', [$clientId, $label !== '' ? $label : null, $hasMachine, $id]);
                 if ((int) $number['number_client_id'] !== $clientId) {
                     // Their user restrictions pointed at a number they no longer have
                     q('DELETE un FROM user_numbers un JOIN users u ON u.user_id = un.user_id WHERE un.number_id = ? AND u.user_client_id <> ?', [$id, $clientId]);
                 }
-                audit('number_updated', formatPhone($number['number_digits']) . ' for ' . $client['client_name'], null, $clientId);
+                audit('number_updated', formatPhone($number['number_digits']) . ' for ' . $client['client_name']
+                    . ((int) $number['number_has_machine'] !== $hasMachine ? ', fax machine ' . ($hasMachine ? 'on' : 'off') : ''), null, $clientId);
                 flash('success', 'Saved ' . formatPhone($number['number_digits']) . '.');
             }
         } elseif (!isNanp($digits)) {
@@ -38,8 +40,8 @@ if (isPost()) {
             flash('error', formatPhone($digits) . ' is already set up.');
         } else {
             q(
-                'INSERT INTO fax_numbers (number_client_id, number_digits, number_label, number_skyetel_id, number_created_at) VALUES (?, ?, ?, ?, NOW())',
-                [$clientId, $digits, $label !== '' ? $label : null, $skyetelId]
+                'INSERT INTO fax_numbers (number_client_id, number_digits, number_label, number_has_machine, number_skyetel_id, number_created_at) VALUES (?, ?, ?, ?, ?, NOW())',
+                [$clientId, $digits, $label !== '' ? $label : null, $hasMachine, $skyetelId]
             );
             $number = one('SELECT * FROM fax_numbers WHERE number_id = ?', [lastId()]);
             $moved = assignUnassignedFaxes($number);
@@ -99,6 +101,7 @@ $whereSql = implode(' AND ', $where);
     'number' => 'n.number_digits',
     'label' => 'n.number_label',
     'client' => 'c.client_name',
+    'machine' => 'n.number_has_machine',
     'faxes' => 'faxes_30',
     'last' => 'last_fax',
 ], 'client', 'ASC');
@@ -115,6 +118,8 @@ $numbers = all(
      WHERE $whereSql ORDER BY $sortSql $sortDir, n.number_digits LIMIT $perPage OFFSET $offset",
     $params
 );
+
+$notPrinting = faxMachinesNotPrinting();
 
 pageHeader('Fax numbers', 'admin');
 ?>
@@ -160,17 +165,27 @@ pageHeader('Fax numbers', 'admin');
                     <th><?= sortLink('Number', 'number', $sortKey, $sortDir) ?></th>
                     <th><?= sortLink('Label', 'label', $sortKey, $sortDir) ?></th>
                     <th><?= sortLink('Client', 'client', $sortKey, $sortDir) ?></th>
+                    <th><?= sortLink('Fax machine', 'machine', $sortKey, $sortDir) ?></th>
                     <th class="text-end"><?= sortLink('Faxes (30 days)', 'faxes', $sortKey, $sortDir) ?></th>
                     <th><?= sortLink('Last fax', 'last', $sortKey, $sortDir) ?></th>
                     <th></th>
                 </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($numbers as $n): ?>
+                <?php foreach ($numbers as $n): $down = isset($notPrinting[(int) $n['number_id']]); ?>
                     <tr>
                         <td class="fw-semibold text-nowrap"><?= e(formatPhone($n['number_digits'])) ?></td>
                         <td><?= e($n['number_label'] ?? '') ?></td>
                         <td><?= e($n['client_name']) ?><?= $n['client_archived_at'] ? ' <span class="badge text-bg-secondary">Archived</span>' : '' ?></td>
+                        <td class="text-nowrap small">
+                            <?php if ($down): ?>
+                                <span class="badge text-bg-warning"><i class="bi bi-printer me-1"></i>Not printing</span>
+                            <?php elseif ($n['number_has_machine']): ?>
+                                <i class="bi bi-printer me-1"></i>Yes
+                            <?php else: ?>
+                                <span class="text-body-secondary">Portal only</span>
+                            <?php endif; ?>
+                        </td>
                         <td class="text-end"><?= (int) $n['faxes_30'] ?></td>
                         <td class="text-nowrap"><?= $n['last_fax'] ? e(fmtDateShort($n['last_fax'])) : '<span class="text-body-secondary">None</span>' ?></td>
                         <td class="text-end">
@@ -178,7 +193,7 @@ pageHeader('Fax numbers', 'admin');
                                 <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Actions"><i class="bi bi-three-dots"></i></button>
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#editNumberModal" data-title="Edit <?= e(formatPhone($n['number_digits'])) ?>"
-                                                data-fill="<?= e(json_encode(['number_id' => $n['number_id'], 'client_id' => $n['number_client_id'], 'number_label' => $n['number_label'] ?? ''])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
+                                                data-fill="<?= e(json_encode(['number_id' => $n['number_id'], 'client_id' => $n['number_client_id'], 'number_label' => $n['number_label'] ?? '', 'number_has_machine' => (bool) $n['number_has_machine']])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
                                     <li><a class="dropdown-item" href="/inbox.php?number=<?= (int) $n['number_id'] ?>"><i class="bi bi-inbox me-2"></i>Faxes</a></li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li>
@@ -264,6 +279,12 @@ $clientOptions = function () use ($clients, $clientFilter) {
                         </div>
                     </div>
                 </div>
+                <div class="form-check form-switch mt-3">
+                    <input class="form-check-input" type="checkbox" role="switch" name="number_has_machine" value="1" id="addHasMachine">
+                    <label class="form-check-label" for="addHasMachine">A fax machine is connected to this number</label>
+                    <div class="form-text mt-0">Through a fax ATA. On: you and the office are told when it stops printing, and they see fax machine help.
+                        Off: they only use the portal.</div>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -292,12 +313,18 @@ $clientOptions = function () use ($clients, $clientFilter) {
                     </div>
                     <div class="form-text">Moving a number to another client doesn't move its past faxes.</div>
                 </div>
-                <div>
+                <div class="mb-3">
                     <label class="form-label">Label <span class="text-body-secondary small">(optional)</span></label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-tag"></i></span>
                         <input class="form-control" name="number_label" maxlength="100">
                     </div>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" name="number_has_machine" value="1" id="editHasMachine">
+                    <label class="form-check-label" for="editHasMachine">A fax machine is connected to this number</label>
+                    <div class="form-text mt-0">Through a fax ATA. On: you and the office are told when it stops printing, and they see fax machine help.
+                        Off: they only use the portal.</div>
                 </div>
             </div>
             <div class="modal-footer">

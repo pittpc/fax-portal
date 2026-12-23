@@ -36,6 +36,7 @@ function emailAlertsSummary(array $alerts, string $role): string
             . (!empty($alerts['user_attach_pdf']) && $alerts['user_notify_received'] ? ' (with PDF)' : '');
     }
     $parts[] = 'sent results ' . ($alerts['user_notify_sent'] ? 'on' : 'off');
+    $parts[] = 'problems ' . ($alerts['user_notify_problems'] ? 'on' : 'off');
     return implode(', ', $parts);
 }
 
@@ -93,6 +94,7 @@ if (isPost()) {
             $alerts = [
                 'user_notify_received' => post('user_notify_received') === '1' ? 1 : 0,
                 'user_notify_sent' => post('user_notify_sent') === '1' ? 1 : 0,
+                'user_notify_problems' => post('user_notify_problems') === '1' ? 1 : 0,
             ];
             if (config('allow_pdf_attachments')) {
                 $alerts['user_attach_pdf'] = post('user_attach_pdf') === '1' ? 1 : 0;
@@ -231,7 +233,7 @@ pageHeader('Users', 'admin');
     <h1 class="h3 mb-0">Users</h1>
     <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#userModal" data-title="New user" data-mode="new"
             data-fill="<?= e(json_encode(['user_role' => 'user', 'client_id' => $clientFilter ?: '', 'send_invite' => true, 'numbers' => [],
-                'user_notify_received' => true, 'user_notify_sent' => true, 'user_attach_pdf' => false])) ?>">
+                'user_notify_received' => true, 'user_notify_sent' => true, 'user_notify_problems' => true, 'user_attach_pdf' => false])) ?>">
         <i class="bi bi-plus-lg me-1"></i>New user
     </button>
 </div>
@@ -295,7 +297,7 @@ pageHeader('Users', 'admin');
                     $fill = [
                         'user_id' => $u['user_id'], 'user_name' => $u['user_name'], 'user_email' => $u['user_email'],
                         'user_role' => $u['user_role'], 'client_id' => $u['user_client_id'] ?? '', 'numbers' => $ids, 'limit_numbers' => (bool) $ids,
-                        'user_notify_received' => (bool) $u['user_notify_received'], 'user_notify_sent' => (bool) $u['user_notify_sent'], 'user_attach_pdf' => (bool) $u['user_attach_pdf'],
+                        'user_notify_received' => (bool) $u['user_notify_received'], 'user_notify_sent' => (bool) $u['user_notify_sent'], 'user_notify_problems' => (bool) $u['user_notify_problems'], 'user_attach_pdf' => (bool) $u['user_attach_pdf'],
                     ];
                     $alertsOn = [];
                     if ($u['user_role'] === 'user' && $u['user_notify_received']) {
@@ -303,6 +305,9 @@ pageHeader('Users', 'admin');
                     }
                     if ($u['user_notify_sent']) {
                         $alertsOn[] = ['bi-send', 'Delivered or failed'];
+                    }
+                    if ($u['user_notify_problems']) {
+                        $alertsOn[] = ['bi-exclamation-triangle', 'Problems'];
                     }
                     ?>
                     <tr class="<?= $u['user_disabled_at'] ? 'text-body-secondary' : '' ?>">
@@ -452,9 +457,15 @@ pageHeader('Users', 'admin');
                                 <div class="form-text mt-0">Leave off if their faxes may hold medical or other private information. They get a link instead.</div>
                             </div>
                         <?php endif; ?>
-                        <div class="form-check form-switch">
+                        <div class="form-check form-switch mb-2">
                             <input class="form-check-input" type="checkbox" role="switch" name="user_notify_sent" value="1" id="alertSent">
                             <label class="form-check-label" for="alertSent">When a fax they sent is delivered or fails</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" name="user_notify_problems" value="1" id="alertProblems">
+                            <label class="form-check-label" for="alertProblems">When something goes wrong</label>
+                            <div class="form-text mt-0 user-only">A fax to the office didn't come through, a fax from their fax machine failed, or the fax machine stopped printing.</div>
+                            <div class="form-text mt-0 admin-only">A client's fax machine stopped printing, or it's printing again.</div>
                         </div>
                         <div class="form-text">They can also change these themselves under My account.</div>
                     </div>
@@ -467,7 +478,7 @@ pageHeader('Users', 'admin');
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-key"></i></span>
                                 <input class="form-control" type="password" name="new_password" id="newPassword" minlength="10" autocomplete="new-password" data-password>
-                                <button class="btn btn-outline-secondary" type="button" data-show-password="#newPassword" title="Show"><i class="bi bi-eye"></i></button>
+                                <?= showPasswordButton('#newPassword') ?>
                                 <button class="btn btn-outline-secondary" type="button" data-generate-password="#newPassword">Generate</button>
                             </div>
                             <div class="form-text">At least 10 characters. It isn't emailed, so give it to them yourself. They can change it under My account.</div>
@@ -502,7 +513,7 @@ pageHeader('Users', 'admin');
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-key"></i></span>
                     <input class="form-control" type="password" name="new_password" id="setPasswordInput" minlength="10" autocomplete="new-password" required data-password>
-                    <button class="btn btn-outline-secondary" type="button" data-show-password="#setPasswordInput" title="Show"><i class="bi bi-eye"></i></button>
+                    <?= showPasswordButton('#setPasswordInput') ?>
                     <button class="btn btn-outline-secondary" type="button" data-generate-password="#setPasswordInput">Generate</button>
                 </div>
                 <div class="form-text">At least 10 characters. It replaces their current password, cancels any invite or reset link they haven't used, and signs them out on every device.

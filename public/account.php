@@ -16,8 +16,8 @@ if (isPost()) {
             flash('error', 'Enter your name.');
         } else {
             q(
-                'UPDATE users SET user_name = ?, user_notify_received = ?, user_notify_sent = ?, user_attach_pdf = ? WHERE user_id = ?',
-                [$name, post('notify_received') === '1' ? 1 : 0, post('notify_sent') === '1' ? 1 : 0, post('attach_pdf') === '1' ? 1 : 0, $user['user_id']]
+                'UPDATE users SET user_name = ?, user_notify_received = ?, user_notify_sent = ?, user_notify_problems = ?, user_attach_pdf = ? WHERE user_id = ?',
+                [$name, post('notify_received') === '1' ? 1 : 0, post('notify_sent') === '1' ? 1 : 0, post('notify_problems') === '1' ? 1 : 0, post('attach_pdf') === '1' ? 1 : 0, $user['user_id']]
             );
             flash('success', 'Saved.');
         }
@@ -97,10 +97,20 @@ pageHeader('My account', 'account');
                         </div>
                     <?php endif; ?>
                 <?php endif; ?>
-                <div class="form-check form-switch">
+                <div class="form-check form-switch mb-2">
                     <input type="hidden" name="notify_sent" value="0">
                     <input class="form-check-input" type="checkbox" role="switch" id="notify_sent" name="notify_sent" value="1" <?= $user['user_notify_sent'] ? 'checked' : '' ?>>
                     <label class="form-check-label" for="notify_sent">Email me when a fax I sent is delivered or fails</label>
+                </div>
+                <div class="form-check form-switch">
+                    <input type="hidden" name="notify_problems" value="0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="notify_problems" name="notify_problems" value="1" <?= ($user['user_notify_problems'] ?? 1) ? 'checked' : '' ?>>
+                    <label class="form-check-label" for="notify_problems">Email me when something goes wrong</label>
+                    <div class="form-text"><?= e(isAdmin($user)
+                        ? 'A client\'s fax machine stopped printing, or it\'s printing again.'
+                        : (array_filter($numbers, fn ($n) => !empty($n['number_has_machine']))
+                            ? 'A fax to you didn\'t come through, a fax from your fax machine failed, or your fax machine stopped printing.'
+                            : 'A fax to you didn\'t come through.')) ?></div>
                 </div>
             </div>
             <div class="card-footer text-end"><button class="btn btn-primary" type="submit">Save</button></div>
@@ -157,6 +167,7 @@ pageHeader('My account', 'account');
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-lock"></i></span>
                         <input class="form-control" type="password" id="current" name="current" autocomplete="current-password" required>
+                        <?= showPasswordButton('#current') ?>
                     </div>
                 </div>
                 <div class="mb-3">
@@ -164,6 +175,7 @@ pageHeader('My account', 'account');
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-key"></i></span>
                         <input class="form-control" type="password" id="password" name="password" minlength="10" autocomplete="new-password" required>
+                        <?= showPasswordButton('#password') ?>
                     </div>
                     <div class="form-text">At least 10 characters.</div>
                 </div>
@@ -172,6 +184,7 @@ pageHeader('My account', 'account');
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-key"></i></span>
                         <input class="form-control" type="password" id="password_confirm" name="password_confirm" minlength="10" autocomplete="new-password" required>
+                        <?= showPasswordButton('#password_confirm') ?>
                     </div>
                 </div>
             </div>

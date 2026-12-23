@@ -2,7 +2,7 @@
 
 A web portal where PittPC's clients send and receive faxes on their Skyetel fax numbers.
 
-- **Clients' staff** sign in to a dashboard (new faxes, received and sent in the last 30 days, failed sends, a chart of faxes per day, their fax numbers and the latest faxes) and see their faxes (Received, Sent, or All together, with **Mark all as read**, with the reason a fax failed shown on hover, and a date filter), send faxes (PDFs, pictures, and Word/Excel/TIFF when LibreOffice is installed) with an optional cover page, preview before sending, forward or reply to a received fax, and send a fax again (from the fax page, or straight from the list when it failed, including faxes sent from a fax machine or by email). They get an email when a fax comes in and when one they sent is delivered or fails. Any fax that didn't go as planned explains, in plain words, what happened and what to do next (on the fax page, on hover in the lists, and in the failure email), and **Help with faxes** in the user menu covers fax machine troubleshooting.
+- **Clients' staff** sign in to a dashboard (new faxes, received and sent in the last 30 days, failed sends, a chart of faxes per day, their fax numbers and the latest faxes) and see their faxes (Received, Sent, or All together, with **Mark all as read**, with the reason a fax failed shown on hover, and a date filter), send faxes (PDFs, pictures, and Word/Excel/TIFF when LibreOffice is installed) with an optional cover page, preview before sending, forward or reply to a received fax, and send a fax again (from the fax page, or straight from the list when it failed, including faxes sent from a fax machine or by email). They get an email when a fax comes in, when one they sent is delivered or fails, and when something goes wrong that nobody would notice (a fax to the office didn't come through, a fax from the fax machine failed, or the fax machine stopped printing). Any fax that didn't go as planned explains, in plain words, what happened and what to do next (on the fax page, on hover in the lists, and in the failure email), and **Help with faxes** in the user menu covers fax machine troubleshooting for the offices that have one.
 - **PittPC admins** manage clients, their fax numbers (picked straight from the Skyetel account, with fax switched on from here), and their users (email invites). Admins see every client's faxes, faxes on numbers nobody owns yet, system status and an audit log. **Debug view** on any fax (in its Skyetel box or the ⋯ menu, and from the audit log) shows Skyetel's live record next to what's stored, how the portal reads it, the fax machine hand-off it was paired with, and a timeline with the audit log, with buttons to check it with Skyetel now or download its PDF again. It opens hidden and deleted faxes too. Their dashboard covers every client, ranks the busiest ones, and lists anything that needs attention (Skyetel checks stopped or failing, faxes stuck sending, unassigned faxes, failed downloads, email errors, database updates).
 
 Each user can set rows per page and compact tables under My account > Display.
@@ -79,13 +79,37 @@ It does nothing when there's nothing to apply, so it's safe to run every time. S
 
 An existing `config.php` keeps working. Its values are what **Admin > Settings** shows until you save something there; a saved value then takes priority. Only the database, storage folder, qpdf and LibreOffice paths stay in `config.php` only, since changing them needs server access anyway.
 
+## Monitoring
+
+**Email.** When a client's fax machine stops printing, every admin gets an email (and another when it prints again), and so do the client's users who can see that number. Admins can turn theirs off under My account. **Settings > Email > Also send problem alerts to** adds one more address, such as your helpdesk's, so each outage opens a ticket.
+
+**Status page.** If the every-minute check stops, no faxes come in and no emails go out, so something outside the portal has to notice. Turn on **Admin > System status > Status page for monitoring** and point your monitoring at the address it shows. It answers with JSON (counts only, no names or fax numbers) and HTTP 200 while faxes are moving, or 503 when they aren't:
+
+```
+{
+    "status": "warning",
+    "problems": ["1 fax machine not printing"],
+    "check_age_seconds": 42,
+    "check_failing": 0,
+    "machines_not_printing": 1,
+    ...
+}
+```
+
+`status` is `critical` when the check stopped over 5 minutes ago, has been failing for 15 minutes, or the database is down; `warning` when something needs a look; otherwise `ok`. In Zabbix:
+
+1. Add an **HTTP agent** item with the address as its URL, type Text, every 1m, and `200,503` as the required status codes.
+2. Add dependent items with a JSONPath step: `$.status` (character), and any counts you want to graph, such as `$.check_age_seconds` or `$.machines_not_printing` (numeric).
+3. Add a trigger for `$.status` being `critical`, one for no data for 5m, and a lower-severity one for `$.machines_not_printing` above 0.
+
 ## Setting up a client
 
 1. **Admin > Clients > New client.** The name goes at the top of their cover pages. You can also give them their own cover page notice (HIPAA wording for medical offices, for example).
 2. **Admin > Fax numbers > Add a number.** Pick the number from the list loaded from Skyetel. If it isn't routed to Skyetel fax yet, tick **Turn on Skyetel fax**. That sends every call on the number to the fax server, so only use it on a dedicated fax line. Faxes that came in on the number before you added it move to the client.
+   Turn on **A fax machine is connected to this number** when the office has a fax ATA on it. PittPC and the office are then emailed when it stops printing, and they see fax machine help. Leave it off for clients who only use the portal. It turns itself on when a fax ATA sends a fax from the number.
 3. **Admin > Users > New user.** Choose the client and leave **Email them an invite** ticked, or turn on **Set their password now** and give them the password yourself. By default a user sees all of the client's numbers. Turn on **Only some of the client's numbers** to limit them.
 
-A user's email alerts (new faxes, with or without the PDF attached, and delivered/failed results for faxes they send) can be set in the same window. They can also change these themselves under My account.
+A user's email alerts (new faxes, with or without the PDF attached, delivered/failed results for faxes they send, and problems) can be set in the same window. They can also change these themselves under My account.
 
 To set or replace an existing user's password, use **Set password** in their row's menu. It also cancels any invite or reset link they haven't used, and signs them out on every device.
 
@@ -100,7 +124,7 @@ The Skyetel API docs leave some things out. The portal handles each of them, but
 - **Times.** Skyetel's times are read as UTC (**Settings > Skyetel > Time zone of Skyetel's times**). If received times are off by your UTC offset, change it.
 - **Direction.** Skyetel's `direction` field is a bare true/false and the docs don't say which value is which. The portal works out direction from which side is one of your numbers. It also learns the value for "sent" from the first fax it sends (shown on System status) and uses it for faxes between two of your own numbers.
 - **Fax machines on Skyetel's fax ATA.** Skyetel lists each fax from the machine twice: the machine handing it over (detail "Submitted by Faxback ATA", which stays queued for good) and the delivery a few seconds later. The portal hides the hand-off once its delivery shows up, so each fax is one row with the real result, marked **Fax machine** under Sent by. A hand-off with no delivery after 15 minutes is marked **Not sent**: the fax page tells the office the machine's confirmation didn't mean delivery and offers **Send again** with the copy the machine handed over, their dashboard shows a warning, and yours lists it under Needs attention.
-- **Fax machines and incoming faxes.** Every incoming fax arrives at Skyetel first and is then passed on to the client's fax machine. If the fax machine or its fax box is off, that step fails (Skyetel then marks the whole fax FAILED, error "Not Found") but the fax itself came in: the portal shows it as received (marked New, PDF downloaded, alert sent) with a note that it wasn't printed. While a client's fax machine isn't printing, their dashboard and your Needs attention list say so.
+- **Fax machines and incoming faxes.** Every incoming fax arrives at Skyetel first and is then passed on to the client's fax machine. If the fax machine or its fax box is off, that step fails (Skyetel then marks the whole fax FAILED, error "Not Found") but the fax itself came in: the portal shows it as received (marked New, PDF downloaded, alert sent) with a note that it wasn't printed. While a client's fax machine isn't printing, their dashboard and your Needs attention list say so, and you and the office get an email after the first fax it misses. This only applies to numbers marked as having a fax machine.
 - **First run.** The first check imports the newest 100 faxes already on the Skyetel account (**Settings > Skyetel > First import**) and sends no alerts for them.
 
 ## Things the Skyetel API doesn't do
@@ -136,7 +160,7 @@ tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 2. Each record is matched to a fax sent from the portal by `callid` (from the send response), or by from/to within two hours when there was no callid. Otherwise it's new. It's inbound when the "to" number is one of ours, outbound when the "from" number is.
 3. PDFs of received faxes, and of faxes sent outside the portal that were delivered or failed (so failed ones can be sent again from here), are downloaded from `GET /vfaxes/{id}/download`, 40 per run, retrying after 2, 4, 8 ... minutes up to 10 tries.
 4. Fax machine hand-offs (`hideAtaHandoffs()`): a "Submitted by ..." record is hidden once a delivery record with the same numbers and pages, a higher id, and a start time within 30 minutes after it is here, and that delivery is marked `fax_via_machine`. Hidden faxes aren't looked up again. A hand-off still waiting after 15 minutes (`MACHINE_HANDOFF_TIMEOUT_MINUTES`) is marked failed, shown as Not sent (`markUnsentHandoffs()`), and its PDF is fetched for Send again; later reads of Skyetel's SCHEDULED record don't undo that.
-5. Alerts: a received fax waits up to 15 minutes for its PDF so the email can include it. Sent faxes email the sender when they're delivered or fail.
+5. Alerts: a received fax waits up to 15 minutes for its PDF so the email can include it. Sent faxes email the sender when they're delivered or fail. Problems nobody would hear about are in `src/alerts.php`: a fax machine that stops printing (once, then daily while more faxes miss it; `number_machine_alerted_at` holds the last email), incoming faxes that failed (15 minutes later, one email per sender per day, none if the sender got through since), and failed faxes sent outside the portal. While a database update is waiting, faxes still come in and emails wait for it.
 6. Once a day it clears old sign-in attempts, expired links and work folders, and removes PDFs past the retention setting.
 
 A Skyetel outage in step 1 doesn't stop steps 3 to 6. Errors show on System status. Runs are locked with `flock`, so a slow run never overlaps the next one.
@@ -155,7 +179,7 @@ A Skyetel outage in step 1 doesn't stop steps 3 to 6. Errors show on System stat
 - Every page and fax PDF is sent with `X-Robots-Tag: noindex, nofollow, noarchive` (plus the matching meta tag), so search engines don't list the site. There's deliberately no `robots.txt` block: it would stop search engines from fetching the sign-in page and seeing the noindex.
 - Admin > Settings stores each saved value as a `cfg.*` row in the `settings` table, applied over `config.php` at startup (`applySavedSettings()`), so the web pages and the cron job use the same values. Only values that differ from `config.php` are saved. The Skyetel secret and SMTP password are encrypted with libsodium (`secretbox`) using `storage/secret.key` and are never sent back to the browser.
 - `src/fax_help.php` turns a fax's status and Skyetel's error text into plain help (`faxHelp()`: what happened, numbered steps, a short version for hover text). Skyetel doesn't document its error texts, so the cause (busy, no answer, number not in service, refused, pages didn't get through, call dropped, network) comes from keywords; anything else quotes Skyetel's reason. Admins also see Skyetel's own words on the fax page. Send again records the new fax on the failed one (`fax_resent_fax_id`), which then shows as Sent again and drops out of the dashboard warnings.
-- An incoming fax came in when Skyetel's `fax_status` is a success, or when it has pages and its error isn't about the call itself (`FAX_RECEPTION_ERRORS`: dropped, timed out, could not complete...): Skyetel marks the whole fax FAILED, error "Not Found", when it can't pass it on to an unregistered fax box (`statusFromSkyetel()`). Such faxes get the not-printed note (`faxNotPrinted()`, `faxMachinesNotPrinting()`). Each check also recovers ones stored as Not received within the keep-for period (`recoverIncomingFaxes()`), leaving their alerts as already handled.
+- An incoming fax came in when Skyetel's `fax_status` is a success, or when it has pages and its error isn't about the call itself (`FAX_RECEPTION_ERRORS`: dropped, timed out, could not complete...): Skyetel marks the whole fax FAILED, error "Not Found", when it can't pass it on to an unregistered fax box (`statusFromSkyetel()`). On numbers with a fax machine (`fax_numbers.number_has_machine`), such faxes get the not-printed note (`faxNotPrinted()`, `faxMachinesNotPrinting()`). Each check also recovers ones stored as Not received within the keep-for period (`recoverIncomingFaxes()`), leaving their alerts as already handled.
 - Clients never see the carrier's name. Anything they can read (pages, hover text, help, emails, error messages, the shared `app.js`) says "the fax service", and text that comes from Skyetel goes through `carrierless()`. Skyetel is named only on admin pages, and admin-only scripts live in those pages rather than in `app.js`.
 - Received-fax emails carry a link, not the PDF, unless the user turns attachments on and **Settings > Faxes** allows it.
 

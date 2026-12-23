@@ -32,44 +32,77 @@ function faxSourceLabel(array $fax): string
     return faxSource($fax) === 'machine' ? 'Fax machine' : 'Outside the portal';
 }
 
-/** A received fax that couldn't be passed on to the client's fax machine (it was off or disconnected) */
+/** True when a fax machine is connected to this number through a fax ATA (Admin > Fax numbers) */
+function numberHasMachine(mixed $numberId): bool
+{
+    static $with = null;
+    if ($with === null) {
+        $with = schemaAtLeast(5) ? array_flip(array_column(all('SELECT number_id FROM fax_numbers WHERE number_has_machine = 1'), 'number_id')) : [];
+    }
+    return $numberId && isset($with[(int) $numberId]);
+}
+
+/**
+ * A received fax that couldn't be passed on to the client's fax machine (it was off or disconnected).
+ * Only on numbers with a fax machine: on the rest there's nothing to pass it on to, so the portal is where it's read.
+ */
 function faxNotPrinted(array $fax): bool
 {
     return $fax['fax_direction'] === 'in' && $fax['fax_status'] === 'received'
         && (in_array(strtoupper(trim((string) ($fax['fax_skyetel_state'] ?? ''))), SKYETEL_FAILED_STATUSES, true)
-            || in_array(strtoupper(trim((string) ($fax['fax_skyetel_status'] ?? ''))), SKYETEL_FAILED_STATUSES, true));
+            || in_array(strtoupper(trim((string) ($fax['fax_skyetel_status'] ?? ''))), SKYETEL_FAILED_STATUSES, true))
+        && numberHasMachine($fax['fax_number_id'] ?? null);
 }
 
-/** SQL for "this fax couldn't be passed on to the fax machine", on faxes aliased $alias */
+/** SQL for "this fax couldn't be passed on to the fax machine", on faxes aliased $alias (the number's own row is checked separately) */
 function faxNotPrintedSql(string $alias = 'f'): string
 {
     $failed = "('" . implode("', '", SKYETEL_FAILED_STATUSES) . "')";
     return "$alias.fax_direction = 'in' AND $alias.fax_status = 'received' AND (UPPER($alias.fax_skyetel_state) IN $failed OR UPPER($alias.fax_skyetel_status) IN $failed)";
 }
 
+/** SQL for "fax $later came in on the same number after fax $fax, and was printed". Same-second faxes go by arrival order. */
+function faxPrintedAfterSql(string $later, string $fax): string
+{
+    $ok = "('" . implode("', '", SKYETEL_OK_STATUSES) . "')";
+    $failed = "('" . implode("', '", SKYETEL_FAILED_STATUSES) . "')";
+    return "$later.fax_number_id = $fax.fax_number_id AND $later.fax_direction = 'in' AND $later.fax_status = 'received'
+        AND UPPER($later.fax_skyetel_state) IN $ok AND UPPER(COALESCE($later.fax_skyetel_status, '')) NOT IN $failed
+        AND ($later.fax_time > $fax.fax_time OR ($later.fax_time = $fax.fax_time AND $later.fax_id > $fax.fax_id))";
+}
+
 /**
- * A client's fax machine that has stopped printing: faxes in the last 24 hours that couldn't be passed on to it,
- * with none printed after them. [client_id => ['client_name', 'n', 'since']] for the clients in $scopeSql.
+ * Fax machines that have stopped printing: numbers with a fax machine where faxes in the last 24 hours couldn't
+ * be passed on to it, with none printed after them. [number_id => client, number, 'n' faxes, 'since' the first,
+ * 'latest' the last] for the faxes in $scopeSql.
  */
 function faxMachinesNotPrinting(string $scopeSql = '1=1', array $scopeParams = []): array
 {
-    // Printed: passed on to the fax machine. Same-second faxes go by arrival order.
-    $printedLater = "o.fax_client_id = f.fax_client_id AND o.fax_direction = 'in' AND o.fax_status = 'received' AND o.fax_deleted_at IS NULL
-                     AND o.fax_skyetel_state IS NOT NULL AND UPPER(o.fax_skyetel_state) NOT IN ('" . implode("', '", SKYETEL_FAILED_STATUSES) . "')
-                     AND UPPER(COALESCE(o.fax_skyetel_status, '')) NOT IN ('" . implode("', '", SKYETEL_FAILED_STATUSES) . "')
-                     AND (o.fax_time > f.fax_time OR (o.fax_time = f.fax_time AND o.fax_id > f.fax_id))";
+    if (!schemaAtLeast(5)) {
+        return [];
+    }
     $out = [];
     foreach (all(
-        "SELECT f.fax_client_id, c.client_name, COUNT(*) AS n, MIN(f.fax_time) AS since FROM faxes f
-         JOIN clients c ON c.client_id = f.fax_client_id
+        "SELECT n.number_id, n.number_digits, n.number_label, n.number_machine_alerted_at, c.client_id, c.client_name,
+            COUNT(*) AS n, MIN(f.fax_time) AS since, MAX(f.fax_time) AS latest, MAX(f.fax_created_at) AS latest_seen
+         FROM faxes f
+         JOIN fax_numbers n ON n.number_id = f.fax_number_id AND n.number_has_machine = 1
+         JOIN clients c ON c.client_id = f.fax_client_id AND c.client_archived_at IS NULL
          WHERE " . faxNotPrintedSql('f') . " AND f.fax_deleted_at IS NULL AND f.fax_time >= NOW() - INTERVAL 24 HOUR AND $scopeSql
-           AND NOT EXISTS (SELECT 1 FROM faxes o WHERE $printedLater)
-         GROUP BY f.fax_client_id, c.client_name ORDER BY c.client_name",
+           AND NOT EXISTS (SELECT 1 FROM faxes o WHERE " . faxPrintedAfterSql('o', 'f') . ")
+         GROUP BY n.number_id, n.number_digits, n.number_label, n.number_machine_alerted_at, c.client_id, c.client_name
+         ORDER BY c.client_name, n.number_digits",
         $scopeParams
     ) as $r) {
-        $out[(int) $r['fax_client_id']] = $r;
+        $out[(int) $r['number_id']] = $r;
     }
     return $out;
+}
+
+/** "(412) 555-0101 (Front office)" */
+function numberText(array $number): string
+{
+    return formatPhone($number['number_digits']) . (!empty($number['number_label']) ? ' (' . $number['number_label'] . ')' : '');
 }
 
 /** A machine fax Skyetel took but never sent on */

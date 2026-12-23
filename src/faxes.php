@@ -237,12 +237,27 @@ function numberByDigits(string $digits): ?array
 /** After a number is added, hand it the faxes that arrived before anyone owned it */
 function assignUnassignedFaxes(array $number): int
 {
-    return q(
+    $moved = q(
         "UPDATE faxes SET fax_client_id = ?, fax_number_id = ?,
             fax_notified_at = IF(fax_time < NOW() - INTERVAL 1 DAY, COALESCE(fax_notified_at, NOW()), fax_notified_at)
          WHERE fax_client_id IS NULL AND ((fax_direction = 'in' AND fax_to = ?) OR (fax_direction = 'out' AND fax_from = ?))",
         [$number['number_client_id'], $number['number_id'], $number['number_digits'], $number['number_digits']]
     )->rowCount();
+    if ($moved && val("SELECT 1 FROM faxes WHERE fax_number_id = ? AND fax_direction = 'out' AND fax_skyetel_detail LIKE 'Submitted by%ATA%' LIMIT 1", [$number['number_id']])) {
+        noteFaxMachine($number);
+    }
+    return $moved;
+}
+
+/** A fax ATA just sent a fax from this number, so a fax machine is connected to it */
+function noteFaxMachine(array $number): void
+{
+    if (!schemaAtLeast(5)) {
+        return;
+    }
+    if (q('UPDATE fax_numbers SET number_has_machine = 1 WHERE number_id = ? AND number_has_machine = 0', [$number['number_id']])->rowCount()) {
+        audit('number_machine_found', formatPhone($number['number_digits']) . ' sent a fax from a fax machine, so it\'s marked as having one', null, (int) $number['number_client_id']);
+    }
 }
 
 // ---------------------------------------------------------------- sending
@@ -451,5 +466,8 @@ function syncSkyetelRecord(array $rec, bool $quiet = false): string
 
     $cols = implode(', ', array_keys($fields));
     q("INSERT INTO faxes ($cols) VALUES (" . placeholders($fields) . ')', array_values($fields));
+    if ($number && $fields['fax_via_machine'] && str_contains((string) $fields['fax_skyetel_detail'], 'ATA')) {
+        noteFaxMachine($number);
+    }
     return 'new';
 }

@@ -35,6 +35,7 @@ authCardStart('Sign in');
         <div class="input-group">
             <span class="input-group-text"><i class="bi bi-lock"></i></span>
             <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
+            <?= showPasswordButton('#password') ?>
         </div>
     </div>
     <button class="btn btn-primary w-100" type="submit">Sign in</button>

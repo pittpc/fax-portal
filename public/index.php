@@ -67,14 +67,9 @@ if ($admin) {
         "SELECT
             (SELECT COUNT(*) FROM clients WHERE client_archived_at IS NULL) AS clients,
             (SELECT COUNT(*) FROM fax_numbers n JOIN clients c ON c.client_id = n.number_client_id WHERE c.client_archived_at IS NULL) AS numbers,
-            (SELECT COUNT(*) FROM users WHERE user_disabled_at IS NULL AND user_client_id IS NOT NULL) AS users,
-            (SELECT COUNT(*) FROM faxes WHERE fax_client_id IS NULL AND fax_deleted_at IS NULL) AS unassigned,
-            (SELECT COUNT(*) FROM faxes WHERE fax_file IS NULL AND fax_purged_at IS NULL AND fax_deleted_at IS NULL AND fax_download_attempts >= 10) AS download_failed,
-            (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'out' AND fax_status = 'sending' AND fax_deleted_at IS NULL AND fax_client_id IS NOT NULL AND fax_time < NOW() - INTERVAL 1 HOUR) AS stuck,
-            (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'out' AND fax_status = 'failed' AND fax_skyetel_detail LIKE 'Submitted by%' AND fax_resent_fax_id IS NULL
-                AND fax_deleted_at IS NULL AND fax_client_id IS NOT NULL AND fax_time >= NOW() - INTERVAL 7 DAY) AS unsent"
+            (SELECT COUNT(*) FROM users WHERE user_disabled_at IS NULL AND user_client_id IS NOT NULL) AS users"
     );
-    $counts = array_map('intval', $counts);
+    $counts = array_map('intval', $counts) + portalCounts();
 
     // What needs attention: [tone, icon, text, link, link text]
     $attention = [];
@@ -92,11 +87,11 @@ if ($admin) {
     if ($pending = count(pendingSchemaUpdates())) {
         $attention[] = ['danger', 'bi-database-exclamation', $pending . ' database update' . ($pending === 1 ? ' is' : 's are') . ' waiting.', '/admin/system.php', 'System status'];
     }
-    foreach (faxMachinesNotPrinting() as $cid => $np) {
+    foreach (faxMachinesNotPrinting() as $nid => $np) {
         $n = (int) $np['n'];
-        $attention[] = ['warning', 'bi-printer', $np['client_name'] . '\'s fax machine isn\'t printing: ' . $n . ' incoming fax' . ($n === 1 ? '' : 'es') . ' since '
+        $attention[] = ['warning', 'bi-printer', $np['client_name'] . '\'s fax machine on ' . formatPhone($np['number_digits']) . ' isn\'t printing: ' . $n . ' incoming fax' . ($n === 1 ? '' : 'es') . ' since '
             . date('g:i A', strtotime($np['since'])) . (date('Y-m-d', strtotime($np['since'])) === date('Y-m-d') ? '' : ' ' . date('M j', strtotime($np['since'])))
-            . ' couldn\'t be passed on to it. Its fax box may be offline.', '/inbox.php?client=' . $cid, 'View'];
+            . ' couldn\'t be passed on to it. Its fax box may be offline.', '/inbox.php?number=' . $nid, 'View'];
     }
     if ($counts['unsent']) {
         $attention[] = ['danger', 'bi-printer', $counts['unsent'] . ' fax' . ($counts['unsent'] === 1 ? '' : 'es') . ' from fax machines ' . ($counts['unsent'] === 1 ? 'wasn\'t' : 'weren\'t')
@@ -111,8 +106,7 @@ if ($admin) {
     if ($counts['download_failed']) {
         $attention[] = ['warning', 'bi-file-earmark-x', $counts['download_failed'] . ' received fax' . ($counts['download_failed'] === 1 ? '' : 'es') . ' couldn\'t be downloaded from Skyetel.', '/admin/system.php', 'System status'];
     }
-    $mailError = (string) setting('mail_last_error', '');
-    if ($mailError !== '' && strtotime(substr($mailError, 0, 19)) > time() - 86400) {
+    if (mailFailedLately()) {
         $attention[] = ['warning', 'bi-envelope-exclamation', 'An email failed to send in the last 24 hours.', '/admin/system.php', 'System status'];
     }
 } else {
@@ -132,7 +126,7 @@ if ($admin) {
         $scopeParams
     );
 
-    $notPrinting = faxMachinesNotPrinting($scope, $scopeParams)[(int) $user['user_client_id']] ?? null;
+    $notPrinting = faxMachinesNotPrinting($scope, $scopeParams);
 
     $numbers = userNumbers($user);
     $perNumber = [];
@@ -305,18 +299,18 @@ pageHeader('Dashboard', 'dashboard');
         </div>
     </div>
 </div>
-<?php if (!$admin && $notPrinting): ?>
+<?php foreach ($admin ? [] : $notPrinting as $np): ?>
     <div class="alert alert-warning d-flex gap-3 align-items-start">
         <i class="bi bi-printer fs-4 lh-1"></i>
         <div>
-            <strong>Your fax machine isn't printing incoming faxes.</strong>
-            <?= (int) $notPrinting['n'] === 1 ? 'A fax that came in' : (int) $notPrinting['n'] . ' faxes that came in' ?> <?= e(whenText($notPrinting['since'])) ?> or later couldn't be passed on to it.
-            Nothing is lost: <?= (int) $notPrinting['n'] === 1 ? 'it\'s' : 'they\'re all' ?> here, marked New.
+            <strong>Your fax machine<?= count($numbers) > 1 ? ' on ' . e(numberText($np)) : '' ?> isn't printing incoming faxes.</strong>
+            <?= (int) $np['n'] === 1 ? 'A fax that came in' : (int) $np['n'] . ' faxes that came in' ?> <?= e(whenText($np['since'])) ?> or later couldn't be passed on to it.
+            Nothing is lost: <?= (int) $np['n'] === 1 ? 'it\'s' : 'they\'re all' ?> here, marked New.
             Restarting the fax box usually fixes it: unplug its power for 30 seconds, then plug it back in.
             <a class="alert-link" href="/inbox.php?status=new">See the faxes</a>
         </div>
     </div>
-<?php endif; ?>
+<?php endforeach; ?>
 <?php if (!$admin && $unsent): ?>
     <div class="alert alert-danger d-flex gap-3 align-items-start">
         <i class="bi bi-printer fs-4 lh-1"></i>

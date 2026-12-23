@@ -97,6 +97,16 @@ function schemaVersion(): int
     return (int) setting('schema_version', '0');
 }
 
+/** Guards the pages everyone uses, in the moment between updating the code and running bin/update_db.php */
+function schemaAtLeast(int $version): bool
+{
+    static $current = null;
+    if ($current === null || $current < $version) {
+        $current = schemaVersion();
+    }
+    return $current >= $version;
+}
+
 function pendingSchemaUpdates(): array
 {
     $current = schemaVersion();

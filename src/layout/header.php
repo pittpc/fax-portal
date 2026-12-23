@@ -113,6 +113,16 @@ function renderFlashes(): void
     }
 }
 
+/**
+ * The eye button after a password box. $whenTyped: only shown once something is typed, for saved passwords,
+ * which never leave the server, so there's nothing to show until a new one is entered.
+ */
+function showPasswordButton(string $target, bool $whenTyped = false): string
+{
+    return '<button class="btn btn-outline-secondary' . ($whenTyped ? ' d-none' : '') . '" type="button" data-show-password="' . e($target) . '"'
+        . ($whenTyped ? ' data-when-typed' : '') . ' title="Show" aria-label="Show password"><i class="bi bi-eye"></i></button>';
+}
+
 function pageFooter(): void
 {
     ?>

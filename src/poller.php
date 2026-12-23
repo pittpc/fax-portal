@@ -4,7 +4,7 @@
  *
  * 1. Read the newest faxes from GET /vfaxes and add or update our copies
  * 2. Download the PDFs of received faxes (and of faxes sent outside the portal)
- * 3. Email received-fax alerts and sent-fax results
+ * 3. Email received-fax alerts, sent-fax results and problems (src/alerts.php)
  * 4. Once a day: tidy up, and remove old PDFs when retention_days is set
  *
  * Each step runs even if an earlier one failed, so a Skyetel outage doesn't hold up emails.
@@ -19,9 +19,16 @@ function runPoll(): array
     $steps = [
         'poll' => fn () => pollFaxes($api),
         'download' => fn () => downloadPendingFaxes($api),
+        'machines' => fn () => alertFaxMachines(),
         'notify' => fn () => sendFaxNotifications(),
         'housekeeping' => fn () => dailyHousekeeping(),
     ];
+
+    // Between updating the code and running bin/update_db.php, faxes keep coming in and emails wait their turn
+    if (pendingSchemaUpdates()) {
+        unset($steps['machines'], $steps['notify']);
+        $errors[] = 'Emails are waiting for a database update. Run: php ' . APP_ROOT . '/bin/update_db.php';
+    }
 
     foreach ($steps as $name => $step) {
         try {
@@ -35,6 +42,16 @@ function runPoll(): array
     }
 
     return ['log' => $log, 'errors' => $errors];
+}
+
+/** Keeps when the check last ran, and when it last ran without errors (cron/poll.php and System status) */
+function recordPoll(array $result): void
+{
+    setSetting('poll_last_run', now());
+    setSetting('poll_last_error', $result['errors'] ? now() . ' ' . implode(' | ', $result['errors']) : null);
+    if (!$result['errors']) {
+        setSetting('poll_last_ok', now());
+    }
 }
 
 function pollFaxes(Skyetel $api): string
@@ -277,12 +294,13 @@ function fetchFaxFile(Skyetel $api, array $fax): bool
     }
 }
 
-/** Active users of a client who can see faxes on a number and want received-fax alerts */
-function recipientsForNumber(int $clientId, ?int $numberId): array
+/** Active users of a client who can see faxes on a number and want this alert: user_notify_received or user_notify_problems */
+function recipientsForNumber(int $clientId, ?int $numberId, string $alert = 'user_notify_received'): array
 {
+    $alert = $alert === 'user_notify_problems' ? 'user_notify_problems' : 'user_notify_received';
     return all(
         "SELECT u.* FROM users u
-         WHERE u.user_client_id = ? AND u.user_role = 'user' AND u.user_notify_received = 1
+         WHERE u.user_client_id = ? AND u.user_role = 'user' AND u.$alert = 1
            AND u.user_disabled_at IS NULL AND u.user_password_hash IS NOT NULL
            AND (NOT EXISTS (SELECT 1 FROM user_numbers un WHERE un.user_id = u.user_id)
                 OR EXISTS (SELECT 1 FROM user_numbers un WHERE un.user_id = u.user_id AND un.number_id = ?))",
@@ -304,16 +322,16 @@ function sendFaxNotifications(): string
 {
     $sent = 0;
 
-    // Received faxes
+    // Received faxes (ones that didn't come through are handled in sendMissedFaxAlerts())
     $rows = all(
         "SELECT f.*, n.number_label, c.client_archived_at FROM faxes f
          LEFT JOIN fax_numbers n ON n.number_id = f.fax_number_id
          LEFT JOIN clients c ON c.client_id = f.fax_client_id
-         WHERE f.fax_notified_at IS NULL AND f.fax_deleted_at IS NULL AND f.fax_direction = 'in' AND f.fax_status IN ('received', 'failed')
+         WHERE f.fax_notified_at IS NULL AND f.fax_deleted_at IS NULL AND f.fax_direction = 'in' AND f.fax_status = 'received'
          ORDER BY f.fax_id LIMIT 50"
     );
     foreach ($rows as $fax) {
-        $quiet = $fax['fax_status'] === 'failed' || !$fax['fax_client_id'] || $fax['client_archived_at'];
+        $quiet = !$fax['fax_client_id'] || $fax['client_archived_at'];
         // Give the download a few minutes so the alert can carry the PDF
         if (!$quiet && !$fax['fax_file'] && $fax['fax_download_attempts'] < 4 && strtotime($fax['fax_created_at']) > time() - 900) {
             continue;
@@ -348,16 +366,23 @@ function sendFaxNotifications(): string
         }
     }
 
-    // Results of faxes sent from the portal
+    $sent += sendMissedFaxAlerts();
+
+    // Results of sent faxes: to whoever sent it from the portal, or to the office when a fax from the fax machine fails
     $rows = all(
-        "SELECT f.*, u.user_name, u.user_email, u.user_notify_sent, u.user_disabled_at, n.number_label FROM faxes f
+        "SELECT f.*, u.user_name, u.user_email, u.user_notify_sent, u.user_disabled_at, n.number_label, n.number_digits, c.client_archived_at FROM faxes f
          LEFT JOIN users u ON u.user_id = f.fax_sent_by_user_id
+         LEFT JOIN clients c ON c.client_id = f.fax_client_id
          LEFT JOIN fax_numbers n ON n.number_id = f.fax_number_id
          WHERE f.fax_notified_at IS NULL AND f.fax_direction = 'out' AND f.fax_status IN ('delivered', 'failed')
          ORDER BY f.fax_id LIMIT 50"
     );
     foreach ($rows as $fax) {
         q('UPDATE faxes SET fax_notified_at = NOW() WHERE fax_id = ?', [$fax['fax_id']]);
+        if (!$fax['fax_sent_by_user_id']) {
+            $sent += alertOutsideFaxFailed($fax);
+            continue;
+        }
         if (!$fax['user_email'] || !$fax['user_notify_sent'] || $fax['user_disabled_at'] || $fax['fax_deleted_at']) {
             continue;
         }
@@ -377,8 +402,7 @@ function sendFaxNotifications(): string
         $html = '<p>Hi ' . e($fax['user_name']) . ',</p>'
             . '<p>' . ($ok ? 'Your fax was delivered.' : 'Your fax didn\'t go through. ' . helpText($help ? $help['what'] : '')) . '</p>'
             . emailDetails($details)
-            . ($help && $help['steps'] ? '<p style="margin:16px 0 4px;font-weight:600">What to do</p><ol style="margin:0;padding-left:20px">'
-                . implode('', array_map(fn ($st) => '<li style="margin:4px 0">' . helpText($st) . '</li>', $help['steps'])) . '</ol>' : '')
+            . ($help && $help['steps'] ? emailSteps($help['steps']) : '')
             . emailButton(absUrl('fax.php', ['id' => $fax['fax_id']]), $ok ? 'View the fax' : 'View it and send again')
             . emailKeptLine($fax);
         $subject = $ok ? 'Fax delivered to ' . formatPhone($fax['fax_to']) : 'Fax to ' . formatPhone($fax['fax_to']) . ' didn\'t go through';

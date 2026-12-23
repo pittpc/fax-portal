@@ -98,7 +98,7 @@ function settingField(string $key, array $f, ?array $old, array $errors, array $
                 : '<div class="form-text">' . ($has ? 'Saved. Leave blank to keep it.' : 'Not set.') . ' It\'s stored encrypted and never shown again.</div>';
             return '<div class="mb-3">' . $label . '<div class="input-group">' . $icon
                 . '<input class="form-control' . $invalid . '" type="password" id="' . $id . '" name="' . $name . '" autocomplete="new-password" placeholder="' . ($has ? '••••••••' : '') . '" data-password>'
-                . '<button class="btn btn-outline-secondary" type="button" data-show-password="#' . $id . '" title="Show"><i class="bi bi-eye"></i></button>'
+                . showPasswordButton('#' . $id, true)
                 . '</div>' . $note . $error . '</div>';
 
         case 'textarea':

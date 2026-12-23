@@ -54,6 +54,16 @@ if ($clientFilter && $box !== 'unassigned') {
     $params[] = $clientFilter;
 }
 
+// One number's faxes: linked from Fax numbers and the fax machine alerts
+$numberFilter = null;
+foreach ($box === 'unassigned' ? [] : $numbers as $n) {
+    if ((int) $n['number_id'] === (int) get('number')) {
+        $numberFilter = $n;
+        $where[] = 'f.fax_number_id = ?';
+        $params[] = (int) $n['number_id'];
+    }
+}
+
 $statusFilter = get('status');
 $statusOptions = match ($box) {
     'sent' => ['sending' => 'Sending', 'delivered' => 'Delivered', 'failed' => 'Failed'],
@@ -136,7 +146,7 @@ $faxes = all(
 );
 
 $titles = ['received' => 'Received faxes', 'sent' => 'Sent faxes', 'all' => 'All faxes', 'unassigned' => 'Unassigned faxes'];
-$filtering = $search !== '' || $clientFilter || isset($statusOptions[$statusFilter]) || $range !== null;
+$filtering = $search !== '' || $clientFilter || $numberFilter || isset($statusOptions[$statusFilter]) || $range !== null;
 $showClient = $admin && $box !== 'unassigned';
 $showLine = count($numbers) > 1 || $admin;
 
@@ -170,6 +180,11 @@ pageHeader($titles[$box], $box);
 
 <form class="card card-body mb-3 py-3" method="get" action="/inbox.php">
     <input type="hidden" name="box" value="<?= e($box) ?>">
+    <?php if ($numberFilter): ?>
+        <input type="hidden" name="number" value="<?= (int) $numberFilter['number_id'] ?>">
+        <div class="small mb-2">Only faxes on <strong><?= e(numberText($numberFilter)) ?></strong>.
+            <a href="<?= e(queryWith(['number' => null, 'page' => null])) ?>">Show all numbers</a></div>
+    <?php endif; ?>
     <div class="row g-2 align-items-center">
         <div class="col-12 col-lg">
             <div class="input-group">

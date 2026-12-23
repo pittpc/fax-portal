@@ -34,11 +34,37 @@
     });
 
     // Password fields: show/hide, and generate a random one (shown so it can be copied)
+    var setPasswordShown = function (field, on) {
+        field.type = on ? 'text' : 'password';
+        document.querySelectorAll('[data-show-password="#' + field.id + '"]').forEach(function (b) {
+            b.querySelector('i').className = 'bi bi-eye' + (on ? '-slash' : '');
+            b.title = on ? 'Hide' : 'Show';
+            b.setAttribute('aria-label', on ? 'Hide password' : 'Show password');
+        });
+    };
+    // Settings: a saved password isn't sent to the page, so the eye only appears once a new one is typed
+    document.querySelectorAll('[data-show-password][data-when-typed]').forEach(function (b) {
+        var field = document.querySelector(b.getAttribute('data-show-password'));
+        field.addEventListener('input', function () {
+            b.classList.toggle('d-none', field.value === '');
+            if (field.value === '') {
+                setPasswordShown(field, false);
+            }
+        });
+    });
+    // Back to dots before a form goes, so browsers don't offer the password as ordinary text next time
+    document.addEventListener('submit', function (e) {
+        if (!e.defaultPrevented) {
+            e.target.querySelectorAll('[data-show-password]').forEach(function (b) {
+                setPasswordShown(document.querySelector(b.getAttribute('data-show-password')), false);
+            });
+        }
+    });
     document.addEventListener('click', function (e) {
         var show = e.target.closest('[data-show-password]');
         if (show) {
             var f = document.querySelector(show.getAttribute('data-show-password'));
-            f.type = f.type === 'password' ? 'text' : 'password';
+            setPasswordShown(f, f.type === 'password');
             return;
         }
         var gen = e.target.closest('[data-generate-password]');
@@ -52,7 +78,7 @@
             }
             var field = document.querySelector(gen.getAttribute('data-generate-password'));
             field.value = pw;
-            field.type = 'text';
+            setPasswordShown(field, true);
             field.focus();
             field.select();
         }
@@ -120,7 +146,7 @@
         var form = modal.querySelector('form');
         form.reset();
         form.querySelectorAll('input[data-password]').forEach(function (p) {
-            p.type = 'password';
+            setPasswordShown(p, false);
         });
         form.querySelectorAll('input[type=hidden]').forEach(function (h) {
             if (h.name !== 'csrf' && h.name !== 'action') {
@@ -204,6 +230,9 @@
             var isUser = role.value === 'user';
             userModal.querySelectorAll('.user-only').forEach(function (el) {
                 el.classList.toggle('d-none', !isUser);
+            });
+            userModal.querySelectorAll('.admin-only').forEach(function (el) {
+                el.classList.toggle('d-none', isUser);
             });
             client.required = isUser;
         };

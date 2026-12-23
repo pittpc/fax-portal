@@ -43,6 +43,7 @@ authCardStart($isInvite ? 'Set your password' : 'Choose a new password');
         <div class="input-group">
             <span class="input-group-text"><i class="bi bi-lock"></i></span>
             <input class="form-control" type="password" id="password" name="password" minlength="10" autocomplete="new-password" required autofocus>
+            <?= showPasswordButton('#password') ?>
         </div>
     </div>
     <div class="mb-3">
@@ -50,6 +51,7 @@ authCardStart($isInvite ? 'Set your password' : 'Choose a new password');
         <div class="input-group">
             <span class="input-group-text"><i class="bi bi-lock"></i></span>
             <input class="form-control" type="password" id="password_confirm" name="password_confirm" minlength="10" autocomplete="new-password" required>
+            <?= showPasswordButton('#password_confirm') ?>
         </div>
     </div>
     <button class="btn btn-primary w-100" type="submit">Save password</button>

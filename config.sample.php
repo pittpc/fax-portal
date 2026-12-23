@@ -58,6 +58,9 @@ return [
         'smtp_pass'   => '',
     ],
 
+    // Also email problem alerts (a client's fax machine stopped printing) to this address, a helpdesk for example
+    'alerts_email'          => '',
+
     'max_upload_mb'         => 20,
     'max_pages'             => 100,
     'allow_pdf_attachments' => true,

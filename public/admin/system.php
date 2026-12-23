@@ -31,8 +31,7 @@ if (isPost()) {
         $lock = fopen(storagePath('poll.lock'), 'c');
         if ($lock && flock($lock, LOCK_EX | LOCK_NB)) {
             $result = runPoll();
-            setSetting('poll_last_run', now());
-            setSetting('poll_last_error', $result['errors'] ? now() . ' ' . implode(' | ', $result['errors']) : null);
+            recordPoll($result);
             flock($lock, LOCK_UN);
             if ($result['errors']) {
                 flash('error', 'Check finished with errors: ' . implode(' | ', $result['errors']));
@@ -42,6 +41,19 @@ if (isPost()) {
         } else {
             flash('info', 'A check is running right now. Try again in a moment.');
         }
+    }
+
+    if ($action === 'status_key') {
+        $had = statusUrl() !== null;
+        setSetting('status_key', bin2hex(random_bytes(20)));
+        audit('status_page_on', $had ? 'New address; the old one stopped working' : 'Turned on');
+        flash('success', $had ? 'New status address made. Update your monitoring; the old one no longer works.' : 'The status page is on. Its address is below.');
+    }
+
+    if ($action === 'status_off') {
+        setSetting('status_key', null);
+        audit('status_page_off');
+        flash('success', 'The status page is off.');
     }
 
     redirect('/admin/system.php');
@@ -166,6 +178,39 @@ pageHeader('System status', 'admin');
                     <input type="hidden" name="action" value="test_email">
                     <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-envelope me-1"></i>Email me a test</button>
                 </form>
+            </div>
+        </div>
+        <?php $statusUrl = statusUrl(); ?>
+        <div class="card mt-3">
+            <div class="card-header fw-semibold"><i class="bi bi-broadcast me-2"></i>Status page for monitoring</div>
+            <div class="card-body small">
+                <?php if ($statusUrl): $now = portalStatus(); ?>
+                    <p class="mb-2">Point Zabbix, Uptime Kuma or another monitor at this address. It answers with JSON, and with HTTP 503 when faxes have stopped coming in.</p>
+                    <div class="input-group input-group-sm mb-2">
+                        <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
+                        <span class="form-control text-truncate font-monospace" id="statusUrl"><?= e($statusUrl) ?></span>
+                        <button class="btn btn-outline-secondary" type="button" data-copy="#statusUrl">Copy</button>
+                    </div>
+                    <p class="mb-0">Right now it says
+                        <span class="badge text-bg-<?= ['ok' => 'success', 'warning' => 'warning', 'critical' => 'danger'][$now['status']] ?>"><?= e($now['status']) ?></span><?= $now['problems'] ? ' ' . e(implode('. ', $now['problems'])) . '.' : '' ?></p>
+                <?php else: ?>
+                    <p class="mb-0">If the every-minute check stops, no faxes come in and no emails go out, so the portal can't warn you itself.
+                        Turn on a status page for Zabbix, Uptime Kuma or another monitor to read. It holds counts only, no names or fax numbers.</p>
+                <?php endif; ?>
+            </div>
+            <div class="card-footer d-flex gap-2">
+                <form method="post"<?= $statusUrl ? ' data-confirm="Make a new address? The current one stops working, so your monitoring needs the new one."' : '' ?>>
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="status_key">
+                    <button class="btn btn-sm btn-outline-<?= $statusUrl ? 'secondary' : 'primary' ?>" type="submit"><?= $statusUrl ? 'New address' : 'Turn on' ?></button>
+                </form>
+                <?php if ($statusUrl): ?>
+                    <form method="post" data-confirm="Turn off the status page?">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="status_off">
+                        <button class="btn btn-sm btn-outline-secondary" type="submit">Turn off</button>
+                    </form>
+                <?php endif; ?>
             </div>
         </div>
         <?php if ($mailError = setting('mail_last_error')): ?>

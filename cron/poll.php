@@ -24,8 +24,7 @@ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
 
 setSetting('poll_last_start', now());
 $result = runPoll();
-setSetting('poll_last_run', now());
-setSetting('poll_last_error', $result['errors'] ? now() . ' ' . implode(' | ', $result['errors']) : null);
+recordPoll($result);
 
 if ($verbose) {
     foreach ($result['log'] as $line) {

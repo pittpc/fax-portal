@@ -25,6 +25,8 @@ require_once __DIR__ . '/pdf.php';
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/faxes.php';
 require_once __DIR__ . '/fax_help.php';
+require_once __DIR__ . '/alerts.php';
+require_once __DIR__ . '/health.php';
 require_once __DIR__ . '/poller.php';
 require_once __DIR__ . '/send_form.php';
 require_once __DIR__ . '/layout/header.php';
@@ -36,5 +38,7 @@ date_default_timezone_set((string) config('timezone', 'UTC'));
 
 if (PHP_SAPI !== 'cli') {
     sendSecurityHeaders();
-    startSession();
+    if (!defined('NO_SESSION')) {
+        startSession();
+    }
 }
