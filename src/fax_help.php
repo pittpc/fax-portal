@@ -32,6 +32,46 @@ function faxSourceLabel(array $fax): string
     return faxSource($fax) === 'machine' ? 'Fax machine' : 'Outside the portal';
 }
 
+/** A received fax that couldn't be passed on to the client's fax machine (it was off or disconnected) */
+function faxNotPrinted(array $fax): bool
+{
+    return $fax['fax_direction'] === 'in' && $fax['fax_status'] === 'received'
+        && (in_array(strtoupper(trim((string) ($fax['fax_skyetel_state'] ?? ''))), SKYETEL_FAILED_STATUSES, true)
+            || in_array(strtoupper(trim((string) ($fax['fax_skyetel_status'] ?? ''))), SKYETEL_FAILED_STATUSES, true));
+}
+
+/** SQL for "this fax couldn't be passed on to the fax machine", on faxes aliased $alias */
+function faxNotPrintedSql(string $alias = 'f'): string
+{
+    $failed = "('" . implode("', '", SKYETEL_FAILED_STATUSES) . "')";
+    return "$alias.fax_direction = 'in' AND $alias.fax_status = 'received' AND (UPPER($alias.fax_skyetel_state) IN $failed OR UPPER($alias.fax_skyetel_status) IN $failed)";
+}
+
+/**
+ * A client's fax machine that has stopped printing: faxes in the last 24 hours that couldn't be passed on to it,
+ * with none printed after them. [client_id => ['client_name', 'n', 'since']] for the clients in $scopeSql.
+ */
+function faxMachinesNotPrinting(string $scopeSql = '1=1', array $scopeParams = []): array
+{
+    // Printed: passed on to the fax machine. Same-second faxes go by arrival order.
+    $printedLater = "o.fax_client_id = f.fax_client_id AND o.fax_direction = 'in' AND o.fax_status = 'received' AND o.fax_deleted_at IS NULL
+                     AND o.fax_skyetel_state IS NOT NULL AND UPPER(o.fax_skyetel_state) NOT IN ('" . implode("', '", SKYETEL_FAILED_STATUSES) . "')
+                     AND UPPER(COALESCE(o.fax_skyetel_status, '')) NOT IN ('" . implode("', '", SKYETEL_FAILED_STATUSES) . "')
+                     AND (o.fax_time > f.fax_time OR (o.fax_time = f.fax_time AND o.fax_id > f.fax_id))";
+    $out = [];
+    foreach (all(
+        "SELECT f.fax_client_id, c.client_name, COUNT(*) AS n, MIN(f.fax_time) AS since FROM faxes f
+         JOIN clients c ON c.client_id = f.fax_client_id
+         WHERE " . faxNotPrintedSql('f') . " AND f.fax_deleted_at IS NULL AND f.fax_time >= NOW() - INTERVAL 24 HOUR AND $scopeSql
+           AND NOT EXISTS (SELECT 1 FROM faxes o WHERE $printedLater)
+         GROUP BY f.fax_client_id, c.client_name ORDER BY c.client_name",
+        $scopeParams
+    ) as $r) {
+        $out[(int) $r['fax_client_id']] = $r;
+    }
+    return $out;
+}
+
 /** A machine fax Skyetel took but never sent on */
 function faxNotSent(array $fax): bool
 {
@@ -151,6 +191,22 @@ function faxHelp(array $fax, ?string $resendBlocker = null): ?array
                     'Or ask the sender (' . $from . ') to fax it again.',
                 ],
                 'The fax arrived, but its pages couldn\'t be downloaded. Contact support or ask the sender to fax it again.'
+            );
+        }
+        if (faxNotPrinted($fax)) {
+            return $help(
+                'info',
+                'Not printed on your fax machine',
+                'This fax came in fine, but it couldn\'t be passed on to your fax machine, so it didn\'t print there. '
+                    . 'Nothing is lost: you can view, print or download it here.',
+                [
+                    'If several faxes show this, the fax machine or its fax box was probably off or disconnected. '
+                        . 'Restart the fax box: unplug its power for 30 seconds, plug it back in, and wait about 2 minutes for its lights to settle. Then restart the fax machine.',
+                    'Faxes that come in while it\'s off are kept here and marked **New**, so check here for any you missed.',
+                    'If it keeps happening, ' . supportContact() . '.',
+                ],
+                'Came in fine, but your fax machine didn\'t print it.',
+                ['/help.php#not-printed', 'More help with this']
             );
         }
         return null;

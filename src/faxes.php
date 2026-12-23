@@ -9,6 +9,22 @@
 
 const SKYETEL_OK_STATUSES = ['SUCCESS', 'DELIVERED', 'COMPLETED', 'COMPLETE', 'RECEIVED', 'SENT', 'DONE'];
 const SKYETEL_FAILED_STATUSES = ['FAILED', 'FAILURE', 'ERROR', 'CANCELED', 'CANCELLED', 'BUSY', 'NO_ANSWER', 'NOANSWER', 'REJECTED', 'ABORTED'];
+// Errors on an incoming fax that are about the call itself (nothing, or only part, came in). Any other failure
+// on a fax with pages is Skyetel passing it on to the fax machine: "Not Found" when the fax box isn't registered.
+const FAX_RECEPTION_ERRORS = ['DROPPED', 'PREMATURE', 'COULD NOT COMPLETE', 'TIMED OUT', 'TIMEOUT', 'UNEXPECTED', 'DISCONNECT', 'INVALID RESPONSE',
+    'NO RESPONSE', 'FAR END', 'DCN', 'TRAINING', 'COMPATIB', 'RESOLUTION', 'NEGOTIAT', 'MODEM', 'PAGE', 'ECM', 'T.30', 'T30', 'HANG'];
+
+function isReceptionError(string $error): bool
+{
+    $error = strtoupper($error);
+    foreach (FAX_RECEPTION_ERRORS as $word) {
+        if (str_contains($error, $word)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 const SKYETEL_PENDING_STATES = ['SCHEDULED', 'QUEUED', 'PENDING', 'SENDING', 'IN_PROGRESS', 'INPROGRESS', 'PROCESSING', 'RETRY', 'RETRYING', 'RECEIVING', 'ACTIVE', 'DIALING'];
 
 function faxStatus(array $fax): array
@@ -39,10 +55,10 @@ function faxStatus(array $fax): array
     }
 }
 
-/** Badge for lists. Faxes with a problem say what happened on hover (faxHelp()). */
-function faxStatusBadge(array $fax): string
+/** Badge for lists. Faxes with a problem say what happened on hover (faxHelp()). $unread shows New in place of the status. */
+function faxStatusBadge(array $fax, bool $unread = false): string
 {
-    [$label, $class] = faxStatus($fax);
+    [$label, $class] = $unread ? ['New', 'text-bg-primary'] : faxStatus($fax);
     $help = faxHelp($fax);
     $reason = $help ? $help['short'] : faxProblem($fax);
     if ($reason === null) {
@@ -76,6 +92,17 @@ function statusFromSkyetel(string $direction, array $rec): string
     $error = trim((string) ($rec['fax_error'] ?? ''));
     $retries = isset($rec['retries_left']) && is_numeric($rec['retries_left']) ? (int) $rec['retries_left'] : null;
 
+    // An incoming fax's own status says whether it came in. delivery_state is Skyetel passing it on to the
+    // client's fax machine (fax ATA): when that fails - the machine or its fax box was off - the fax is still
+    // here, just not printed (faxNotPrinted())
+    if ($direction === 'in' && in_array($status, SKYETEL_OK_STATUSES, true)) {
+        return 'received';
+    }
+    // Skyetel marks the whole fax FAILED when the fax machine can't be reached, though its pages came in
+    if ($direction === 'in' && (int) ($rec['fax_pages'] ?? 0) > 0 && !isReceptionError($error)
+        && (in_array($status, SKYETEL_FAILED_STATUSES, true) || in_array($state, SKYETEL_FAILED_STATUSES, true))) {
+        return 'received';
+    }
     if (in_array($status, SKYETEL_FAILED_STATUSES, true) || in_array($state, SKYETEL_FAILED_STATUSES, true)) {
         return 'failed';
     }

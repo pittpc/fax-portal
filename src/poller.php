@@ -112,6 +112,7 @@ function pollFaxes(Skyetel $api): string
         q('UPDATE faxes SET fax_updated_at = NOW() WHERE fax_id = ?', [$row['fax_id']]);
     }
 
+    $recovered = recoverIncomingFaxes();
     $merged = hideAtaHandoffs();
     $unsent = markUnsentHandoffs();
 
@@ -129,6 +130,9 @@ function pollFaxes(Skyetel $api): string
     if ($counts['updated']) {
         $parts[] = $counts['updated'] . ' updated';
     }
+    if ($recovered) {
+        $parts[] = $recovered . ' incoming fax' . ($recovered === 1 ? '' : 'es') . ' recovered (came in, not printed)';
+    }
     if ($merged) {
         $parts[] = $merged . ' fax machine hand-off' . ($merged === 1 ? '' : 's') . ' merged';
     }
@@ -139,6 +143,30 @@ function pollFaxes(Skyetel $api): string
         $parts[] = $lost . ' marked failed (no report)';
     }
     return implode(', ', $parts);
+}
+
+/**
+ * Incoming faxes stored as Not received that came in after all - Skyetel marks the whole fax FAILED when the
+ * fax machine can't be reached - worked out again from what's stored (statusFromSkyetel()), so their PDFs are
+ * fetched. Within the keep-for period only; their alerts were already handled, so no emails go out for them.
+ */
+function recoverIncomingFaxes(): int
+{
+    $days = retentionDays();
+    $n = 0;
+    foreach (all(
+        "SELECT fax_id, fax_skyetel_status, fax_skyetel_state, fax_skyetel_error, fax_skyetel_retries_left, fax_pages FROM faxes
+         WHERE fax_direction = 'in' AND fax_status = 'failed' AND fax_pages > 0 AND fax_deleted_at IS NULL AND fax_purged_at IS NULL"
+            . ($days ? ' AND fax_time >= NOW() - INTERVAL ' . (int) $days . ' DAY' : '')
+    ) as $f) {
+        $rec = ['fax_status' => $f['fax_skyetel_status'], 'delivery_state' => $f['fax_skyetel_state'], 'fax_error' => $f['fax_skyetel_error'],
+            'retries_left' => $f['fax_skyetel_retries_left'], 'fax_pages' => $f['fax_pages']];
+        if (statusFromSkyetel('in', $rec) === 'received') {
+            q("UPDATE faxes SET fax_status = 'received', fax_download_attempts = 0, fax_download_error = NULL, fax_updated_at = NOW() WHERE fax_id = ?", [$f['fax_id']]);
+            $n++;
+        }
+    }
+    return $n;
 }
 
 /** Faxes still in progress, oldest check first (hidden fax machine hand-offs never finish, so they're left out) */

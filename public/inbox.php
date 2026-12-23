@@ -290,7 +290,7 @@ pageHeader($titles[$box], $box);
                             <?php if ($showLine): ?><td><?= e($lineText($f)) ?></td><?php endif; ?>
                             <?php if ($showClient): ?><td><?= e($f['client_name']) ?></td><?php endif; ?>
                             <td class="text-end"><?= $f['fax_pages'] ? (int) $f['fax_pages'] : '' ?></td>
-                            <td><?= $unread ? '<span class="badge text-bg-primary">New</span>' : faxStatusBadge($f) ?></td>
+                            <td><?= faxStatusBadge($f, $unread) ?></td>
                             <td class="text-nowrap" title="<?= e(fmtDate($f['fax_time'])) ?>"><?= e(fmtDateShort($f['fax_time'])) ?></td>
                         <?php elseif ($box === 'sent'): ?>
                             <td>
@@ -322,7 +322,7 @@ pageHeader($titles[$box], $box);
                             <?php if ($showLine): ?><td><?= e($lineText($f)) ?></td><?php endif; ?>
                             <?php if ($showClient): ?><td><?= e($f['client_name']) ?></td><?php endif; ?>
                             <td class="text-end"><?= $f['fax_pages'] ? (int) $f['fax_pages'] : '' ?></td>
-                            <td><?= $unread ? '<span class="badge text-bg-primary">New</span>' : faxStatusBadge($f) ?></td>
+                            <td><?= faxStatusBadge($f, $unread) ?></td>
                             <td class="text-nowrap" title="<?= e(fmtDate($f['fax_time'])) ?>"><?= e(fmtDateShort($f['fax_time'])) ?></td>
                         <?php else: ?>
                             <td><?= $f['fax_direction'] === 'in' ? '<i class="bi bi-box-arrow-in-down"></i> In' : '<i class="bi bi-box-arrow-up"></i> Out' ?></td>

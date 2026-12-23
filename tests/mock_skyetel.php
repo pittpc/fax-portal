@@ -6,7 +6,8 @@
  *   then set skyetel.base_url to http://127.0.0.1:8090/v1 (any sid/secret)
  *
  * Test controls:
- *   POST /_test/inbound   fields: to, from, file (PDF)  -> a fax arrives
+ *   POST /_test/inbound   fields: to, from, file (PDF), status, state, error, pages  -> a fax arrives
+ *                         (state=FAILED with status=SUCCESS: it came in, but the fax machine didn't get it)
  *   POST /_test/advance   fields: id, result=delivered|failed|retry -> moves a sent fax along
  *   POST /_test/ata       fields: from, to, file, ago (minutes), deliver=now|later -> a fax machine sends
  *                         through the fax ATA: a hand-off record, plus the delivery record when deliver=now
@@ -74,8 +75,8 @@ if ($path === '/_test/inbound' && $method === 'POST') {
     $id = $state['next_id']++;
     move_uploaded_file($_FILES['file']['tmp_name'], $dir . '/files/' . $id . '.pdf');
     $state['faxes'][] = [
-        'id' => $id, 'fax_pages' => $pages($dir . '/files/' . $id . '.pdf'), 'fax_detail' => '', 'fax_error' => '', 'retries_left' => 0,
-        'fax_status' => $_POST['status'] ?? 'SUCCESS', 'delivery_state' => 'COMPLETED',
+        'id' => $id, 'fax_pages' => isset($_POST['pages']) ? (int) $_POST['pages'] : $pages($dir . '/files/' . $id . '.pdf'), 'fax_detail' => '', 'fax_error' => $_POST['error'] ?? '', 'retries_left' => 0,
+        'fax_status' => $_POST['status'] ?? 'SUCCESS', 'delivery_state' => $_POST['state'] ?? 'COMPLETED',
         'start_time' => gmdate('Y-m-d H:i:s'), 'insert_time' => gmdate('Y-m-d H:i:s'), 'cost' => 0.0,
         'callid' => bin2hex(random_bytes(8)), 'file_name' => $id . '.pdf',
         'src_route' => '1' . $digits($_POST['from']), 'dst_route' => '1' . $digits($_POST['to']), 'size' => filesize($dir . '/files/' . $id . '.pdf'),

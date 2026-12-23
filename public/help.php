@@ -20,6 +20,16 @@ $sections = [
             'If it happens more than once, ' . supportContact() . ' so we can look into it.',
         ],
     ],
+    'not-printed' => [
+        'bi-printer', 'A fax says it wasn\'t printed on your fax machine',
+        '<p>Every fax that comes in arrives here first, and is then passed on to your fax machine to print. If the fax machine or its fax box is off or disconnected, that last step fails: the fax isn\'t printed, but it\'s still here, marked <strong>New</strong>, and the fax page says it wasn\'t printed.</p>',
+        [
+            'Check <a href="/inbox.php?status=new">your new faxes</a> for any that came in while the machine was off.',
+            'Restart the fax box: unplug its power for 30 seconds, plug it back in, and wait about 2 minutes for its lights to settle. Then restart the fax machine.',
+            'Faxes that come in after that should print again. Your dashboard shows a warning while the machine isn\'t printing.',
+            'If it keeps happening, ' . supportContact() . '.',
+        ],
+    ],
     'failed' => [
         'bi-x-octagon', 'A fax says Failed',
         '<p>Open the fax: the box at the top says what happened and what to do. The most common reasons:</p>'
