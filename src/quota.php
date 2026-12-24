@@ -15,10 +15,6 @@ const QUOTA_COUNTS = [
     'faxes_sent' => 'Faxes sent',
 ];
 
-class QuotaException extends RuntimeException
-{
-}
-
 /** Runs $do while nobody else can add users or faxes for this client, so two at once can't both take the last place */
 function withClientLock(int $clientId, callable $do): mixed
 {
@@ -98,7 +94,7 @@ function checkQuota(int $clientId, int $pages): void
     if (!$quota || !$quota['stops'] || $quota['used'] + $needs <= $quota['limit']) {
         return;
     }
-    throw new QuotaException(($quota['left'] === 0
+    throw new FaxRefused(($quota['left'] === 0
         ? $client['client_name'] . ' has used all ' . quotaAmount($quota, $quota['limit']) . ' of its faxing for this month.'
         : 'This fax has ' . quotaAmount($quota, $needs) . ', and ' . $client['client_name'] . ' has ' . number_format($quota['left']) . ' of ' . quotaAmount($quota, $quota['limit']) . ' left this month.')
         . ' It starts over on ' . quotaResets() . '. '

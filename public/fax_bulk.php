@@ -56,7 +56,7 @@ if ($action === 'print' || $action === 'download') {
             $type = 'application/pdf';
             $name = count($withFile) === 1 ? faxDownloadName($withFile[0]) : 'faxes-' . $stamp . '.pdf';
             $out = $dir . '/out.pdf';
-            count($withFile) === 1 ? copy(faxFilePath($withFile[0]), $out) : joinFaxPdfs(array_map('faxFilePath', $withFile), $out);
+            count($withFile) === 1 ? copy(openFaxPdf($withFile[0]), $out) : joinFaxPdfs(array_map('openFaxPdf', $withFile), $out);
         } else {
             $type = 'application/zip';
             $name = 'faxes-' . $stamp . '.zip';

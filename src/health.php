@@ -26,7 +26,8 @@ function mailFailedLately(): bool
 
 /**
  * The status page's answer. status is:
- *   critical  no faxes are coming in or going out: the check stopped, keeps failing, or can't sign in to Skyetel
+ *   critical  no faxes are coming in or going out: the check stopped, keeps failing, can't sign in to Skyetel, or the
+ *             key for encrypted faxes is gone (for the clients who have them)
  *   warning   something needs a look, but faxes are moving
  *   ok
  */
@@ -42,6 +43,10 @@ function portalStatus(): array
 
     $critical = [];
     $warning = [];
+    $noKey = faxEncryptionInUse() && faxKeyProblem() !== null;
+    if ($noKey) {
+        $critical[] = 'The key for encrypted faxes is missing or wrong';
+    }
     if (!(new Skyetel())->configured()) {
         $critical[] = 'API keys are not set';
     }
@@ -85,6 +90,7 @@ function portalStatus(): array
         'unassigned' => $counts['unassigned'],
         'email_failing' => mailFailedLately() ? 1 : 0,
         'database_updates_waiting' => $updates,
+        'encryption_key_missing' => $noKey ? 1 : 0,
     ];
 }
 

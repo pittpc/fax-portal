@@ -84,6 +84,9 @@ if ($admin) {
     } elseif ($lastError) {
         $attention[] = ['warning', 'bi-exclamation-triangle', 'The last Skyetel check had errors.', '/admin/system.php', 'System status'];
     }
+    if (faxEncryptionInUse() && faxKeyProblem()) {
+        $attention[] = ['danger', 'bi-lock', 'The key for encrypted faxes is missing or wrong, so those clients can\'t send, get or open faxes.', '/admin/system.php', 'System status'];
+    }
     if ($pending = count(pendingSchemaUpdates())) {
         $attention[] = ['danger', 'bi-database-exclamation', $pending . ' database update' . ($pending === 1 ? ' is' : 's are') . ' waiting.', '/admin/system.php', 'System status'];
     }

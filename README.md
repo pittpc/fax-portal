@@ -96,7 +96,7 @@ An existing `config.php` keeps working. Its values are what **Admin > Settings**
 }
 ```
 
-`status` is `critical` when the check stopped over 5 minutes ago, has been failing for 15 minutes, or the database is down; `warning` when something needs a look; otherwise `ok`. In Zabbix:
+`status` is `critical` when the check stopped over 5 minutes ago, has been failing for 15 minutes, the key for encrypted faxes is missing, or the database is down; `warning` when something needs a look; otherwise `ok`. In Zabbix:
 
 1. Add an **HTTP agent** item with the address as its URL, type Text, every 1m, and `200,503` as the required status codes.
 2. Add dependent items with a JSONPath step: `$.status` (character), and any counts you want to graph, such as `$.check_age_seconds` or `$.machines_not_printing` (numeric).
@@ -165,6 +165,32 @@ After their password, people type a 6-digit code from an authenticator app (Goog
 When someone loses their phone, they use one of the 8 recovery codes they saved. Without those, use **Reset two-step sign-in** in their row under Admin > Users, once you're sure it's really them. If you lock yourself out, `php bin/create_admin.php you@pittpc.com "Your Name"` on the server sets a new password, turns it off and removes the passkeys on your account.
 
 **Faxes in emails.** Under Admin > Clients > Edit you can stop faxes being attached to a client's alert emails, whatever its users choose. They get a link instead. Do this for medical offices.
+
+## Encrypted faxes
+
+**Admin > Clients > Edit > Encrypt stored faxes** keeps that client's fax documents encrypted on the server. Nothing changes for the people using the portal. Faxes already stored are converted in the background, a few minutes for most clients, and **Admin > Clients** shows how far it is. Turning it off decrypts them again.
+
+What it does and doesn't cover:
+
+- It protects the documents if the storage folder, a backup or a disk is copied, as long as the key isn't in the copy.
+- It doesn't protect against someone who's in control of the running server, since the portal has to open the faxes itself.
+- Only the documents are encrypted. Fax numbers, names, subjects, notes and dates are in the database as before.
+- Skyetel keeps its own copy of every fax.
+- Backups made before you turned it on still hold the unencrypted files.
+- Encrypted faxes are never attached to emails. Users get a link.
+
+**The key** is `storage/secret.key`, the same file that protects saved passwords. Without it nobody can open these faxes, PittPC included.
+
+1. Copy it somewhere safe that isn't this server or its backups, such as your password manager, before turning encryption on.
+2. Better, move it out of the storage folder so the two aren't copied together:
+
+   ```
+   mv storage/secret.key ~/web/fax.pittpc.com/private/secret.key
+   ```
+
+   and set `'secret_key_path' => '/home/USER/web/fax.pittpc.com/private/secret.key'` in `config.php`. Hestia's own backups include both folders, so leave `private` out of them or keep those backups safe.
+
+If the key goes missing or is replaced by another, those clients can't send or open faxes, their new ones wait at Skyetel, and System status, the dashboard and the monitoring page all say so. Put the right file back and it carries on by itself. The portal never makes a new key while encrypted faxes depend on the old one.
 
 ## Before relying on it: check against real faxes
 
@@ -236,6 +262,7 @@ A Skyetel outage in step 1 doesn't stop steps 3 to 6. Errors show on System stat
 - CSS and JS links carry the file's last-changed time (`asset()`), because Hestia's nginx tells browsers to cache them for years. After an update, browsers fetch the new files instead of running the old ones.
 - Every page and fax PDF is sent with `X-Robots-Tag: noindex, nofollow, noarchive` (plus the matching meta tag), so search engines don't list the site. There's deliberately no `robots.txt` block: it would stop search engines from fetching the sign-in page and seeing the noindex.
 - Admin > Settings stores each saved value as a `cfg.*` row in the `settings` table, applied over `config.php` at startup (`applySavedSettings()`), so the web pages and the cron job use the same values. Only values that differ from `config.php` are saved. The Skyetel secret and SMTP password are encrypted with libsodium (`secretbox`) using `storage/secret.key` and are never sent back to the browser.
+- Encrypted fax documents (`src/fax_crypt.php`) use libsodium's secretstream under a key made from `secret.key`, in 64 KB pieces tied to the fax's id, so a changed, cut short or swapped file is refused. `fax_encrypted` marks them and their names end in `.pdf.enc`. Code that needs the PDF calls `openFaxPdf()` (a readable copy, removed when the request ends) or `faxPieces()` (streamed), never the stored path. The poller's encryption step converts files after a setting changes: the new copy is written, read back and compared before the old one goes.
 - `src/fax_help.php` turns a fax's status and Skyetel's error text into plain help (`faxHelp()`: what happened, numbered steps, a short version for hover text). Skyetel doesn't document its error texts, so the cause (busy, no answer, number not in service, refused, pages didn't get through, call dropped, network) comes from keywords; anything else quotes Skyetel's reason. Admins also see Skyetel's own words on the fax page. Send again records the new fax on the failed one (`fax_resent_fax_id`), which then shows as Sent again and drops out of the dashboard warnings.
 - An incoming fax came in when Skyetel's `fax_status` is a success, or when it has pages and its error isn't about the call itself (`FAX_RECEPTION_ERRORS`: dropped, timed out, could not complete...): Skyetel marks the whole fax FAILED, error "Not Found", when it can't pass it on to an unregistered fax box (`statusFromSkyetel()`). On numbers with a fax machine (`fax_numbers.number_has_machine`), such faxes get the not-printed note (`faxNotPrinted()`, `faxMachinesNotPrinting()`). Each check also recovers ones stored as Not received within the keep-for period (`recoverIncomingFaxes()`), leaving their alerts as already handled.
 - Clients never see the carrier's name. Anything they can read (pages, hover text, help, emails, error messages, the shared `app.js`) says "the fax service", and text that comes from Skyetel goes through `carrierless()`. Skyetel is named only on admin pages, and admin-only scripts live in those pages rather than in `app.js`.

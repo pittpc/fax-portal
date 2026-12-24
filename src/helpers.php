@@ -574,13 +574,13 @@ function runCommand(array $cmd, int $timeout = 60, ?array $env = null): array
     }
 }
 
-function makeTempDir(): string
+function makeTempDir(string $prefix = ''): string
 {
     $base = rtrim((string) config('storage_path'), '/') . '/tmp';
     if (!is_dir($base)) {
         mkdir($base, 0770, true);
     }
-    $dir = $base . '/' . bin2hex(random_bytes(8));
+    $dir = $base . '/' . $prefix . bin2hex(random_bytes(8));
     mkdir($dir, 0770);
     return $dir;
 }

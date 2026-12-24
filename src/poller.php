@@ -5,7 +5,8 @@
  * 1. Read the newest faxes from GET /vfaxes and add or update our copies
  * 2. Download the PDFs of received faxes (and of faxes sent outside the portal)
  * 3. Email received-fax alerts, sent-fax results and problems (src/alerts.php)
- * 4. Once a day: tidy up, and remove old PDFs when retention_days is set
+ * 4. Encrypt or decrypt stored faxes for a client whose setting changed (src/fax_crypt.php)
+ * 5. Once a day: tidy up, and remove old PDFs when retention_days is set
  *
  * Each step runs even if an earlier one failed, so a Skyetel outage doesn't hold up emails.
  */
@@ -23,6 +24,7 @@ function runPoll(): array
         'quotas' => fn () => alertQuotas(),
         'notify' => fn () => sendFaxNotifications(),
         'housekeeping' => fn () => dailyHousekeeping(),
+        'encryption' => fn () => convertStoredFaxes(),
     ];
 
     // Between updating the code and running bin/update_db.php, faxes keep coming in and emails wait their turn
@@ -248,6 +250,10 @@ function markUnsentHandoffs(): int
 
 function downloadPendingFaxes(Skyetel $api): string
 {
+    // Without the key, faxes for clients who have them encrypted stay at Skyetel (and don't use up their tries) until it's back
+    $noKey = schemaAtLeast(11) && val('SELECT 1 FROM clients WHERE client_encrypt_faxes = 1 LIMIT 1') ? faxKeyProblem() : null;
+    $skip = $noKey ? ' AND COALESCE(fax_client_id, 0) NOT IN (SELECT client_id FROM clients WHERE client_encrypt_faxes = 1)' : '';
+
     // Retry with a growing gap: 2, 4, 8 ... minutes, up to 10 tries. 40 a run keeps well under the 120 requests a minute limit.
     $rows = all(
         "SELECT * FROM faxes
@@ -256,7 +262,7 @@ function downloadPendingFaxes(Skyetel $api): string
            AND (fax_download_attempts = 0 OR fax_updated_at < NOW() - INTERVAL POW(2, fax_download_attempts) MINUTE)
            AND ((fax_direction = 'in' AND fax_status = 'received')
              -- Sent from a fax machine or by email: keep a copy, and for failed ones so they can be sent again from here
-             OR (fax_direction = 'out' AND fax_status IN ('delivered', 'failed') AND fax_sent_by_user_id IS NULL))
+             OR (fax_direction = 'out' AND fax_status IN ('delivered', 'failed') AND fax_sent_by_user_id IS NULL))$skip
          ORDER BY fax_id LIMIT 40"
     );
 
@@ -264,6 +270,9 @@ function downloadPendingFaxes(Skyetel $api): string
     $failed = 0;
     foreach ($rows as $fax) {
         fetchFaxFile($api, $fax) ? $done++ : $failed++;
+    }
+    if ($noKey) {
+        throw new RuntimeException('Faxes for clients with encryption on aren\'t being downloaded: ' . $noKey);
     }
 
     return trim(($done ? $done . ' downloaded ' : '') . ($failed ? $failed . ' failed' : ''));
@@ -277,11 +286,10 @@ function fetchFaxFile(Skyetel $api, array $fax): bool
         $tmp = $dir . '/fax.pdf';
         $api->downloadFax((int) $fax['fax_skyetel_id'], $tmp);
         $pages = pdfPageCount($tmp);
-        [$rel, $size] = storeFaxFile((int) $fax['fax_id'], $tmp);
+        storeFaxFile((int) $fax['fax_id'], $tmp);
         q(
-            'UPDATE faxes SET fax_file = ?, fax_file_size = ?, fax_pages = IF(fax_pages IS NULL OR fax_pages = 0, ?, fax_pages),
-                fax_download_error = NULL, fax_updated_at = NOW() WHERE fax_id = ?',
-            [$rel, $size, $pages ?: null, $fax['fax_id']]
+            'UPDATE faxes SET fax_pages = IF(fax_pages IS NULL OR fax_pages = 0, ?, fax_pages), fax_download_error = NULL, fax_updated_at = NOW() WHERE fax_id = ?',
+            [$pages ?: null, $fax['fax_id']]
         );
         return true;
     } catch (Throwable $e) {
@@ -325,7 +333,7 @@ function sendFaxNotifications(): string
 
     // Received faxes (ones that didn't come through are handled in sendMissedFaxAlerts())
     $rows = all(
-        "SELECT f.*, n.number_label, c.client_archived_at, c.client_allow_attachments FROM faxes f
+        "SELECT f.*, n.number_label, c.client_archived_at, c.client_allow_attachments, c.client_encrypt_faxes FROM faxes f
          LEFT JOIN fax_numbers n ON n.number_id = f.fax_number_id
          LEFT JOIN clients c ON c.client_id = f.fax_client_id
          WHERE f.fax_notified_at IS NULL AND f.fax_deleted_at IS NULL AND f.fax_direction = 'in' AND f.fax_status = 'received'

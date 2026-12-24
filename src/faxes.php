@@ -189,22 +189,38 @@ function storagePath(string $relative = ''): string
     return rtrim((string) config('storage_path'), '/') . ($relative !== '' ? '/' . ltrim($relative, '/') : '');
 }
 
-/** Moves a PDF into storage. Returns [relative path, size]. */
-function storeFaxFile(int $faxId, string $src): array
+/** A new name for a fax's file, relative to storage. Encrypted ones end in .pdf.enc. */
+function faxFileName(int $faxId, bool $encrypted, ?string $folder = null): string
 {
-    $rel = 'faxes/' . date('Y/m') . '/' . $faxId . '_' . bin2hex(random_bytes(6)) . '.pdf';
+    return ($folder ?? 'faxes/' . date('Y/m')) . '/' . $faxId . '_' . bin2hex(random_bytes(6)) . ($encrypted ? '.pdf.enc' : '.pdf');
+}
+
+/** Moves a PDF into storage, encrypted when the fax's client has that on, and records it on the fax. Returns the path in storage. */
+function storeFaxFile(int $faxId, string $src): string
+{
+    $size = (int) filesize($src);
+    $encrypt = faxWantsEncryption($faxId);
+    $rel = faxFileName($faxId, $encrypt);
     $abs = storagePath($rel);
     if (!is_dir(dirname($abs))) {
         mkdir(dirname($abs), 0770, true);
     }
-    if (!@rename($src, $abs)) {
+    if ($encrypt) {
+        encryptFaxFile($src, $abs, $faxId);
+        @unlink($src);
+    } elseif (!@rename($src, $abs)) {
         copy($src, $abs);
         @unlink($src);
     }
     @chmod($abs, 0640);
-    return [$rel, (int) filesize($abs)];
+    q(
+        'UPDATE faxes SET fax_file = ?, fax_file_size = ?' . (schemaAtLeast(11) ? ', fax_encrypted = ' . (int) $encrypt : '') . ' WHERE fax_id = ?',
+        [$rel, $size, $faxId]
+    );
+    return $rel;
 }
 
+/** Where a fax's document is stored, or null. It may be encrypted: use openFaxPdf() or faxPieces() to read it. */
 function faxFilePath(array $fax): ?string
 {
     if (empty($fax['fax_file'])) {
@@ -220,10 +236,10 @@ function faxDownloadName(array $fax): string
     return 'fax-' . date('Y-m-d-Hi', strtotime($fax['fax_time'])) . ($other !== '' ? '-' . $other : '') . '.pdf';
 }
 
-/** May received faxes be attached to alert emails? Settings > Faxes for everyone, then each client. $row has the client's columns. */
+/** May received faxes be attached to alert emails? Settings > Faxes for everyone, then each client. Never when they're encrypted. $row has the client's columns. */
 function attachmentsAllowed(array $row): bool
 {
-    return config('allow_pdf_attachments') && ($row['client_allow_attachments'] ?? 1);
+    return config('allow_pdf_attachments') && ($row['client_allow_attachments'] ?? 1) && empty($row['client_encrypt_faxes']);
 }
 
 // ---------------------------------------------------------------- numbers
@@ -268,15 +284,21 @@ function noteFaxMachine(array $number): void
 
 // ---------------------------------------------------------------- sending
 
+/** A fax that can't be sent right now. The message is for the person sending it. */
+class FaxRefused extends RuntimeException
+{
+}
+
 /**
  * Records and sends a fax. The PDF is moved into storage.
- * Returns ['fax_id' => int, 'error' => null|string]. Throws QuotaException, before anything is recorded, when the
- * client's quota is used up.
+ * Returns ['fax_id' => int, 'error' => null|string]. Throws FaxRefused, before anything is recorded, when the client's
+ * quota is used up, or when its faxes are encrypted and the key is missing.
  */
 function sendFax(array $user, array $number, string $toDigits, string $pdfPath, int $pages, array $meta): array
 {
     $faxId = withClientLock((int) $number['number_client_id'], function () use ($user, $number, $toDigits, $pages, $meta): int {
         checkQuota((int) $number['number_client_id'], $pages);
+        checkFaxKey((int) $number['number_client_id']);
         q(
             "INSERT INTO faxes (fax_client_id, fax_number_id, fax_direction, fax_status, fax_from, fax_to, fax_recipient_name, fax_subject,
                 fax_pages, fax_sent_by_user_id, fax_time, fax_created_at, fax_updated_at)
@@ -291,13 +313,12 @@ function sendFax(array $user, array $number, string $toDigits, string $pdfPath, 
         return lastId();
     });
 
-    [$rel, $size] = storeFaxFile($faxId, $pdfPath);
-    q('UPDATE faxes SET fax_file = ?, fax_file_size = ? WHERE fax_id = ?', [$rel, $size, $faxId]);
+    $file = storeFaxFile($faxId, $pdfPath);
 
     $desc = 'To ' . formatPhone($toDigits) . ' from ' . formatPhone($number['number_digits']) . ', ' . $pages . ' page' . ($pages === 1 ? '' : 's');
 
     try {
-        $resp = (new Skyetel())->sendFax($number['number_digits'], $toDigits, storagePath($rel));
+        $resp = (new Skyetel())->sendFax($number['number_digits'], $toDigits, openFaxPdf(['fax_id' => $faxId, 'fax_file' => $file]));
         q(
             'UPDATE faxes SET fax_skyetel_callid = ?, fax_skyetel_status = ?, fax_skyetel_detail = ?, fax_updated_at = NOW() WHERE fax_id = ?',
             [

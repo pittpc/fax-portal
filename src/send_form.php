@@ -51,7 +51,12 @@ function buildFaxFromForm(array $user): array
         $forwardId = (int) post('forward_id');
         if ($forwardId) {
             $source = findFaxForUser($user, $forwardId);
-            $path = $source ? faxFilePath($source) : null;
+            try {
+                $path = $source ? openFaxPdf($source) : null;
+            } catch (RuntimeException $e) {
+                error_log('Forwarding fax ' . $forwardId . ': ' . $e->getMessage());
+                throw new FaxFormException('The fax you\'re forwarding can\'t be opened. ' . (isAdmin($user) ? $e->getMessage() : 'Please ' . supportContact() . '.'));
+            }
             if (!$path) {
                 throw new FaxFormException('The fax you\'re forwarding isn\'t available any more.');
             }

@@ -293,7 +293,7 @@ $page = currentPage();
 $total = (int) val("SELECT COUNT(*) FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id WHERE $whereSql", $params);
 $offset = ($page - 1) * $perPage;
 $users = all(
-    "SELECT u.*, c.client_name, c.client_archived_at, c.client_allow_attachments, c.client_require_two_step,
+    "SELECT u.*, c.client_name, c.client_archived_at, c.client_allow_attachments, c.client_encrypt_faxes, c.client_require_two_step,
         " . (schemaAtLeast(8) ? '(SELECT COUNT(*) FROM passkeys p WHERE p.passkey_user_id = u.user_id AND p.passkey_site = ?)' : '?') . " AS passkey_count,
         (SELECT GROUP_CONCAT(un.number_id) FROM user_numbers un WHERE un.user_id = u.user_id) AS number_ids
      FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id

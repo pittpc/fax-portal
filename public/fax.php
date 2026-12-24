@@ -73,15 +73,18 @@ if (isPost()) {
         }
         $number = one('SELECT * FROM fax_numbers WHERE number_id = ?', [$fax['fax_number_id']]);
         $dir = makeTempDir();
-        copy($path, $dir . '/fax.pdf');
         try {
+            copy(openFaxPdf($fax), $dir . '/fax.pdf');
             $result = sendFax($user, $number, $fax['fax_to'], $dir . '/fax.pdf', (int) ($fax['fax_pages'] ?: pdfPageCount($dir . '/fax.pdf')), [
                 'recipient_name' => (string) $fax['fax_recipient_name'],
                 'subject' => (string) $fax['fax_subject'],
             ]);
-        } catch (QuotaException $e) {
+        } catch (RuntimeException $e) {
             removeDir($dir);
-            flash('error', $e->getMessage());
+            if (!$e instanceof FaxRefused) {
+                error_log('Sending fax ' . $fax['fax_id'] . ' again: ' . $e->getMessage());
+            }
+            flash('error', $e instanceof FaxRefused || $admin ? $e->getMessage() : 'This fax can\'t be opened right now. Please ' . supportContact() . '.');
             redirect('/fax.php?id=' . $fax['fax_id']);
         }
         removeDir($dir);
@@ -298,6 +301,10 @@ pageHeader($title, $box);
                     <dd><?= $fax['fax_pages'] ? (int) $fax['fax_pages'] : 'Unknown' ?></dd>
                     <dt><?= $incoming ? 'Received' : 'Sent' ?></dt>
                     <dd><?= e(fmtDate($fax['fax_time'])) ?></dd>
+                    <?php if ($path && !empty($fax['fax_encrypted'])): ?>
+                        <dt>Stored</dt>
+                        <dd><i class="bi bi-lock-fill me-1"></i>Encrypted</dd>
+                    <?php endif; ?>
                     <?php if (faxRemovalTime($fax) !== null): ?>
                         <dt>Kept until</dt>
                         <dd class="<?= faxRemovalSoon($fax) ? 'text-warning-emphasis' : '' ?>">
@@ -335,7 +342,7 @@ pageHeader($title, $box);
                         <?php if ($fax['fax_skyetel_error']): ?><dt>Error</dt><dd><?= e($fax['fax_skyetel_error']) ?></dd><?php endif; ?>
                         <?php if ($fax['fax_skyetel_retries_left'] !== null): ?><dt>Retries left</dt><dd><?= (int) $fax['fax_skyetel_retries_left'] ?></dd><?php endif; ?>
                         <?php if ($fax['fax_skyetel_cost'] !== null): ?><dt>Cost</dt><dd>$<?= e(rtrim(rtrim($fax['fax_skyetel_cost'], '0'), '.') ?: '0') ?></dd><?php endif; ?>
-                        <dt>File</dt><dd><?= $path ? e(humanBytes((int) $fax['fax_file_size'])) : 'none' ?></dd>
+                        <dt>File</dt><dd><?= $path ? e(humanBytes((int) $fax['fax_file_size'])) . (!empty($fax['fax_encrypted']) ? ', encrypted' : '') : 'none' ?></dd>
                     </dl>
                 </div>
             </div>

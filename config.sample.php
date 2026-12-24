@@ -17,9 +17,13 @@ return [
         'pass' => '',
     ],
 
-    // Where fax PDFs (and secret.key, which encrypts passwords saved on the Settings page) are kept.
+    // Where fax PDFs (and secret.key, which encrypts saved passwords and, for clients who have it on, fax documents) are kept.
     // Must be outside the web root and writable by PHP. Back it up with the database.
     'storage_path' => __DIR__ . '/storage',
+
+    // Where secret.key is, if not in the storage folder. With encrypted faxes, keep it apart from them:
+    // on HestiaCP, /home/USER/web/fax.pittpc.com/private/secret.key (move the file there first).
+    'secret_key_path' => '',
 
     // qpdf joins the cover page and documents into one PDF (apt install qpdf)
     'qpdf_path' => '/usr/bin/qpdf',

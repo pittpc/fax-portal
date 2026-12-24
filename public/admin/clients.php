@@ -20,18 +20,35 @@ if (isPost()) {
         $quotaLimit = min(100000000, max(0, (int) post('client_quota'))) ?: null;
         $quotaCounts = isset(QUOTA_COUNTS[post('client_quota_counts')]) ? post('client_quota_counts') : 'pages';
         $quotaStops = post('client_quota_stops') === '0' ? 0 : 1;
+        $encrypt = post('client_encrypt_faxes') === '1' ? 1 : 0;
+        $was = $id ? one('SELECT * FROM clients WHERE client_id = ?', [$id]) : null;
+        if ($encrypt && $was) {
+            $attach = (int) $was['client_allow_attachments']; // greyed out in the form; encrypted faxes are never attached anyway
+        }
+        // The key has to be there, both to encrypt what's stored and to decrypt it again
+        $keyProblem = null;
+        if ($encrypt !== (int) ($was['client_encrypt_faxes'] ?? 0)) {
+            try {
+                $encrypt ? prepareFaxEncryption() : null;
+                $keyProblem = $encrypt ? null : faxKeyProblem();
+            } catch (RuntimeException $e) {
+                $keyProblem = $e->getMessage();
+            }
+        }
         if ($name === '') {
             flash('error', 'Enter the client\'s name.');
+        } elseif ($keyProblem) {
+            flash('error', 'Nothing was saved, because encryption can\'t be turned ' . ($encrypt ? 'on' : 'off') . ' right now: ' . $keyProblem);
         } elseif ($id) {
-            $was = one('SELECT * FROM clients WHERE client_id = ?', [$id]);
             q(
                 'UPDATE clients SET client_name = ?, client_cover_notice = ?, client_require_two_step = ?, client_allow_attachments = ?,
-                    client_user_limit = ?, client_quota = ?, client_quota_counts = ?, client_quota_stops = ? WHERE client_id = ?',
-                [$name, $notice !== '' ? $notice : null, $twoStep, $attach, $userLimit, $quotaLimit, $quotaCounts, $quotaStops, $id]
+                    client_user_limit = ?, client_quota = ?, client_quota_counts = ?, client_quota_stops = ?, client_encrypt_faxes = ? WHERE client_id = ?',
+                [$name, $notice !== '' ? $notice : null, $twoStep, $attach, $userLimit, $quotaLimit, $quotaCounts, $quotaStops, $encrypt, $id]
             );
             $changes = array_filter([
                 $was && (int) $was['client_require_two_step'] !== $twoStep ? 'two-step sign-in ' . ($twoStep ? 'required' : 'optional') : '',
                 $was && (int) $was['client_allow_attachments'] !== $attach ? 'faxes attached to emails ' . ($attach ? 'allowed' : 'not allowed') : '',
+                $was && (int) $was['client_encrypt_faxes'] !== $encrypt ? 'stored faxes ' . ($encrypt ? 'encrypted' : 'not encrypted') : '',
                 $was && (int) $was['client_user_limit'] !== (int) $userLimit ? 'user limit ' . ($userLimit ?? 'none') : '',
                 $was && [(int) $was['client_quota'], $quotaLimit ? $was['client_quota_counts'] : '', $quotaLimit ? (int) $was['client_quota_stops'] : 0]
                     !== [(int) $quotaLimit, $quotaLimit ? $quotaCounts : '', $quotaLimit ? $quotaStops : 0]
@@ -44,13 +61,17 @@ if (isPost()) {
             if ($over > 0) {
                 flash('info', $name . ' already has ' . $over . ' more user' . ($over === 1 ? '' : 's') . ' than that. They keep working, but their client admin can\'t add anyone until it\'s under the limit.');
             }
+            $toConvert = $was && (int) $was['client_encrypt_faxes'] !== $encrypt ? (faxesToConvert()[$id] ?? 0) : 0;
+            if ($toConvert) {
+                flash('info', $toConvert . ' stored fax' . ($toConvert === 1 ? '' : 'es') . ' will be ' . ($encrypt ? 'encrypted' : 'decrypted') . ' over the next few minutes. They can be opened as usual meanwhile.');
+            }
             flash('success', 'Saved ' . $name . '.' . ($was && !$was['client_require_two_step'] && $toSetUp
                 ? ' ' . $toSetUp . ' ' . ($toSetUp === 1 ? 'person has' : 'people have') . ' to set up two-step sign-in the next time they open the portal, so let them know.' : ''));
         } else {
             q(
                 'INSERT INTO clients (client_name, client_cover_notice, client_require_two_step, client_allow_attachments, client_user_limit, client_quota,
-                    client_quota_counts, client_quota_stops, client_created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())',
-                [$name, $notice !== '' ? $notice : null, $twoStep, $attach, $userLimit, $quotaLimit, $quotaCounts, $quotaStops]
+                    client_quota_counts, client_quota_stops, client_encrypt_faxes, client_created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())',
+                [$name, $notice !== '' ? $notice : null, $twoStep, $attach, $userLimit, $quotaLimit, $quotaCounts, $quotaStops, $encrypt]
             );
             $id = lastId();
             audit('client_created', $name, null, $id);
@@ -107,6 +128,7 @@ $clients = all(
     $params
 );
 
+$toConvert = faxesToConvert();
 pageHeader('Clients', 'admin');
 ?>
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -158,8 +180,9 @@ pageHeader('Clients', 'admin');
                     <tr>
                         <td>
                             <span class="fw-semibold"><?= e($c['client_name']) ?></span>
-                            <?php $rules = array_filter([$c['client_require_two_step'] ? 'Two-step sign-in required' : '', $c['client_allow_attachments'] ? '' : 'No faxes in emails']); ?>
+                            <?php $rules = array_filter([$c['client_require_two_step'] ? 'Two-step sign-in required' : '', $c['client_encrypt_faxes'] ? 'Stored faxes encrypted' : ($c['client_allow_attachments'] ? '' : 'No faxes in emails')]); ?>
                             <?php if ($rules): ?><div class="small text-body-secondary"><?= e(implode(' · ', $rules)) ?></div><?php endif; ?>
+                            <?php if ($left = $toConvert[(int) $c['client_id']] ?? 0): ?><div class="small text-primary-emphasis"><i class="bi bi-<?= $c['client_encrypt_faxes'] ? 'lock' : 'unlock' ?> me-1"></i><?= $c['client_encrypt_faxes'] ? 'Encrypting' : 'Decrypting' ?> stored faxes, <?= number_format($left) ?> to go</div><?php endif; ?>
                         </td>
                         <td class="text-end"><a href="/admin/numbers.php?client=<?= (int) $c['client_id'] ?>"><?= (int) $c['numbers'] ?></a></td>
                         <td class="text-end text-nowrap"><a href="/admin/users.php?client=<?= (int) $c['client_id'] ?>"><?= (int) $c['users'] ?></a><?php if ($c['client_user_limit']): ?><span class="<?= (int) $c['users'] > (int) $c['client_user_limit'] ? 'text-danger' : 'text-body-secondary' ?>"> of <?= (int) $c['client_user_limit'] ?></span><?php endif; ?></td>
@@ -175,7 +198,7 @@ pageHeader('Clients', 'admin');
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="Edit client"
                                                 data-fill="<?= e(json_encode(['client_id' => $c['client_id'], 'client_name' => $c['client_name'], 'client_cover_notice' => $c['client_cover_notice'] ?? '',
-                                                    'client_require_two_step' => (bool) $c['client_require_two_step'], 'client_allow_attachments' => (bool) $c['client_allow_attachments'],
+                                                    'client_require_two_step' => (bool) $c['client_require_two_step'], 'client_allow_attachments' => (bool) $c['client_allow_attachments'], 'client_encrypt_faxes' => (bool) $c['client_encrypt_faxes'],
                                                     'client_user_limit' => $c['client_user_limit'] ?? '', 'client_quota' => $c['client_quota'] ?? '', 'client_quota_counts' => $c['client_quota_counts'],
                                                     'client_quota_stops' => (string) $c['client_quota_stops']])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
                                     <li><a class="dropdown-item" href="/admin/numbers.php?client=<?= (int) $c['client_id'] ?>"><i class="bi bi-telephone me-2"></i>Fax numbers</a></li>
@@ -259,10 +282,17 @@ pageHeader('Clients', 'admin');
                     <label class="form-check-label" for="clientTwoStep">Require two-step sign-in</label>
                     <div class="form-text mt-0">Everyone at this client uses a passkey, or types a code from their phone after their password. They set it up the next time they open the portal.</div>
                 </div>
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" name="client_encrypt_faxes" value="1" id="clientEncrypt">
+                    <label class="form-check-label" for="clientEncrypt">Encrypt stored faxes</label>
+                    <div class="form-text mt-0">Their fax documents are encrypted on this server, so a copied disk or backup can't be read without the key. Using the portal stays the same. Skyetel keeps its own copy, which this doesn't change.</div>
+                    <div class="alert alert-warning small py-2 px-3 mt-2 mb-0 d-none" id="clientEncryptWarning"><i class="bi bi-key me-1"></i><strong>Back up the key first:</strong> <code class="text-break"><?= e(secretKeyPath()) ?></code>. Keep the copy somewhere other than this server and its backups. If it's lost, nobody can open these faxes again.</div>
+                </div>
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" role="switch" name="client_allow_attachments" value="1" id="clientAttachments">
                     <label class="form-check-label" for="clientAttachments">Allow faxes attached to alert emails</label>
-                    <div class="form-text mt-0"><?= config('allow_pdf_attachments')
+                    <div class="form-text mt-0 d-none" id="clientAttachmentsOff">Encrypted faxes are never attached. Users get a link instead.</div>
+                    <div class="form-text mt-0" id="clientAttachmentsHelp"><?= config('allow_pdf_attachments')
                         ? 'Each user still chooses. Turn off for medical offices and others whose faxes shouldn\'t be in email: they get a link instead.'
                         : 'Attachments are turned off for everyone under Settings > Faxes, so this has no effect.' ?></div>
                 </div>
@@ -274,5 +304,25 @@ pageHeader('Clients', 'admin');
         </form>
     </div>
 </div>
+<script>
+// Encryption: show the key warning, and that attaching to emails doesn't go with it
+document.addEventListener('DOMContentLoaded', function () {
+    var modal = document.getElementById('clientModal');
+    var encrypt = document.getElementById('clientEncrypt');
+    var attach = document.getElementById('clientAttachments');
+    var wasOn = false;
+    var apply = function () {
+        document.getElementById('clientEncryptWarning').classList.toggle('d-none', !encrypt.checked || wasOn);
+        document.getElementById('clientAttachmentsOff').classList.toggle('d-none', !encrypt.checked);
+        document.getElementById('clientAttachmentsHelp').classList.toggle('d-none', encrypt.checked);
+        attach.disabled = encrypt.checked;
+    };
+    encrypt.addEventListener('change', apply);
+    modal.addEventListener('filled', function () {
+        wasOn = encrypt.checked;
+        apply();
+    });
+});
+</script>
 <?php
 pageFooter();

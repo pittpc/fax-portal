@@ -88,6 +88,7 @@ function settingsFromFileOnly(): array
     return [
         'Database' => ($db['user'] ?? '') . '@' . ($db['host'] ?? '') . ' / ' . ($db['name'] ?? ''),
         'Storage folder' => (string) config('storage_path'),
+        'Encryption key' => secretKeyPath(),
         'qpdf' => (string) config('qpdf_path'),
         'LibreOffice' => (string) config('soffice_path') ?: '(not set: Word, Excel and TIFF uploads are off)',
     ];
@@ -146,23 +147,39 @@ function configSet(string $key, mixed $value): void
 
 // ---------------------------------------------------------------- secrets
 
+/** secret.key: in the storage folder unless config.php says otherwise (secret_key_path) */
+function secretKeyPath(): string
+{
+    return (string) config('secret_key_path') ?: storagePath('secret.key');
+}
+
 /** $create: make the key file the first time a secret is saved (never when reading) */
 function secretKey(bool $create = false): string
 {
-    $file = storagePath('secret.key');
-    if (!is_file($file)) {
+    $file = secretKeyPath();
+    if (!@is_file($file)) {
+        if (config('secret_key_path') && is_file(storagePath('secret.key'))) {
+            throw new RuntimeException('secret_key_path is set in config.php, but the key is still at ' . storagePath('secret.key') . '. Move it to ' . $file . '.');
+        }
         if (!$create) {
-            throw new RuntimeException('storage/secret.key is missing.');
+            throw new RuntimeException($file . ' is missing, or PHP can\'t read it.');
+        }
+        // A new key can't open what the old one locked, and would hide that it's gone
+        if ((string) setting('fax_key_check', '') !== '' && faxEncryptionInUse()) {
+            throw new RuntimeException($file . ' is missing, and stored faxes are encrypted with it. Put it back from a backup.');
         }
         if (!function_exists('sodium_crypto_secretbox')) {
             throw new RuntimeException('PHP\'s sodium extension is needed to store passwords.');
         }
-        file_put_contents($file, sodium_bin2hex(random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES)), LOCK_EX);
+        if (!@file_put_contents($file, sodium_bin2hex(random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES)), LOCK_EX)) {
+            throw new RuntimeException($file . ' couldn\'t be made. PHP must be able to write there the first time.');
+        }
         @chmod($file, 0600);
     }
-    $key = @sodium_hex2bin(trim((string) file_get_contents($file)));
+    $text = trim((string) file_get_contents($file));
+    $key = ctype_xdigit($text) && strlen($text) % 2 === 0 ? sodium_hex2bin($text) : '';
     if (strlen($key) !== SODIUM_CRYPTO_SECRETBOX_KEYBYTES) {
-        throw new RuntimeException('storage/secret.key is damaged.');
+        throw new RuntimeException($file . ' is damaged. Put it back from a backup.');
     }
     return $key;
 }
@@ -280,7 +297,11 @@ function saveSettingsTab(string $tab, array $post): array
         if (config($key) === $value) {
             continue;
         }
-        $stored = $fields[$key]['type'] === 'secret' ? encryptSecret($value) : $value;
+        try {
+            $stored = $fields[$key]['type'] === 'secret' ? encryptSecret($value) : $value;
+        } catch (RuntimeException $e) {
+            return [[$key => $fields[$key]['label'] . ' couldn\'t be saved: ' . $e->getMessage()], $changed];
+        }
         setSetting('cfg.' . $key, json_encode($stored, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         configSet($key, $value);
         $changed[] = $fields[$key]['label'];

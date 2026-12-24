@@ -167,7 +167,7 @@ $reading['Checked with Skyetel'] = $recheck
     ? 'Every minute while it\'s on the newest page, otherwise every 5 minutes until it finishes'
     : 'No longer (it\'s finished' . ($fax['fax_deleted_at'] ? ' or hidden' : '') . ')';
 if ($fax['fax_file']) {
-    $reading['Document'] = 'Stored, ' . humanBytes((int) $fax['fax_file_size']) . (faxRemovalTime($fax) ? ', kept until ' . faxRemovalDateText($fax) : '');
+    $reading['Document'] = 'Stored' . (!empty($fax['fax_encrypted']) ? ' encrypted' : '') . ', ' . humanBytes((int) $fax['fax_file_size']) . (faxRemovalTime($fax) ? ', kept until ' . faxRemovalDateText($fax) : '');
 } elseif ($fax['fax_purged_at']) {
     $reading['Document'] = 'Removed ' . whenText($fax['fax_purged_at']) . ' (retention)';
 } elseif ($fax['fax_skyetel_id']) {

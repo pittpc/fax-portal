@@ -60,7 +60,7 @@ if (postTooLarge()) {
             saveContact((int) $fax['number']['number_client_id'], $fax['meta']['recipient_name'], $fax['to']);
         }
         redirect('/fax.php?id=' . $result['fax_id']);
-    } catch (FaxFormException | QuotaException $e) {
+    } catch (FaxFormException | FaxRefused $e) {
         flash('error', $e->getMessage() . (!empty($_FILES['files']['name'][0]) ? ' (Attach your files again.)' : ''));
     }
 }

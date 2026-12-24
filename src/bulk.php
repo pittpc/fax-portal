@@ -51,7 +51,7 @@ function zipFaxes(array $faxes, string $dest): void
         $name = ($f['fax_direction'] === 'in' ? 'received-' : 'sent-') . substr(faxDownloadName($f), 4, -4);
         $n = $used[$name] = ($used[$name] ?? 0) + 1;
         $file = $name . ($n > 1 ? '-' . $n : '') . '.pdf';
-        $zip->addFile(faxFilePath($f), $file);
+        $zip->addFile(openFaxPdf($f), $file);
         $zip->setCompressionName($file, ZipArchive::CM_STORE); // PDFs are compressed already
     }
     if (!$zip->close()) {
