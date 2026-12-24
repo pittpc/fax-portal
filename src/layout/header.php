@@ -36,12 +36,16 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow, noarchive">
     <title><?= e($title) ?> - <?= e($app) ?></title>
-    <link rel="icon" href="data:,">
+    <meta name="theme-color" content="#1e3a5f">
+    <link rel="icon" type="image/png" href="<?= e(asset('icons/icon-48.png')) ?>">
+    <link rel="apple-touch-icon" href="<?= e(asset('icons/apple-touch-icon.png')) ?>">
+    <link rel="manifest" href="/manifest.php">
+    <meta name="apple-mobile-web-app-title" content="<?= e($app) ?>">
     <link rel="stylesheet" href="<?= e(asset('vendor/bootstrap/bootstrap.min.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('vendor/bootstrap-icons/bootstrap-icons.min.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
 </head>
-<body class="<?= $bare ? 'bare' : (!empty($user['user_compact_tables']) ? 'compact-tables' : '') ?>">
+<body class="<?= $bare ? 'bare' : (!empty($user['user_compact_tables']) ? 'compact-tables' : '') ?>"<?= $user && !$bare && !isAdmin($user) && !impersonating() ? ' data-unread="' . $unread . '"' : '' ?><?= in_array($active, ['dashboard', 'received', 'sent', 'all', 'unassigned'], true) ? ' data-keep-fresh' : '' ?>>
 <?= !$bare && $user && impersonating() ? impersonationBar($user) : '' ?>
 <?php if (!$bare && $user): ?>
 <nav class="navbar navbar-expand-lg navbar-dark app-navbar">

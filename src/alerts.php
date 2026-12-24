@@ -83,6 +83,7 @@ function alertFaxMachines(): string
             foreach (adminAlertAddresses() as $to) {
                 sendMail($to, $n['client_name'] . '\'s fax machine is printing again: ' . formatPhone($n['number_digits']), emailLayout('Printing again', $html));
             }
+            pushAdmins('Fax machine printing again', $n['client_name'] . "\n" . numberText($n), url('inbox.php', ['number' => $n['number_id']]), 'machine-' . $n['number_id']);
             $back++;
         }
     }
@@ -137,6 +138,7 @@ function emailMachineNotPrinting(array $m): void
     foreach (adminAlertAddresses() as $to) {
         sendMail($to, $m['client_name'] . '\'s fax machine isn\'t printing: ' . formatPhone($m['number_digits']), emailLayout('Fax machine not printing', $html));
     }
+    pushAdmins('Fax machine not printing', $m['client_name'] . "\n" . numberText($m), url('inbox.php', ['number' => $m['number_id']]), 'machine-' . $m['number_id']);
 }
 
 // ---------------------------------------------------------------- faxes that failed without anyone hearing

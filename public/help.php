@@ -103,6 +103,19 @@ if (passkeysAvailable()) {
         ],
     ];
 }
+if (pushAvailable()) {
+    $sections['phone'] = [
+        'bi-phone', 'The portal on your phone, with notifications',
+        '<p>Put the portal on your phone\'s home screen and it opens like an app. It can also show a notification when a fax comes in, even when it isn\'t open.</p>',
+        [
+            'On an iPhone or iPad, open the portal in Safari, press the Share button, then **Add to Home Screen**.',
+            'On Android, open it in Chrome, open the menu with the three dots, then press **Add to Home screen** or **Install app**.',
+            'Open it from the home screen and sign in. Under <a href="/account.php#notifications">My account</a>, press **Turn on for this device**, then **Allow**. This works in a browser on your computer, too.',
+            'Notifications stopped? Turn them off and on again there. They also stop when you sign out on the device or change your password.',
+            'Lost the phone? Change your password. That turns off notifications and signs out everything but the computer you do it on.',
+        ],
+    ];
+}
 $sections['two-step'] = [
     'bi-shield-check', 'You can\'t get past two-step sign-in',
     '',

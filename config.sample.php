@@ -77,5 +77,7 @@ return [
     'trusted_proxies'       => [],
     'trust_this_server'     => true,
     'initial_import_pages'  => 1,
+    // Notifications only go to Google, Apple, Mozilla and Microsoft. More services to allow, as 'host' or 'host:port'
+    'push_services'         => [],
     'cover_notice'          => 'CONFIDENTIALITY NOTICE: This fax may contain confidential or privileged information intended only for the recipient named above. If you received it in error, please notify the sender by phone and destroy all copies. Any review, use or distribution by anyone else is prohibited.',
 ];

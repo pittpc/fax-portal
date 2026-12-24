@@ -25,6 +25,7 @@ if (isPost()) {
         q('UPDATE users SET user_password_hash = ? WHERE user_id = ?', [password_hash($password, PASSWORD_DEFAULT), $row['token_user_id']]);
         q('DELETE FROM password_tokens WHERE token_user_id = ?', [$row['token_user_id']]);
         forgetTrustedDevices((int) $row['token_user_id']);
+        forgetPushDevices((int) $row['token_user_id']);
         audit($isInvite ? 'invite_accepted' : 'password_reset', '', null, null, (int) $row['token_user_id']);
 
         logout();

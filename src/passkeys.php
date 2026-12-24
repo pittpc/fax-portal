@@ -120,8 +120,8 @@ function passkeyName(string $name): string
     return mb_substr(trim(preg_replace('/\s+/u', ' ', $name) ?? ''), 0, PASSKEY_NAME_MAX);
 }
 
-/** "Chrome on Windows", for a passkey that doesn't say what holds it */
-function browserName(string $agent): string
+/** "Chrome on Windows", for a passkey that doesn't say what holds it and for devices with notifications */
+function browserName(string $agent, string $otherwise = 'Passkey'): string
 {
     $browser = match (true) {
         str_contains($agent, 'Edg') => 'Edge',
@@ -140,7 +140,7 @@ function browserName(string $agent): string
         str_contains($agent, 'Linux') => 'Linux',
         default => '',
     };
-    return implode(' on ', array_filter([$browser, $device])) ?: 'Passkey';
+    return implode(' on ', array_filter([$browser, $device])) ?: $otherwise;
 }
 
 /** The random id passkeys are made for, created the first time it's needed */

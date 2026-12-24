@@ -1,6 +1,6 @@
 <?php
 /*
- * My account: name, email alerts, display, password, passkeys, two-step sign-in.
+ * My account: name, email alerts, display, password, notifications, passkeys, two-step sign-in.
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -58,6 +58,7 @@ if (isPost()) {
             // Keeps this session signed in; sessions on other devices sign out
             $_SESSION['pw_sig'] = passwordSignature($hash);
             forgetTrustedDevices((int) $user['user_id']);
+            forgetPushDevices((int) $user['user_id'], true);
             audit('password_changed', '', null, $user['user_client_id'] ? (int) $user['user_client_id'] : null);
             flash('success', 'Your password is changed. Any other devices signed in as you are signed out.');
         }
@@ -103,6 +104,12 @@ if (isPost()) {
         redirect('/account.php#passkeys');
     }
 
+    if ($action === 'push_remove') {
+        q('DELETE FROM push_devices WHERE push_id = ? AND push_user_id = ?', [(int) post('push_id'), $user['user_id']]);
+        flash('success', 'That device doesn\'t get notifications any more.');
+        redirect('/account.php#notifications');
+    }
+
     if ($action === 'forget_devices') {
         $n = forgetTrustedDevices((int) $user['user_id']);
         flash('success', $n ? 'Every computer asks for a code again.' : 'No computers were skipping the code.');
@@ -116,6 +123,12 @@ $codesLeft = $twoStep ? recoveryCodesLeft((int) $user['user_id']) : 0;
 $devices = $twoStep ? (int) val('SELECT COUNT(*) FROM trusted_devices WHERE device_user_id = ? AND device_expires_at > NOW()', [$user['user_id']]) : 0;
 
 $passkeys = passkeysOf((int) $user['user_id']);
+
+$pushDevices = pushAvailable() ? pushDevicesOf((int) $user['user_id']) : [];
+$thisDevice = $pushDevices ? thisPushDevice() : null;
+if ($thisDevice && (int) $thisDevice['push_user_id'] !== (int) $user['user_id']) {
+    $thisDevice = null;
+}
 
 $numbers = userNumbers($user);
 pageHeader('My account', 'account');
@@ -176,6 +189,44 @@ pageHeader('My account', 'account');
             </div>
             <div class="card-footer text-end"><button class="btn btn-primary" type="submit">Save</button></div>
         </form>
+
+        <?php if (pushAvailable() && !impersonating()): ?>
+            <div class="card mt-3" id="notifications" data-push="<?= $thisDevice ? 'on' : 'off' ?>" data-csrf="<?= e(csrfToken()) ?>" data-address="<?= e(passkeySite()['origin']) ?>">
+                <div class="card-header fw-semibold">Notifications on your phone or computer</div>
+                <div class="card-body">
+                    <p class="mb-3"><?= isAdmin($user)
+                        ? 'Shows a notification when a client\'s fax machine stops printing or a quota is running out, even when the portal isn\'t open.'
+                        : 'Shows a notification when a fax comes in or one you sent didn\'t go through, even when the portal isn\'t open. It says who the fax is from, not what\'s in it.' ?></p>
+                    <div class="d-none" data-push-off>
+                        <button class="btn btn-primary" type="button" data-push-start><i class="bi bi-bell me-1"></i>Turn on for this device</button>
+                    </div>
+                    <div class="d-none" data-push-on>
+                        <span class="d-block mb-2"><i class="bi bi-check-circle-fill text-success me-1"></i>On for this device</span>
+                        <button class="btn btn-sm btn-outline-secondary" type="button" data-push-test><i class="bi bi-bell me-1"></i>Send a test</button>
+                        <button class="btn btn-sm btn-outline-secondary" type="button" data-push-stop><i class="bi bi-bell-slash me-1"></i>Turn off here</button>
+                    </div>
+                    <p class="mb-0 text-body-secondary d-none" data-push-cannot></p>
+                    <div class="small mt-2 d-none" data-push-message role="status"></div>
+                </div>
+                <?php if ($others = array_filter($pushDevices, fn ($d) => (int) $d['push_id'] !== (int) ($thisDevice['push_id'] ?? 0))): ?>
+                    <ul class="list-group list-group-flush">
+                        <?php foreach ($others as $d): ?>
+                            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                <span><?= e($d['push_name']) ?>
+                                    <div class="small text-body-secondary">Added <?= e(date('M j, Y', strtotime($d['push_created_at']))) ?> ·
+                                        <?= $d['push_used_at'] ? 'last notification ' . e(timeAgo($d['push_used_at'])) : 'no notifications yet' ?></div></span>
+                                <form method="post" action="/account.php">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="action" value="push_remove">
+                                    <input type="hidden" name="push_id" value="<?= (int) $d['push_id'] ?>">
+                                    <button class="btn btn-sm btn-outline-danger" type="submit" title="Turn off" aria-label="Turn off for <?= e($d['push_name']) ?>"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
 
         <?php if ($numbers && !isAdmin($user)): ?>
             <div class="card mt-3">
@@ -384,6 +435,9 @@ pageHeader('My account', 'account');
     </div>
 </div>
 <script src="<?= e(asset('passkeys.js')) ?>" defer></script>
+<?php endif; ?>
+<?php if (pushAvailable() && !impersonating()): ?>
+<script src="<?= e(asset('push.js')) ?>" defer></script>
 <?php endif; ?>
 
 <?php if ($twoStep): ?>

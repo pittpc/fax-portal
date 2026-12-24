@@ -178,11 +178,17 @@ function emailBatchResult(array $fax): ?int
     $done = array_filter($all, fn ($f) => in_array($f['fax_status'], ['delivered', 'failed'], true));
     $ids = array_map(fn ($f) => (int) $f['fax_id'], array_values($done));
     q('UPDATE faxes SET fax_notified_at = NOW() WHERE fax_id IN (' . placeholders($ids) . ')', $ids);
-    if (!$fax['user_email'] || !$fax['user_notify_sent'] || $fax['user_disabled_at']) {
+    if (!$fax['user_email'] || $fax['user_disabled_at']) {
         return 0;
     }
     $delivered = count(array_filter($all, fn ($f) => $f['fax_status'] === 'delivered'));
     $total = count($all);
+    if ($failed = count(array_filter($all, fn ($f) => $f['fax_status'] === 'failed'))) {
+        pushBatchFailed($fax, $failed, $total);
+    }
+    if (!$fax['user_notify_sent']) {
+        return 0;
+    }
     $rows = '';
     foreach ($all as $f) {
         $name = faxOtherName($f);

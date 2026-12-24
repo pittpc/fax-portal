@@ -604,4 +604,24 @@
         });
         limit.addEventListener('change', renderNumbers);
     }
+
+    // The number of new faxes on the app's icon, where the portal is on a home screen (sw.js keeps it up meanwhile)
+    var unread = document.body.getAttribute('data-unread');
+    if (unread !== null && 'setAppBadge' in navigator) {
+        navigator.setAppBadge(Number(unread)).catch(function () {});
+    }
+
+    // Opened from the home screen there's no reload button, and the phone shows the page as it was left. So lists
+    // and the dashboard load again when someone comes back to them, unless they're in the middle of something.
+    if (document.body.hasAttribute('data-keep-fresh') && (navigator.standalone || window.matchMedia('(display-mode: standalone)').matches)) {
+        var leftAt = 0;
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) {
+                leftAt = Date.now();
+            } else if (leftAt && Date.now() - leftAt > 60000 && !document.querySelector('.modal.show, tbody input[type="checkbox"]:checked')
+                && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+                window.location.reload();
+            }
+        });
+    }
 })();

@@ -167,13 +167,17 @@ function fetchFaxFile(array $fax): bool
     }
 }
 
-/** Active users of a client who can see faxes on a number and want this alert: user_notify_received or user_notify_problems */
-function recipientsForNumber(int $clientId, ?int $numberId, string $alert = 'user_notify_received'): array
+/** Active users of a client who can see faxes on a number and want this email: user_notify_received or user_notify_problems (null = all of them) */
+function recipientsForNumber(int $clientId, ?int $numberId, ?string $alert = 'user_notify_received'): array
 {
-    $alert = $alert === 'user_notify_problems' ? 'user_notify_problems' : 'user_notify_received';
+    $wants = match ($alert) {
+        null => '',
+        'user_notify_problems' => ' AND u.user_notify_problems = 1',
+        default => ' AND u.user_notify_received = 1',
+    };
     return all(
         "SELECT u.* FROM users u
-         WHERE u.user_client_id = ? AND u.user_role <> 'admin' AND u.$alert = 1
+         WHERE u.user_client_id = ? AND u.user_role <> 'admin'$wants
            AND u.user_disabled_at IS NULL AND u.user_password_hash IS NOT NULL
            AND (NOT EXISTS (SELECT 1 FROM user_numbers un WHERE un.user_id = u.user_id)
                 OR EXISTS (SELECT 1 FROM user_numbers un WHERE un.user_id = u.user_id AND un.number_id = ?))",
@@ -194,6 +198,7 @@ function emailKeptLine(array $fax): string
 function sendFaxNotifications(): string
 {
     $sent = 0;
+    $shown = 0; // on phones and computers (src/push.php)
 
     // Received faxes (ones that didn't come through are handled in sendMissedFaxAlerts())
     $rows = all(
@@ -238,6 +243,7 @@ function sendFaxNotifications(): string
                 $sent++;
             }
         }
+        $shown += pushNewFax($fax);
     }
 
     $sent += sendMissedFaxAlerts();
@@ -270,7 +276,13 @@ function sendFaxNotifications(): string
             $sent += alertOutsideFaxFailed($fax);
             continue;
         }
-        if (!$fax['user_email'] || !$fax['user_notify_sent'] || $fax['user_disabled_at'] || $fax['fax_deleted_at']) {
+        if (!$fax['user_email'] || $fax['user_disabled_at'] || $fax['fax_deleted_at']) {
+            continue;
+        }
+        if ($fax['fax_status'] === 'failed') {
+            $shown += pushFaxFailed($fax);
+        }
+        if (!$fax['user_notify_sent']) {
             continue;
         }
 
@@ -299,7 +311,7 @@ function sendFaxNotifications(): string
         }
     }
 
-    return $sent ? $sent . ' emails' : '';
+    return implode(', ', array_filter([$sent ? $sent . ' emails' : '', $shown ? $shown . ' notifications' : '']));
 }
 
 function dailyHousekeeping(): string

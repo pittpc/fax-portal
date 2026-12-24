@@ -205,12 +205,14 @@ function completeSignIn(array $user, string $passwordHash, string $details = '',
     $_SESSION['second_step'] = $secondStep;
     unset($_SESSION['csrf'], $_SESSION['two_step'], $_SESSION['password_at']);
 
+    dropThisPushDevice((int) $user['user_id']);
     q('UPDATE users SET user_last_login_at = NOW() WHERE user_id = ?', [$user['user_id']]);
     audit('sign_in', $details, null, $user['user_client_id'] ? (int) $user['user_client_id'] : null, (int) $user['user_id']);
 }
 
 function logout(): void
 {
+    dropThisPushDevice();
     $_SESSION = [];
     session_regenerate_id(true);
 }

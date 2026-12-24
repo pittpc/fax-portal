@@ -174,4 +174,5 @@ function emailQuota(array $client, array $quota, int $level): void
     foreach (adminAlertAddresses() as $to) {
         sendMail($to, $name . ' has used ' . ($full ? 'its whole fax quota' : $quota['percent'] . '% of its fax quota'), emailLayout('Fax quota', $html));
     }
+    pushAdmins($full ? 'Fax quota used up' : 'Fax quota at ' . $quota['percent'] . '%', $name, '/admin/clients.php', 'quota-' . $client['client_id']);
 }

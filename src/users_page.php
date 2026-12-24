@@ -190,6 +190,7 @@ if (isPost()) {
             // Any invite or reset link still out there stops working
             q('DELETE FROM password_tokens WHERE token_user_id = ?', [$id]);
             forgetTrustedDevices($id);
+            forgetPushDevices($id, $id === (int) $me['user_id']);
             if ((int) $target['user_id'] === (int) $me['user_id']) {
                 $_SESSION['pw_sig'] = passwordSignature($hash);
             }

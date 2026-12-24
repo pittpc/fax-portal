@@ -201,6 +201,17 @@ People can sign in with a fingerprint, face or PIN instead of their password. Th
 
 To see what a client's user sees, or do something for them, open **Admin > Users** and choose **Use the portal as ...** in their row's menu. A yellow bar shows who you are until you press **Stop**. The audit log records everything under both names ("Dana, really Johnny"). Opening faxes this way doesn't mark them read, and their password, passkeys and two-step sign-in can't be changed. It isn't available for other global admins, and it ends if your own account is turned off or your password changes.
 
+## On a phone, with notifications
+
+The portal can sit on a phone's home screen and open like an app: **Add to Home Screen** from Safari's Share button, or **Add to Home screen** / **Install app** in Chrome's menu. It carries the portal's name (**Settings > General**) and shows the number of new faxes on its icon where the phone allows that.
+
+Under **My account > Notifications on your phone or computer**, anyone can press **Turn on for this device**. It works in browsers on computers too. On an iPhone or iPad it has to be done from the home screen, since Safari itself can't show them.
+
+- **Client users** hear about new faxes on the numbers they can see (not junk), and about faxes they sent that didn't go through. **Global admins** hear when a client's fax machine stops printing or prints again, and when a quota is running out. It doesn't matter which emails they have on.
+- A notification can show on a locked phone. It says who the fax is from and how many pages, never its subject or what's in it.
+- They stop on a device when someone signs out there, and on all of a person's other devices when their password changes. Being signed out for not using the portal doesn't stop them; opening one asks to sign in.
+- Nothing to set up. It needs an `https://` portal address, and the server has to reach Google, Apple, Mozilla and Microsoft over HTTPS. No account with any of them is needed, and they can't read what's in a notification.
+
 ## Two-step sign-in
 
 After their password, people type a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, a password manager). It's sent by itself after the last digit. Anyone can turn it on under **My account**. To require it:
@@ -287,6 +298,13 @@ tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 - `requireLogin()` sends anyone who has to set it up to `two_step_setup.php`, so every page and file is covered.
 - Passkeys: `assets/passkeys.js` talks to `public/passkey.php`. Challenges are kept in the session, work once and last 10 minutes. User verification (fingerprint, face or PIN) is always required, the origin must be exactly the portal's address, and a signature counter that goes backwards is refused. `$_SESSION['second_step']` says whether this session gave more than a password. Only public keys are stored.
 
+### Notifications (`src/push.php`)
+
+- Standard Web Push: the message is encrypted for one browser (RFC 8291) and signed with the portal's own key pair (VAPID, RFC 8292). The pair is made the first time someone turns notifications on and kept in `settings` as `push_keys`, the private half encrypted with `secret.key`. If `secret.key` is lost for good, people turn notifications on again.
+- `assets/push.js` (the card on My account) talks to `public/push.php`. `public/sw.js` runs in the browser's background to show them. It doesn't handle page requests or store anything, so no fax or page is kept on a device.
+- The address to send to comes from the browser, so only the four push services are allowed (`PUSH_SERVICES`, plus `push_services` in `config.php`). Otherwise someone could make the server post to an address of their choosing.
+- A device goes when its push service says it's gone (404 or 410), or after 20 failures in a row. A service that doesn't answer is skipped for the rest of that run, so it can't hold up the every-minute check for more than a few seconds.
+
 ### How the poller works (`src/poller.php`, `src/providers/SkyetelProvider.php`)
 
 Each provider that's set up is checked in turn. These are Skyetel's steps 1, 2 and 4; the rest is the same for all.
@@ -296,7 +314,7 @@ Each provider that's set up is checked in turn. These are Skyetel's steps 1, 2 a
 2. Each record is matched to a fax sent from the portal by `callid` (from the send response), or by from/to within two hours when there was no callid. Otherwise it's new. It's inbound when the "to" number is one of ours, outbound when the "from" number is.
 3. PDFs of received faxes, and of faxes sent outside the portal that were delivered or failed (so failed ones can be sent again from here), are downloaded from `GET /vfaxes/{id}/download`, 40 per run, retrying after 2, 4, 8 ... minutes up to 10 tries.
 4. Fax machine hand-offs (`hideAtaHandoffs()`): a "Submitted by ..." record is hidden once a delivery record with the same numbers and pages, a higher id, and a start time within 30 minutes after it is here, and that delivery is marked `fax_via_machine`. Hidden faxes aren't looked up again. A hand-off still waiting after 15 minutes (`MACHINE_HANDOFF_TIMEOUT_MINUTES`) is marked failed, shown as Not sent (`markUnsentHandoffs()`), and its PDF is fetched for Send again; later reads of Skyetel's SCHEDULED record don't undo that.
-5. Alerts: a received fax waits up to 15 minutes for its PDF so the email can include it. Sent faxes email the sender when they're delivered or fail. Problems nobody would hear about are in `src/alerts.php`: a fax machine that stops printing (once, then daily while more faxes miss it; `number_machine_alerted_at` holds the last email), incoming faxes that failed (15 minutes later, one email per sender per day, none if the sender got through since), and failed faxes sent outside the portal. While a database update is waiting, faxes still come in and emails wait for it.
+5. Alerts: a received fax waits up to 15 minutes for its PDF so the email can include it. Notifications go out along with the emails. Sent faxes email the sender when they're delivered or fail. Problems nobody would hear about are in `src/alerts.php`: a fax machine that stops printing (once, then daily while more faxes miss it; `number_machine_alerted_at` holds the last email), incoming faxes that failed (15 minutes later, one email per sender per day, none if the sender got through since), and failed faxes sent outside the portal. While a database update is waiting, faxes still come in and emails wait for it.
 6. Once a day it clears old sign-in attempts, expired links and work folders, and removes PDFs past the retention setting.
 
 A Skyetel outage in step 1 doesn't stop steps 3 to 6. Errors show on System status. Runs are locked with `flock`, so a slow run never overlaps the next one.
