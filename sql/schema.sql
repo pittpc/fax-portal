@@ -104,6 +104,8 @@ CREATE TABLE faxes (
     fax_download_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
     fax_download_error VARCHAR(500) NULL,
     fax_purged_at DATETIME NULL,
+    fax_copied_at DATETIME NULL,
+    fax_copy_tries TINYINT UNSIGNED NOT NULL DEFAULT 0,
     fax_deleted_at DATETIME NULL,
     fax_junk TINYINT(1) NOT NULL DEFAULT 0,
     fax_provider VARCHAR(30) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'skyetel',
@@ -128,6 +130,25 @@ CREATE TABLE faxes (
     CONSTRAINT fk_fax_client FOREIGN KEY (fax_client_id) REFERENCES clients (client_id),
     CONSTRAINT fk_fax_number FOREIGN KEY (fax_number_id) REFERENCES fax_numbers (number_id) ON DELETE SET NULL,
     CONSTRAINT fk_fax_sender FOREIGN KEY (fax_sent_by_user_id) REFERENCES users (user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Received faxes copied to a client's Nextcloud
+CREATE TABLE client_nextcloud (
+    nc_client_id INT UNSIGNED NOT NULL,
+    nc_on TINYINT(1) NOT NULL DEFAULT 1,
+    nc_url VARCHAR(300) NOT NULL,
+    nc_user VARCHAR(200) NOT NULL,
+    nc_uid VARCHAR(200) NOT NULL,
+    nc_pass TEXT NOT NULL,
+    nc_folder VARCHAR(300) NOT NULL,
+    nc_monthly TINYINT(1) NOT NULL DEFAULT 1,
+    nc_since DATETIME NOT NULL,
+    nc_ok_at DATETIME NULL,
+    nc_error VARCHAR(500) NULL,
+    nc_error_since DATETIME NULL,
+    nc_tried_at DATETIME NULL,
+    PRIMARY KEY (nc_client_id),
+    CONSTRAINT fk_nextcloud_client FOREIGN KEY (nc_client_id) REFERENCES clients (client_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Senders whose faxes go to Junk. No client: blocked for every client. block_allow: this client wants them after all.
@@ -246,4 +267,4 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- This file already includes every update in sql/updates/ up to this number
-INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '16');
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '17');

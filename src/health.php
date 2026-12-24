@@ -74,6 +74,10 @@ function portalStatus(): array
     if ($counts['download_failed']) {
         $warning[] = $counts['download_failed'] . ' could not be downloaded';
     }
+    $copies = count(nextcloudFailing());
+    if ($copies) {
+        $warning[] = $copies . ' Nextcloud cop' . ($copies === 1 ? 'y' : 'ies') . ' failing';
+    }
     if (mailFailedLately()) {
         $warning[] = 'An email failed to send in the last 24 hours';
     }
@@ -89,6 +93,7 @@ function portalStatus(): array
         'downloads_failed' => $counts['download_failed'],
         'unassigned' => $counts['unassigned'],
         'email_failing' => mailFailedLately() ? 1 : 0,
+        'nextcloud_failing' => $copies,
         'database_updates_waiting' => $updates,
         'encryption_key_missing' => $noKey ? 1 : 0,
     ];

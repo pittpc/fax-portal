@@ -155,6 +155,19 @@ On **Send a fax**, **Add another recipient** (or **Add** next to a name under Co
 - Junk faxes don't count toward quotas unless you turn that on under **Settings > Faxes**. **Admin > Usage** always counts them, because the provider charges for them.
 - A sender that hides its number can't be blocked.
 
+## Copies in Nextcloud
+
+A client's received faxes can also land in a folder of their Nextcloud: **Admin > Clients**, then **Nextcloud copy** in the row's menu.
+
+1. In Nextcloud, pick or make a user for it, and create an **app password** under Settings > Security. Share the folder with whoever should see the faxes: everyone who can open it sees every fax to the client, whatever numbers they're limited to in the portal.
+2. Enter the address, username, app password and folder. **Test and save** signs in, makes the folder and tries a small file before anything is saved.
+
+Files are named by date, sender and fax number, like `2026-12-23 1542 Valley Lab 4125551234 fax 185.pdf`. They're uploaded by the every-minute job, usually within a minute or two.
+
+- The copies are Nextcloud's from then on. Deleting a fax in the portal, or its keep-for period running out, doesn't remove them, so clean up there too if a client's documents may only be kept so long.
+- It's off for clients with **Encrypt stored faxes**, since the copies wouldn't be encrypted.
+- When Nextcloud can't be reached or is full, nothing is lost: the portal tries again every 5 minutes. After 15 minutes the dashboard and the monitoring page say so.
+
 ## Confirmation pages
 
 Once a sent fax is delivered or has failed, **Confirmation** on its page opens a one-page PDF for the file: who it went to and from, when, how many pages, the result, and a picture of the first page. The email about a delivered fax links to it too. On the Sent list, tick several faxes and choose **Confirmations** to get them in one PDF.

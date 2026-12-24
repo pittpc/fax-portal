@@ -7,7 +7,8 @@
  * 2. Download the PDFs of received faxes (and of faxes sent outside the portal)
  * 3. Email received-fax alerts, sent-fax results and problems (src/alerts.php)
  * 4. Encrypt or decrypt stored faxes for a client whose setting changed (src/fax_crypt.php)
- * 5. Once a day: tidy up, and remove old PDFs when retention_days is set
+ * 5. Copy received faxes to clients' Nextcloud (src/nextcloud.php)
+ * 6. Once a day: tidy up, and remove old PDFs when retention_days is set
  *
  * Each step runs even if an earlier one failed, so an outage at a provider doesn't hold up emails.
  */
@@ -31,6 +32,7 @@ function runPoll(): array
         'machines' => fn () => alertFaxMachines(),
         'quotas' => fn () => alertQuotas(),
         'notify' => fn () => sendFaxNotifications(),
+        'nextcloud' => fn () => copyFaxesToNextcloud(),
         'housekeeping' => fn () => dailyHousekeeping(),
         'encryption' => fn () => convertStoredFaxes(),
     ];

@@ -112,6 +112,9 @@ if ($admin) {
     if ($counts['download_failed']) {
         $attention[] = ['warning', 'bi-file-earmark-x', $counts['download_failed'] . ' received fax' . ($counts['download_failed'] === 1 ? '' : 'es') . ' couldn\'t be downloaded from ' . faxProviderNames('or') . '.', '/admin/system.php', 'System status'];
     }
+    foreach (nextcloudFailing() as $nc) {
+        $attention[] = ['warning', 'bi-cloud-slash', $nc['client_name'] . '\'s faxes haven\'t been copied to Nextcloud since ' . fmtDateShort($nc['nc_error_since']) . ' (' . (int) $nc['waiting'] . ' waiting): ' . $nc['nc_error'], '/admin/clients.php?q=' . urlencode($nc['client_name']), 'Clients'];
+    }
     if (mailFailedLately()) {
         $attention[] = ['warning', 'bi-envelope-exclamation', 'An email failed to send in the last 24 hours.', '/admin/system.php', 'System status'];
     }

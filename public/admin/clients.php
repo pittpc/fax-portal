@@ -77,6 +77,9 @@ if (isPost()) {
             if ($toConvert) {
                 flash('info', $toConvert . ' stored fax' . ($toConvert === 1 ? '' : 'es') . ' will be ' . ($encrypt ? 'encrypted' : 'decrypted') . ' over the next few minutes. They can be opened as usual meanwhile.');
             }
+            if ($was && $encrypt && !$was['client_encrypt_faxes'] && val('SELECT 1 FROM client_nextcloud WHERE nc_client_id = ? AND nc_on = 1', [$id])) {
+                flash('info', 'Their faxes aren\'t copied to Nextcloud while they\'re encrypted. The copies already there stay, and aren\'t encrypted by the portal.');
+            }
             // Documents already past a new, shorter period go at the next daily cleanup, so there's a little time to change it back
             $days = $keep ?? (int) config('retention_days', 0);
             $daysBefore = (int) ($was['client_retention_days'] ?? config('retention_days', 0));
@@ -92,6 +95,17 @@ if (isPost()) {
             $id = lastId();
             audit('client_created', $name, null, $id);
             flash('success', 'Added ' . $name . '. Next, give them a fax number and users.');
+        }
+    }
+
+    if ($action === 'nextcloud' && ($client = one('SELECT * FROM clients WHERE client_id = ?', [$id]))) {
+        try {
+            flash('success', saveNextcloud($client, [
+                'on' => post('nc_on') === '1', 'url' => post('nc_url'), 'user' => post('nc_user'), 'pass' => (string) ($_POST['nc_pass'] ?? ''),
+                'folder' => post('nc_folder'), 'monthly' => post('nc_monthly') === '1', 'existing' => post('nc_existing') === '1',
+            ]));
+        } catch (RuntimeException $e) {
+            flash('error', 'Nothing was saved for ' . $client['client_name'] . '\'s Nextcloud: ' . $e->getMessage());
         }
     }
 
@@ -145,6 +159,7 @@ $clients = all(
 );
 
 $toConvert = faxesToConvert();
+$nextclouds = array_column(all('SELECT * FROM client_nextcloud'), null, 'nc_client_id');
 pageHeader('Clients', 'admin');
 ?>
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -199,6 +214,10 @@ pageHeader('Clients', 'admin');
                             <?php $rules = array_filter([$c['client_require_two_step'] ? 'Two-step sign-in required' : '', $c['client_encrypt_faxes'] ? 'Stored faxes encrypted' : ($c['client_allow_attachments'] ? '' : 'No faxes in emails'),
                                 $c['client_retention_days'] === null ? '' : 'Documents kept ' . ((int) $c['client_retention_days'] ? (int) $c['client_retention_days'] . ' days' : 'forever')]); ?>
                             <?php if ($rules): ?><div class="small text-body-secondary"><?= e(implode(' · ', $rules)) ?></div><?php endif; ?>
+                            <?php if (($nc = $nextclouds[(int) $c['client_id']] ?? null) && $nc['nc_on']): ?>
+                                <div class="small <?= $nc['nc_error'] ? 'text-danger' : 'text-body-secondary' ?>"><i class="bi bi-cloud-arrow-up me-1"></i><?= $c['client_encrypt_faxes'] ? 'Nextcloud copy paused: faxes are encrypted'
+                                    : ($nc['nc_error'] ? 'Nextcloud copy failing: ' . e($nc['nc_error']) : 'Copied to Nextcloud') ?></div>
+                            <?php endif; ?>
                             <?php if ($left = $toConvert[(int) $c['client_id']] ?? 0): ?><div class="small text-primary-emphasis"><i class="bi bi-<?= $c['client_encrypt_faxes'] ? 'lock' : 'unlock' ?> me-1"></i><?= $c['client_encrypt_faxes'] ? 'Encrypting' : 'Decrypting' ?> stored faxes, <?= number_format($left) ?> to go</div><?php endif; ?>
                         </td>
                         <td class="text-end"><a href="/admin/numbers.php?client=<?= (int) $c['client_id'] ?>"><?= (int) $c['numbers'] ?></a></td>
@@ -218,6 +237,9 @@ pageHeader('Clients', 'admin');
                                                     'client_require_two_step' => (bool) $c['client_require_two_step'], 'client_allow_attachments' => (bool) $c['client_allow_attachments'], 'client_encrypt_faxes' => (bool) $c['client_encrypt_faxes'], 'client_retention_days' => $c['client_retention_days'] ?? '',
                                                     'client_user_limit' => $c['client_user_limit'] ?? '', 'client_quota' => $c['client_quota'] ?? '', 'client_quota_counts' => $c['client_quota_counts'],
                                                     'client_quota_stops' => (string) $c['client_quota_stops']])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
+                                    <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#nextcloudModal" data-title="Nextcloud copy for <?= e($c['client_name']) ?>"
+                                                data-fill="<?= e(json_encode(['client_id' => $c['client_id'], 'nc_on' => $nc ? (bool) $nc['nc_on'] : true, 'nc_url' => $nc['nc_url'] ?? '', 'nc_user' => $nc['nc_user'] ?? '', 'nc_folder' => $nc['nc_folder'] ?? 'Faxes',
+                                                    'nc_monthly' => $nc ? (bool) $nc['nc_monthly'] : true])) ?>"><i class="bi bi-cloud-arrow-up me-2"></i>Nextcloud copy</button></li>
                                     <li><a class="dropdown-item" href="/admin/numbers.php?client=<?= (int) $c['client_id'] ?>"><i class="bi bi-telephone me-2"></i>Fax numbers</a></li>
                                     <li><a class="dropdown-item" href="/admin/users.php?client=<?= (int) $c['client_id'] ?>"><i class="bi bi-people me-2"></i>Users</a></li>
                                     <li><hr class="dropdown-divider"></li>
@@ -330,7 +352,78 @@ pageHeader('Clients', 'admin');
         </form>
     </div>
 </div>
+<div class="modal fade" id="nextcloudModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="nextcloud">
+            <input type="hidden" name="client_id" value="">
+            <div class="modal-header">
+                <h2 class="modal-title h5">Nextcloud copy</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" name="nc_on" value="1" id="ncOn" data-toggle-target="#ncFields">
+                    <label class="form-check-label fw-semibold" for="ncOn">Copy received faxes to Nextcloud</label>
+                    <div class="form-text mt-0">Every fax to this client also lands in the folder below, for whoever can open it there. Junk isn't copied.</div>
+                </div>
+                <div id="ncFields">
+                    <div class="mb-3">
+                        <label class="form-label" for="ncUrl">Address</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-cloud"></i></span>
+                            <input class="form-control" id="ncUrl" name="nc_url" maxlength="300" placeholder="https://cloud.example.com" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label class="form-label" for="ncUser">Username</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-person"></i></span>
+                                <input class="form-control" id="ncUser" name="nc_user" maxlength="200" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label" for="ncPass">App password</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-key"></i></span>
+                                <input class="form-control" type="password" id="ncPass" name="nc_pass" autocomplete="new-password" data-password>
+                                <?= showPasswordButton('#ncPass', true) ?>
+                            </div>
+                        </div>
+                        <div class="form-text mt-1">In Nextcloud, signed in as that user: Settings &gt; Security &gt; Devices &amp; sessions &gt; Create new app password. Leave it blank to keep the one that's saved.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="ncFolder">Folder</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-folder"></i></span>
+                            <input class="form-control" id="ncFolder" name="nc_folder" maxlength="200" placeholder="Faxes">
+                        </div>
+                        <div class="form-text">Made if it isn't there. Share it in Nextcloud with whoever should see the faxes.</div>
+                    </div>
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="checkbox" name="nc_monthly" value="1" id="ncMonthly">
+                        <label class="form-check-label" for="ncMonthly">A folder for each month in it</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="nc_existing" value="1" id="ncExisting">
+                        <label class="form-check-label" for="ncExisting">Also copy the faxes that are already here</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Test and save</button>
+            </div>
+        </form>
+    </div>
+</div>
 <script>
+// Nextcloud: the fields go with the switch, also when the window opens
+document.getElementById('nextcloudModal').addEventListener('filled', function () {
+    document.getElementById('ncFields').classList.toggle('d-none', !document.getElementById('ncOn').checked);
+});
 // Encryption: show the key warning, and that attaching to emails doesn't go with it
 document.addEventListener('DOMContentLoaded', function () {
     var modal = document.getElementById('clientModal');
