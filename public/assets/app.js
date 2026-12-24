@@ -642,6 +642,79 @@
         openNow.click();
     }
 
+    // Signed out after doing nothing for a while. A warning comes a minute before; then the sign-in page takes the place of
+    // whatever was on the screen. Typing and clicking here counts as doing something, and so do the person's other tabs.
+    var idleFor = Number(document.body.getAttribute('data-idle')) * 1000;
+    if (idleFor) {
+        var didAt = Date.now();
+        var outAt = Date.now() + idleFor;
+        var asking = false;
+        var warning = null;
+        ['keydown', 'pointerdown', 'wheel', 'touchmove'].forEach(function (name) {
+            document.addEventListener(name, function () { didAt = Date.now(); }, { capture: true, passive: true });
+        });
+        var askIdle = function (did) {
+            var options = { cache: 'no-store', credentials: 'same-origin' };
+            if (did) {
+                options.method = 'POST';
+                options.body = new FormData();
+                options.body.append('ago', Math.round((Date.now() - didAt) / 1000));
+            }
+            asking = true;
+            return fetch('/idle.php', options).then(function (r) {
+                if (!r.ok) {
+                    throw new Error(String(r.status));
+                }
+                return r.json();
+            }).then(function (answer) {
+                outAt = Date.now() + answer.left * 1000;
+                asking = false;
+            }).catch(function () {
+                setTimeout(function () { asking = false; }, 10000); // the network's gone for a moment
+            });
+        };
+        var checkIdle = function () {
+            var left = outAt - Date.now();
+            if (asking) {
+                return;
+            }
+            if (left > 60000) {
+                if (warning) {
+                    warning.remove();
+                    warning = null;
+                }
+                return;
+            }
+            if (didAt + idleFor - Date.now() > 61000) {
+                askIdle(true);
+                return;
+            }
+            if (left <= 0 && warning !== 'over') {
+                askIdle(false).then(function () {
+                    if (outAt - Date.now() <= 0) {
+                        warning = 'over';
+                        window.location.href = '/login.php?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+                    }
+                });
+                return;
+            }
+            if (!warning) {
+                warning = document.createElement('div');
+                warning.className = 'idle-warning alert alert-warning shadow d-flex flex-wrap align-items-center gap-3 mb-0';
+                warning.setAttribute('role', 'alert');
+                warning.innerHTML = '<span><i class="bi bi-hourglass-split me-2"></i>Still there? You\'ll be signed out in <span></span>.</span><button class="btn btn-sm btn-dark" type="button">Stay signed in</button>';
+                document.body.appendChild(warning);
+                askIdle(false); // another tab may be in use
+            }
+            if (warning !== 'over') {
+                var seconds = Math.max(1, Math.ceil(left / 1000));
+                warning.querySelector('span span').textContent = seconds + (seconds === 1 ? ' second' : ' seconds');
+            }
+        };
+        setInterval(checkIdle, 1000);
+        document.addEventListener('visibilitychange', checkIdle);
+    }
+
     // The number of new faxes on the app's icon, where the portal is on a home screen (sw.js keeps it up meanwhile)
     var unread = document.body.getAttribute('data-unread');
     if (unread !== null && 'setAppBadge' in navigator) {

@@ -87,6 +87,9 @@ function requireLogin(bool $settingUp = false): array
     if (!$user) {
         redirect(url('login.php', ['next' => $_SERVER['REQUEST_URI'] ?? '']));
     }
+    // Read before the user is, at the start of the next page (startSession())
+    $_SESSION['idle_minutes'] = (int) ($user['client_idle_minutes'] ?? 0);
+    $_SESSION['client_id'] = $user['user_client_id'] ? (int) $user['user_client_id'] : null;
     if (!$settingUp && !impersonating() && !twoStepOn($user) && twoStepRequired($user)) {
         $next = isPost() ? [] : ['next' => $_SERVER['REQUEST_URI'] ?? ''];
         if (!hasPasskey($user)) {

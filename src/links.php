@@ -316,34 +316,36 @@ function tellAboutLinks(): string
 {
     $sent = 0;
     foreach (all(linkSql() . " WHERE (l.link_notify = 1 AND l.link_views > 0 AND l.link_told_opened = 0) OR (l.link_ended_why IN ('not_me', 'locked') AND l.link_told_ended = 0) LIMIT 50") as $link) {
-        $for = e($link['link_for']);
+        $private = privateAlerts($link['fax_client_id']);
+        $for = $private ? '' : ' for <strong>' . e($link['link_for']) . '</strong>';
+        $name = $private ? '' : ' for ' . $link['link_for'];
         $button = emailButton(absUrl('fax.php', ['id' => $link['link_fax_id']]) . '#links', 'See the fax and its links');
         if ($link['link_notify'] && $link['link_views'] > 0 && !$link['link_told_opened']) {
             q('UPDATE fax_links SET link_told_opened = 1 WHERE link_id = ?', [$link['link_id']]);
-            $html = '<p>The secure link you made for <strong>' . $for . '</strong> was opened.</p>'
+            $html = '<p>The secure link you made' . $for . ' was opened.</p>'
                 . emailDetails(['First opened' => fmtDate((string) val('SELECT MIN(view_at) FROM fax_link_views WHERE view_link_id = ?', [$link['link_id']])),
                     'Views' => (int) $link['link_views'] . ' of ' . (int) $link['link_max_views'], 'Works until' => fmtDate($link['link_expires_at'])])
                 . '<p>Wasn\'t that them? Turn the link off on the fax\'s page.</p>' . $button
                 . emailSmallPrint('You only get this the first time it\'s opened. The fax\'s page shows the rest.');
-            $sent += emailLinkMaker($link, 'Your link for ' . $link['link_for'] . ' was opened', $html);
+            $sent += emailLinkMaker($link, 'Your link' . $name . ' was opened', $html);
         }
         if (in_array($link['link_ended_why'], ['not_me', 'locked'], true) && !$link['link_told_ended']) {
             q('UPDATE fax_links SET link_told_ended = 1 WHERE link_id = ?', [$link['link_id']]);
             $views = (int) $link['link_views'];
-            $email = $link['link_email'] ? ' It was emailed to ' . e($link['link_email']) . '.' : '';
+            $email = $link['link_email'] && !$private ? ' It was emailed to ' . e($link['link_email']) . '.' : '';
             if ($link['link_ended_why'] === 'not_me') {
-                $html = '<p>Whoever got the secure link you made for <strong>' . $for . '</strong> says it isn\'t for them, so it\'s turned off.' . $email . '</p>'
+                $html = '<p>Whoever got the secure link you made' . $for . ' says it isn\'t for them, so it\'s turned off.' . $email . '</p>'
                     . '<p>' . ($views ? '<strong>The document had been opened ' . ($views === 1 ? 'once' : $views . ' times') . ' before that.</strong>' : 'The document was never opened.') . '</p>'
                     . emailSteps(array_filter([
                         'Check the address or number you sent it to, then make a new link for the right person.',
                         $views ? 'If it had private information in it, tell whoever looks after privacy at your office. It may have to be written down or reported.' : '',
                     ]));
-                $subject = 'Your link for ' . $link['link_for'] . ' reached the wrong person';
+                $subject = 'Your link' . $name . ' reached the wrong person';
             } else {
-                $html = '<p>Someone typed a wrong password ' . LINK_PASSWORD_TRIES . ' times on the secure link you made for <strong>' . $for . '</strong>, so it\'s locked.' . $email . '</p>'
+                $html = '<p>Someone typed a wrong password ' . LINK_PASSWORD_TRIES . ' times on the secure link you made' . $for . ', so it\'s locked.' . $email . '</p>'
                     . '<p>' . ($views ? 'It had been opened with the right password ' . ($views === 1 ? 'once' : $views . ' times') . ' before that.' : 'The document was never opened.') . '</p>'
                     . emailSteps(['Call them on a number you already have and ask whether it was them.', 'If it was, make a new link and read them its new password.']);
-                $subject = 'Your link for ' . $link['link_for'] . ' is locked';
+                $subject = 'Your link' . $name . ' is locked';
             }
             $sent += emailLinkMaker($link, $subject, $html . $button);
         }

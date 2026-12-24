@@ -31,6 +31,17 @@ function emailSteps(array $steps): string
         . implode('', array_map(fn ($s) => '<li style="margin:4px 0">' . helpText($s) . '</li>', $steps)) . '</ol>';
 }
 
+/**
+ * Does this client keep names, fax numbers and subjects out of emails and notifications (Admin > Clients)? People then get
+ * the same ones, which only say something happened and link to the portal. Anything new that's sent about a fax has to ask this.
+ */
+function privateAlerts(mixed $clientId): bool
+{
+    static $private = null;
+    $private ??= array_column(all('SELECT client_id FROM clients WHERE client_private_alerts = 1'), 'client_id', 'client_id');
+    return isset($private[(int) $clientId]);
+}
+
 function emailSmallPrint(string $text): string
 {
     return '<p style="color:#666;font-size:13px">' . e($text) . '</p>';
@@ -186,19 +197,20 @@ function sendMissedFaxAlerts(): int
         }
 
         $from = formatPhone($last['fax_from']);
+        $private = privateAlerts($last['fax_client_id']);
         $tries = count($faxes);
         foreach ($office as $user) {
             $html = '<p>Hi ' . e($user['user_name']) . ',</p>'
-                . '<p>Someone at ' . e(phoneWithName((int) $last['fax_client_id'], $last['fax_from'])) . ' tried to fax ' . e(numberText($last)) . ($tries > 1 ? ' ' . $tries . ' times, most recently ' : ' ') . e(whenText($last['fax_time']))
+                . '<p>Someone' . ($private ? '' : ' at ' . e(phoneWithName((int) $last['fax_client_id'], $last['fax_from']))) . ' tried to fax ' . e(numberText($last)) . ($tries > 1 ? ' ' . $tries . ' times, most recently ' : ' ') . e(whenText($last['fax_time']))
                 . ', but it didn\'t come through.</p>'
                 . emailSteps([
-                    'If you\'re expecting a fax from ' . $from . ', ask them to send it again.',
+                    $private ? 'Open it in the portal to see who it was. If you\'re expecting their fax, ask them to send it again.' : 'If you\'re expecting a fax from ' . $from . ', ask them to send it again.',
                     'If you\'re not, you can ignore this. Wrong numbers and sales calls to your fax number show up this way too.',
                     'If faxes from different senders aren\'t coming through, ' . supportContact() . '.',
                 ])
                 . emailButton(absUrl('fax.php', ['id' => $last['fax_id']]), 'View it in the portal')
                 . emailSmallPrint('You won\'t get another email about this sender today. You can change these alerts under My account.');
-            if (sendMail($user['user_email'], 'A fax from ' . $from . ' didn\'t come through', emailLayout('Fax not received', $html))) {
+            if (sendMail($user['user_email'], 'A fax ' . ($private ? 'to you' : 'from ' . $from) . ' didn\'t come through', emailLayout('Fax not received', $html))) {
                 $sent++;
             }
         }
@@ -214,14 +226,14 @@ function alertOutsideFaxFailed(array $fax): int
         return 0;
     }
     $machine = faxSource($fax) === 'machine';
-    $to = formatPhone($fax['fax_to']);
-    $help = faxHelp($fax, faxResendBlocker($fax, [$fax['fax_number_id']]));
+    $private = privateAlerts($fax['fax_client_id']);
+    $to = $private ? '' : ' to ' . formatPhone($fax['fax_to']);
+    $help = $private ? ['what' => 'Open it to see why, and what to do next.'] : faxHelp($fax, faxResendBlocker($fax, [$fax['fax_number_id']]));
     $sent = 0;
     foreach (recipientsForNumber((int) $fax['fax_client_id'], (int) $fax['fax_number_id'], 'user_notify_problems') as $user) {
         $html = '<p>Hi ' . e($user['user_name']) . ',</p>'
-            . '<p>A fax ' . ($machine ? 'from your fax machine' : 'sent from your fax number') . ' to ' . e($to) . ' didn\'t go through. ' . helpText($help['what'] ?? '') . '</p>'
-            . emailDetails([
-                'To' => phoneWithName((int) $fax['fax_client_id'], $fax['fax_to']),
+            . '<p>A fax ' . ($machine ? 'from your fax machine' : 'sent from your fax number') . e($to) . ' didn\'t go through. ' . helpText($help['what'] ?? '') . '</p>'
+            . emailDetails(($private ? [] : ['To' => phoneWithName((int) $fax['fax_client_id'], $fax['fax_to'])]) + [
                 'From' => numberText($fax),
                 'Pages' => (int) $fax['fax_pages'] ?: 'Unknown',
                 'Sent' => fmtDate($fax['fax_time']),
@@ -230,7 +242,7 @@ function alertOutsideFaxFailed(array $fax): int
             . emailButton(absUrl('fax.php', ['id' => $fax['fax_id']]), 'View it and send again')
             . emailKeptLine($fax)
             . emailSmallPrint('You can change these alerts under My account.');
-        $subject = ($machine ? 'Fax from your fax machine to ' : 'Fax to ') . $to . (faxNotSent($fax) ? ' was never sent' : ' didn\'t go through');
+        $subject = ($machine ? 'Fax from your fax machine' : ($private ? 'Fax from your fax number' : 'Fax')) . $to . (faxNotSent($fax) ? ' was never sent' : ' didn\'t go through');
         if (sendMail($user['user_email'], $subject, emailLayout('Fax failed', $html))) {
             $sent++;
         }

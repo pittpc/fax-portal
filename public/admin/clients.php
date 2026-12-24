@@ -23,6 +23,8 @@ if (isPost()) {
         $encrypt = post('client_encrypt_faxes') === '1' ? 1 : 0;
         $was = $id ? one('SELECT * FROM clients WHERE client_id = ?', [$id]) : null;
         $phone = post('client_phone') !== '' ? officePhone(post('client_phone')) : null;
+        $private = post('client_private_alerts') === '1' ? 1 : 0;
+        $idle = (int) post('client_idle_minutes') > 0 ? min(1440, max(5, (int) post('client_idle_minutes'))) : null;
         $links = in_array(post('client_links'), ['0', '1', '2'], true) ? (int) post('client_links') : LINKS_ON;
         if ($encrypt && $links === LINKS_ON) {
             $links = LINKS_WITH_PASSWORD; // the only choice besides none, and it stays that way if encryption is turned off later
@@ -47,7 +49,9 @@ if (isPost()) {
             'client_phone' => $phone,
             'client_cover_notice' => $notice !== '' ? $notice : null,
             'client_require_two_step' => $twoStep,
+            'client_idle_minutes' => $idle,
             'client_allow_attachments' => $attach,
+            'client_private_alerts' => $private,
             'client_encrypt_faxes' => $encrypt,
             'client_links' => $links,
             'client_retention_days' => $keep,
@@ -68,6 +72,8 @@ if (isPost()) {
                 $was && (int) $was['client_require_two_step'] !== $twoStep ? 'two-step sign-in ' . ($twoStep ? 'required' : 'optional') : '',
                 $was && (int) $was['client_allow_attachments'] !== $attach ? 'faxes attached to emails ' . ($attach ? 'allowed' : 'not allowed') : '',
                 $was && (int) $was['client_encrypt_faxes'] !== $encrypt ? 'stored faxes ' . ($encrypt ? 'encrypted' : 'not encrypted') : '',
+                $was && (int) $was['client_private_alerts'] !== $private ? 'names and numbers ' . ($private ? 'kept out of' : 'allowed in') . ' emails' : '',
+                $was && (int) $was['client_idle_minutes'] !== (int) $idle ? 'signed out after ' . ($idle ? $idle . ' idle minutes' : 'as long as everyone') : '',
                 $was && linkRule($was) !== $links ? 'secure links ' . [LINKS_OFF => 'off', LINKS_ON => 'on', LINKS_WITH_PASSWORD => 'only with a password'][$links] : '',
                 $was && (string) $was['client_retention_days'] !== (string) $keep
                     ? 'documents kept ' . ($keep === null ? 'as long as everyone\'s' : ($keep ? $keep . ' days' : 'forever')) : '',
@@ -222,6 +228,7 @@ pageHeader('Clients', 'admin');
                         <td>
                             <span class="fw-semibold"><?= e($c['client_name']) ?></span>
                             <?php $rules = array_filter([$c['client_require_two_step'] ? 'Two-step sign-in required' : '', $c['client_encrypt_faxes'] ? 'Stored faxes encrypted' : ($c['client_allow_attachments'] ? '' : 'No faxes in emails'),
+                                $c['client_private_alerts'] ? 'No names in emails' : '', $c['client_idle_minutes'] ? 'Signed out after ' . (int) $c['client_idle_minutes'] . ' idle minutes' : '',
                                 [LINKS_OFF => 'No secure links', LINKS_ON => '', LINKS_WITH_PASSWORD => 'Links need a password'][linkRule($c)],
                                 $c['client_retention_days'] === null ? '' : 'Documents kept ' . ((int) $c['client_retention_days'] ? (int) $c['client_retention_days'] . ' days' : 'forever')]); ?>
                             <?php if ($rules): ?><div class="small text-body-secondary"><?= e(implode(' · ', $rules)) ?></div><?php endif; ?>
@@ -246,7 +253,7 @@ pageHeader('Clients', 'admin');
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="Edit client"
                                                 data-fill="<?= e(json_encode(['client_id' => $c['client_id'], 'client_name' => $c['client_name'], 'client_cover_notice' => $c['client_cover_notice'] ?? '',
                                                     'client_require_two_step' => (bool) $c['client_require_two_step'], 'client_allow_attachments' => (bool) $c['client_allow_attachments'], 'client_encrypt_faxes' => (bool) $c['client_encrypt_faxes'],
-                                                    'client_phone' => $c['client_phone'] ?? '', 'client_links' => (string) linkRule($c), 'client_retention_days' => $c['client_retention_days'] ?? '',
+                                                    'client_phone' => $c['client_phone'] ?? '', 'client_links' => (string) linkRule($c), 'client_private_alerts' => (bool) $c['client_private_alerts'], 'client_idle_minutes' => $c['client_idle_minutes'] ?? '', 'client_retention_days' => $c['client_retention_days'] ?? '',
                                                     'client_user_limit' => $c['client_user_limit'] ?? '', 'client_quota' => $c['client_quota'] ?? '', 'client_quota_counts' => $c['client_quota_counts'],
                                                     'client_quota_stops' => (string) $c['client_quota_stops']])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#nextcloudModal" data-title="Nextcloud copy for <?= e($c['client_name']) ?>"
@@ -344,7 +351,11 @@ pageHeader('Clients', 'admin');
                     </div>
                     <div class="form-text">Empty follows Settings &gt; Faxes (<?= retentionDays() ? retentionDays() . ' days' : 'forever' ?>). 0 keeps them forever. After that the document is removed for good, and the fax stays listed.</div>
                 </div>
-                <div class="fw-semibold mb-2 border-top pt-3">Security</div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 border-top pt-3">
+                    <span class="fw-semibold">Security</span>
+                    <button class="btn btn-sm btn-outline-secondary" type="button" id="medicalPreset"><i class="bi bi-heart-pulse me-1"></i>Set up for a medical office</button>
+                </div>
+                <div class="alert alert-info small py-2 px-3 d-none" id="medicalNote">Filled in for a medical office. Look it over, then press Save. What HIPAA asks besides this is in <a href="https://github.com/pittpc/fax-portal/blob/main/docs/hipaa.md" target="_blank" rel="noopener noreferrer">the HIPAA guide</a>.</div>
                 <div class="form-check form-switch mb-2">
                     <input class="form-check-input" type="checkbox" role="switch" name="client_require_two_step" value="1" id="clientTwoStep">
                     <label class="form-check-label" for="clientTwoStep">Require two-step sign-in</label>
@@ -363,6 +374,20 @@ pageHeader('Clients', 'admin');
                     <div class="form-text mt-0" id="clientAttachmentsHelp"><?= config('allow_pdf_attachments')
                         ? 'Each user still chooses. Turn off for medical offices and others whose faxes shouldn\'t be in email: they get a link instead.'
                         : 'Attachments are turned off for everyone under Settings > Faxes, so this has no effect.' ?></div>
+                </div>
+                <div class="form-check form-switch mt-2">
+                    <input class="form-check-input" type="checkbox" role="switch" name="client_private_alerts" value="1" id="clientPrivate">
+                    <label class="form-check-label" for="clientPrivate">Keep names and numbers out of emails and notifications</label>
+                    <div class="form-text mt-0">They say a fax came in or didn't go through, with a link, but not who it's from or to, or its subject. The fax itself is never attached then.</div>
+                </div>
+                <div class="mt-3">
+                    <label class="form-label" for="clientIdle">Sign people out after</label>
+                    <div class="input-group settings-int">
+                        <span class="input-group-text"><i class="bi bi-hourglass"></i></span>
+                        <input class="form-control" type="number" id="clientIdle" name="client_idle_minutes" min="5" max="1440" placeholder="<?= (int) config('session_idle_minutes', 120) ?>">
+                        <span class="input-group-text">idle minutes</span>
+                    </div>
+                    <div class="form-text">Empty follows Settings &gt; Security (<?= (int) config('session_idle_minutes', 120) ?> minutes). It can only be shorter than that.</div>
                 </div>
                 <div class="mt-3">
                     <label class="form-label" for="clientLinks">Secure links to faxes</label>
@@ -476,7 +501,22 @@ document.addEventListener('DOMContentLoaded', function () {
     encrypt.addEventListener('change', apply);
     modal.addEventListener('filled', function () {
         wasOn = encrypt.checked;
+        document.getElementById('medicalNote').classList.add('d-none');
         apply();
+    });
+    // The careful choice for each of these. Nothing is saved until they press Save.
+    document.getElementById('medicalPreset').addEventListener('click', function () {
+        var idle = document.getElementById('clientIdle');
+        document.getElementById('clientTwoStep').checked = true;
+        document.getElementById('clientPrivate').checked = true;
+        encrypt.checked = true;
+        attach.checked = false;
+        idle.value = idle.value === '' ? <?= min(30, max(5, (int) config('session_idle_minutes', 120))) ?> : Math.min(30, Number(idle.value));
+        if (links.value === '1') {
+            links.value = '2';
+        }
+        apply();
+        document.getElementById('medicalNote').classList.remove('d-none');
     });
 });
 </script>

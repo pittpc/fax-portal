@@ -24,6 +24,8 @@ The first release for other MSPs.
 - Client admins look after their own users, up to the limit you set, and see what everyone in their office did. Quotas by pages or faxes a month.
 - Encrypted documents, how long they're kept, and whether secure links are allowed, for each client.
 - Two-step sign-in and passkeys, required where you want them.
+- One button that sets a client up for private information, such as a medical office's, and [a guide to HIPAA](docs/hipaa.md).
+- Emails and notifications that don't name anyone, and a shorter idle time, for the clients that need it.
 - Invite people by email, or with a link you pass on yourself.
 - An audit log that also has failed sign-ins and keeps names after an account is deleted, monthly usage with a CSV, and using the portal as a client to help them.
 - Alerts when a client's fax machine stops printing, and a status address for your monitoring.

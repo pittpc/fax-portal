@@ -46,7 +46,7 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
     <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
     <?= brandStyle() ?>
 </head>
-<body class="<?= $bare ? 'bare' : (!empty($user['user_compact_tables']) ? 'compact-tables' : '') ?>"<?= $user && !$bare && !isAdmin($user) && !impersonating() ? ' data-unread="' . $unread . '"' : '' ?><?= in_array($active, ['dashboard', 'received', 'sent', 'all', 'unassigned'], true) ? ' data-keep-fresh' : '' ?>>
+<body class="<?= $bare ? 'bare' : (!empty($user['user_compact_tables']) ? 'compact-tables' : '') ?>"<?= $user && !$bare && !isAdmin($user) && !impersonating() ? ' data-unread="' . $unread . '"' : '' ?><?= $user && !$bare ? ' data-idle="' . idleSeconds() . '"' : '' ?><?= in_array($active, ['dashboard', 'received', 'sent', 'all', 'unassigned'], true) ? ' data-keep-fresh' : '' ?>>
 <?= !$bare && $user && impersonating() ? impersonationBar($user) : '' ?>
 <?php if (!$bare && $user): ?>
 <nav class="navbar navbar-expand-lg app-navbar<?= darkBar() ? ' navbar-dark' : '' ?><?= whiteBar() ? ' white-bar' : '' ?>">

@@ -174,10 +174,10 @@ function faxDownloadName(array $fax): string
     return 'fax-' . date('Y-m-d-Hi', strtotime($fax['fax_time'])) . ($other !== '' ? '-' . $other : '') . '.pdf';
 }
 
-/** May received faxes be attached to alert emails? Settings > Faxes for everyone, then each client. Never when they're encrypted. $row has the client's columns. */
+/** May received faxes be attached to alert emails? Settings > Faxes for everyone, then each client. Never when they're encrypted, or emails may not even say who they're from. $row has the client's columns. */
 function attachmentsAllowed(array $row): bool
 {
-    return config('allow_pdf_attachments') && ($row['client_allow_attachments'] ?? 1) && empty($row['client_encrypt_faxes']);
+    return config('allow_pdf_attachments') && ($row['client_allow_attachments'] ?? 1) && empty($row['client_encrypt_faxes']) && empty($row['client_private_alerts']);
 }
 
 // ---------------------------------------------------------------- numbers

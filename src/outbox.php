@@ -190,7 +190,8 @@ function emailBatchResult(array $fax): ?int
         return 0;
     }
     $rows = '';
-    foreach ($all as $f) {
+    $private = privateAlerts($fax['fax_client_id']); // then only how many, and the rest in the portal
+    foreach ($private ? [] : $all as $f) {
         $name = faxOtherName($f);
         $result = match ($f['fax_status']) {
             'delivered' => '<span style="color:#19643c">Delivered</span>',
@@ -202,8 +203,8 @@ function emailBatchResult(array $fax): ?int
     }
     $all_ok = $delivered === $total;
     $html = '<p>Hi ' . e($fax['user_name']) . ',</p><p>' . ($all_ok ? 'All ' . $total . ' faxes were delivered.' : $delivered . ' of ' . $total . ' faxes were delivered.') . '</p>'
-        . ($fax['fax_subject'] ? emailDetails(['Subject' => $fax['fax_subject']]) : '')
-        . '<table style="border-collapse:collapse;width:100%;margin:12px 0;font-size:14px">' . $rows . '</table>'
+        . ($fax['fax_subject'] && !$private ? emailDetails(['Subject' => $fax['fax_subject']]) : '')
+        . ($rows !== '' ? '<table style="border-collapse:collapse;width:100%;margin:12px 0;font-size:14px">' . $rows . '</table>' : '')
         . emailButton(absUrl('inbox.php', ['box' => 'sent', 'batch' => $fax['fax_batch']]), $all_ok ? 'View them' : 'View them and send again')
         . emailKeptLine($fax);
     return sendMail($fax['user_email'], $all_ok ? 'All ' . $total . ' faxes delivered' : $delivered . ' of ' . $total . ' faxes delivered', emailLayout($all_ok ? 'Faxes delivered' : 'Some faxes didn\'t go through', $html)) ? 1 : 0;

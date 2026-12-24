@@ -134,6 +134,14 @@ with sync_playwright() as pw_:
     poll(); m = dev.messages()
     check('several at once: one for all of them', len(m) == 1 and m[0]['title'] == "2 of 3 faxes didn't go through" and 'batch=pushbatch001' in m[0]['url'], m)
 
+    # ================ A client that keeps names and numbers out of them
+    sql(f"UPDATE clients SET client_private_alerts=1 WHERE client_id={SMITH}")
+    ps.got.clear(); inbound('4125554501', LINE, pages=1); poll()
+    f = send('4125554515'); poll(); advance(f, 'failed'); poll(); poll()
+    m = dev.messages()
+    check('private: a new fax, and one that failed, without saying whose', [x['title'] for x in m] == ['New fax, 1 page', "Your fax didn't go through"] and not re.search(r'555|Núñez', ' '.join(x['title'] + x['body'] for x in m)) and all(x['body'] for x in m), m)
+    sql(f"UPDATE clients SET client_private_alerts=0 WHERE client_id={SMITH}")
+
     # ================ Global admins
     adev = ps.Device('johnny-pc'); a = person(b, ADMIN, adev)
     check('admins get other words', 'fax machine stops printing' in card(a)); turn_on(a)

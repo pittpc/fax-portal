@@ -54,7 +54,7 @@ with sync_playwright() as p:
     json.dump(state, open(STATE, 'w'))
     try:
         dana.goto(BASE + f'/fax.php?id={fid}')
-        dana.once('dialog', lambda d: d.accept())
+        dana.evaluate('window.confirm = () => true')  # answering the real one now and then fails while the document's viewer loads
         with dana.expect_navigation():
             dana.click('button:has-text("Send again")')
         flash = dana.inner_text('.alert-danger') if dana.locator('.alert-danger').count() else ''

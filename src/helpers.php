@@ -70,6 +70,9 @@ function sendSecurityHeaders(): void
     header('X-Frame-Options: SAMEORIGIN');
     header("Content-Security-Policy: frame-ancestors 'self'");
     header('Referrer-Policy: same-origin');
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        header('Strict-Transport-Security: max-age=31536000'); // browsers that have been here only come back over https
+    }
     // Keep every page (and fax PDF) out of search engines
     header('X-Robots-Tag: noindex, nofollow, noarchive');
 }
@@ -90,13 +93,27 @@ function startSession(): void
     ]);
     session_start();
 
-    $idle = max(5, (int) config('session_idle_minutes', 120)) * 60;
-    if (isset($_SESSION['user_id'], $_SESSION['last_activity']) && time() - $_SESSION['last_activity'] > $idle) {
+    if (isset($_SESSION['user_id'], $_SESSION['last_activity']) && time() - $_SESSION['last_activity'] > idleSeconds()) {
+        try {
+            audit('sign_out', 'After being idle for ' . (int) (idleSeconds() / 60) . ' minutes', null, $_SESSION['client_id'] ?? null);
+        } catch (PDOException) {
+            // Between updating the code and running bin/update_db.php
+        }
         $_SESSION = [];
         session_regenerate_id(true);
         flash('info', 'You were signed out after being idle. Please sign in again.');
     }
-    $_SESSION['last_activity'] = time();
+    if (!defined('IDLE_CHECK')) { // public/idle.php only asks how long is left
+        $_SESSION['last_activity'] = time();
+    }
+}
+
+/** How long someone may do nothing before they're signed out: the setting for everyone, or their client's when that's shorter */
+function idleSeconds(): int
+{
+    $own = (int) ($_SESSION['idle_minutes'] ?? 0);
+    $all = max(5, (int) config('session_idle_minutes', 120));
+    return ($own ? min($own, $all) : $all) * 60;
 }
 
 // ---------------------------------------------------------------- flash

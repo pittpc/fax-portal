@@ -4,7 +4,7 @@ For the MSP's own staff. What clients need to know is in the portal itself, unde
 
 **Every day**: [Your logo and color](#your-logo-and-color) · [Setting up a client](#setting-up-a-client) · [Who can do what](#who-can-do-what) · [Limits per client](#limits-per-client) · [Sending to several people, and sending later](#sending-to-several-people-and-sending-later) · [Secure links](#secure-links) · [Junk faxes](#junk-faxes) · [Confirmation pages](#confirmation-pages) · [How long documents are kept](#how-long-documents-are-kept) · [Contacts, handling and usage](#contacts-handling-and-usage) · [Copies in Nextcloud](#copies-in-nextcloud) · [On a phone, with notifications](#on-a-phone-with-notifications) · [Using the portal as someone else](#using-the-portal-as-someone-else) · [Audit log](#audit-log)
 
-**Keeping it safe**: [Two-step sign-in](#two-step-sign-in) · [Passkeys](#passkeys) · [Encrypted faxes](#encrypted-faxes)
+**Keeping it safe**: [Medical offices](#medical-offices) · [Two-step sign-in](#two-step-sign-in) · [Passkeys](#passkeys) · [Encrypted faxes](#encrypted-faxes)
 
 **Keeping it running**: [Monitoring](#monitoring) · [Backup and restore](#backup-and-restore)
 
@@ -156,6 +156,16 @@ Everything people do with faxes is logged: opening, downloading, printing, sendi
 - What you do while using the portal as someone shows up under both names, for them as well.
 - Clients don't see your setup work (numbers, limits, the debug view), and a carrier's name is taken out.
 
+## Medical offices
+
+**Admin > Clients > Edit > Set up for a medical office** turns on everything below that's meant for private information. Nothing is saved until you press **Save**, and each part can be set by itself for any client:
+
+- **Require two-step sign-in**, **Encrypt stored faxes** and **Secure links to faxes: always with a password** are explained in their own sections.
+- **Keep names and numbers out of emails and notifications.** They say a fax came in, was delivered or didn't go through, with a link to it. Who it's from or to, its subject and the reason it failed are in the portal. Faxes are never attached then.
+- **Sign people out after ... idle minutes.** The time for everyone is under **Settings > Security**, and a client's own can only be shorter. A minute before, the page asks **Still there?** Then it goes to the sign-in page, so no fax stays on a screen that was left on. Signing in goes back to where they were.
+
+What HIPAA asks besides this, agreements first, is in [Medical offices and HIPAA](hipaa.md).
+
 ## Two-step sign-in
 
 After their password, people type a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, a password manager). It's sent by itself after the last digit. Anyone can turn it on under **My account**. To require it:
@@ -167,7 +177,7 @@ After their password, people type a 6-digit code from an authenticator app (Goog
 
 When someone loses their phone, they use one of the 8 recovery codes they saved. Without those, use **Reset two-step sign-in** in their row under Admin > Users, once you're sure it's really them. If you lock yourself out, `php bin/create_admin.php you@example.com "Your Name"` on the server sets a new password, turns it off and removes the passkeys on your account.
 
-**Faxes in emails.** Under Admin > Clients > Edit you can stop faxes being attached to a client's alert emails, whatever its users choose. They get a link instead. Do this for medical offices.
+**Faxes in emails.** Under Admin > Clients > Edit you can stop faxes being attached to a client's alert emails, whatever its users choose. They get a link instead.
 
 ## Passkeys
 

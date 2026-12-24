@@ -316,7 +316,8 @@ function pushNewFax(array $fax): int
     foreach (recipientsForNumber((int) $fax['fax_client_id'], $fax['fax_number_id'] ? (int) $fax['fax_number_id'] : null, null) as $user) {
         $sent += pushTo((int) $user['user_id'], [
             'title' => 'New fax' . ($pages ? ', ' . $pages . ' page' . ($pages === 1 ? '' : 's') : ''),
-            'body' => 'From ' . phoneWithName((int) $fax['fax_client_id'], $fax['fax_from']) . ($fax['number_label'] ? "\nTo " . $fax['number_label'] : ''),
+            'body' => implode("\n", array_filter([privateAlerts($fax['fax_client_id']) ? '' : 'From ' . phoneWithName((int) $fax['fax_client_id'], $fax['fax_from']), $fax['number_label'] ? 'To ' . $fax['number_label'] : '']))
+                ?: 'Open it in the portal.',
             'url' => url('fax.php', ['id' => $fax['fax_id']]),
             'tag' => 'fax-' . $fax['fax_id'],
         ]);
@@ -329,7 +330,7 @@ function pushFaxFailed(array $fax): int
 {
     return pushTo((int) $fax['fax_sent_by_user_id'], [
         'title' => 'Your fax didn\'t go through',
-        'body' => 'To ' . phoneWithName((int) $fax['fax_client_id'], $fax['fax_to']),
+        'body' => privateAlerts($fax['fax_client_id']) ? 'Open it to see why and send it again.' : 'To ' . phoneWithName((int) $fax['fax_client_id'], $fax['fax_to']),
         'url' => url('fax.php', ['id' => $fax['fax_id']]),
         'tag' => 'fax-' . $fax['fax_id'],
     ]);

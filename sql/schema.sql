@@ -8,7 +8,9 @@ CREATE TABLE clients (
     client_phone VARCHAR(40) NULL,
     client_cover_notice TEXT NULL,
     client_require_two_step TINYINT(1) NOT NULL DEFAULT 0,
+    client_idle_minutes SMALLINT UNSIGNED NULL,
     client_allow_attachments TINYINT(1) NOT NULL DEFAULT 1,
+    client_private_alerts TINYINT(1) NOT NULL DEFAULT 0,
     client_encrypt_faxes TINYINT(1) NOT NULL DEFAULT 0,
     client_links TINYINT UNSIGNED NOT NULL DEFAULT 1,
     client_retention_days SMALLINT UNSIGNED NULL,
@@ -332,4 +334,4 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- This file already includes every update in sql/updates/ up to this number
-INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '20');
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '21');

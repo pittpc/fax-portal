@@ -204,7 +204,7 @@ function sendFaxNotifications(): string
 
     // Received faxes (ones that didn't come through are handled in sendMissedFaxAlerts())
     $rows = all(
-        "SELECT f.*, n.number_label, c.client_archived_at, c.client_allow_attachments, c.client_encrypt_faxes FROM faxes f
+        "SELECT f.*, n.number_label, c.client_archived_at, c.client_allow_attachments, c.client_encrypt_faxes, c.client_private_alerts FROM faxes f
          LEFT JOIN fax_numbers n ON n.number_id = f.fax_number_id
          LEFT JOIN clients c ON c.client_id = f.fax_client_id
          WHERE f.fax_notified_at IS NULL AND f.fax_deleted_at IS NULL AND f.fax_direction = 'in' AND f.fax_status = 'received'
@@ -226,12 +226,12 @@ function sendFaxNotifications(): string
         $fromName = phoneWithName((int) $fax['fax_client_id'], $fax['fax_from']);
         $line = formatPhone($fax['fax_to']) . ($fax['number_label'] ? ' (' . $fax['number_label'] . ')' : '');
         $path = faxFilePath($fax);
+        $private = privateAlerts($fax['fax_client_id']);
 
         foreach (recipientsForNumber((int) $fax['fax_client_id'], $fax['fax_number_id'] ? (int) $fax['fax_number_id'] : null) as $user) {
             $attach = $path && $user['user_attach_pdf'] && attachmentsAllowed($fax);
             $html = '<p>Hi ' . e($user['user_name']) . ', a fax just came in.</p>'
-                . emailDetails([
-                    'From' => $fromName,
+                . emailDetails(($private ? [] : ['From' => $fromName]) + [
                     'To' => $line,
                     'Pages' => $pages ?: 'Unknown',
                     'Received' => fmtDate($fax['fax_time']),
@@ -241,7 +241,7 @@ function sendFaxNotifications(): string
                 . emailKeptLine($fax)
                 . '<p style="color:#666;font-size:13px">You can change these alerts under My account.</p>';
             $attachments = $attach ? [['path' => $path, 'name' => faxDownloadName($fax)]] : [];
-            if (sendMail($user['user_email'], 'New fax from ' . $from . ($pages ? ' (' . $pages . ' page' . ($pages === 1 ? '' : 's') . ')' : ''), emailLayout('New fax', $html), $attachments)) {
+            if (sendMail($user['user_email'], 'New fax' . ($private ? '' : ' from ' . $from) . ($pages ? ' (' . $pages . ' page' . ($pages === 1 ? '' : 's') . ')' : ''), emailLayout('New fax', $html), $attachments)) {
                 $sent++;
             }
         }
@@ -290,16 +290,16 @@ function sendFaxNotifications(): string
 
         $to = formatPhone($fax['fax_to']) . ($fax['fax_recipient_name'] ? ' (' . $fax['fax_recipient_name'] . ')' : '');
         $ok = $fax['fax_status'] === 'delivered';
-        $details = [
-            'To' => $to,
+        $private = privateAlerts($fax['fax_client_id']);
+        $details = ($private ? [] : ['To' => $to]) + [
             'From' => formatPhone($fax['fax_from']) . ($fax['number_label'] ? ' (' . $fax['number_label'] . ')' : ''),
             'Pages' => (int) $fax['fax_pages'],
             'Sent' => fmtDate($fax['fax_time']),
         ];
-        if ($fax['fax_subject']) {
+        if ($fax['fax_subject'] && !$private) {
             $details['Subject'] = $fax['fax_subject'];
         }
-        $help = $ok ? null : faxHelp($fax);
+        $help = $ok ? null : ($private ? ['what' => 'Open it to see why, and what to do next.', 'steps' => []] : faxHelp($fax));
         $html = '<p>Hi ' . e($fax['user_name']) . ',</p>'
             . '<p>' . ($ok ? 'Your fax was delivered.' : 'Your fax didn\'t go through. ' . helpText($help ? $help['what'] : '')) . '</p>'
             . emailDetails($details)
@@ -307,7 +307,11 @@ function sendFaxNotifications(): string
             . emailButton(absUrl('fax.php', ['id' => $fax['fax_id']]), $ok ? 'View the fax' : 'View it and send again')
             . ($ok ? '<p style="font-size:14px"><a href="' . e(absUrl('confirmation.php', ['id' => $fax['fax_id']])) . '">Get the confirmation page</a> for your files.</p>' : '')
             . emailKeptLine($fax);
-        $subject = $ok ? 'Fax delivered to ' . formatPhone($fax['fax_to']) : 'Fax to ' . formatPhone($fax['fax_to']) . ' didn\'t go through';
+        $subject = match (true) {
+            $private => $ok ? 'Your fax was delivered' : 'Your fax didn\'t go through',
+            $ok => 'Fax delivered to ' . formatPhone($fax['fax_to']),
+            default => 'Fax to ' . formatPhone($fax['fax_to']) . ' didn\'t go through',
+        };
         if (sendMail($fax['user_email'], $subject, emailLayout($ok ? 'Fax delivered' : 'Fax failed', $html))) {
             $sent++;
         }

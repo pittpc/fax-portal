@@ -660,3 +660,12 @@ body.bare {
 .link-password {
     max-width: 22rem;
 }
+
+.idle-warning {
+    bottom: 1rem;
+    left: 50%;
+    max-width: calc(100vw - 2rem);
+    position: fixed;
+    transform: translateX(-50%);
+    z-index: 1090; /* over open windows too */
+}

@@ -25,7 +25,7 @@ It works with [Skyetel](https://skyetel.com) fax numbers today. Other carriers c
 - **Every client on one dashboard**, with what needs attention: a fax machine that stopped printing, faxes that are stuck, a carrier that can't be reached.
 - **Limits per client:** how many users, how many pages or faxes a month, and how long documents are kept. Client admins look after their own users.
 - **Monthly usage by client**, with a CSV for billing.
-- **Security for offices that need it:** two-step sign-in, passkeys, encrypted documents, and an audit log of who opened what.
+- **Security for offices that need it:** two-step sign-in, passkeys, encrypted documents, and an audit log of who opened what. One button sets it all up for a medical office.
 - **Your clients don't see your carrier.** Pages, emails and errors never name it.
 - **Something to monitor:** a status address for Zabbix, Uptime Kuma or whatever you use.
 - **Copies in a client's Nextcloud**, if they have one.
@@ -60,11 +60,12 @@ Back up the database first. [CHANGELOG.md](CHANGELOG.md) says what's new. To hea
 ## Read more
 
 - [Running the portal](docs/guide.md): setting up clients, limits, encryption, monitoring, backups
+- [Medical offices and HIPAA](docs/hipaa.md): what the portal covers, and what's left to you
 - [Technical notes](docs/technical-notes.md): how it works inside, adding a carrier
 - [Contributing](CONTRIBUTING.md) and [the tests](tests/README.md)
 - [Reporting a security problem](SECURITY.md)
 
-**Medical offices.** Encrypted documents, limits on who sees what, and the audit log all help with HIPAA. They don't make you compliant by themselves: you also need agreements with your clients and your carrier, and a server that's looked after.
+**Medical offices.** One button sets a client up for private information: two-step sign-in, encrypted documents, emails that name nobody, a short idle time and links that always need a password. That doesn't make anyone HIPAA compliant by itself. [The HIPAA guide](docs/hipaa.md) has the rest, starting with the agreements you need.
 
 ## License
 
