@@ -203,6 +203,7 @@ function assignUnassignedFaxes(array $number): int
     if ($moved && val("SELECT 1 FROM faxes WHERE fax_number_id = ? AND fax_direction = 'out' AND fax_provider = 'skyetel' AND fax_remote_detail LIKE 'Submitted by%ATA%' LIMIT 1", [$number['number_id']])) {
         noteFaxMachine($number);
     }
+    sortJunk('f.fax_number_id = ?', [(int) $number['number_id']]); // the client may have blocked some of the senders
     return $moved;
 }
 
@@ -451,6 +452,7 @@ function saveFaxRecord(string $provider, array $rec, bool $quiet = false): strin
         'fax_via_machine' => $viaMachine ? 1 : 0,
         'fax_time' => $time,
         'fax_finished_at' => !$quiet && !$stale && in_array($fields['fax_status'], ['delivered', 'failed'], true) ? now() : null,
+        'fax_junk' => $direction === 'in' && isJunk($number ? (int) $number['number_client_id'] : null, mb_substr($from, 0, 20)) ? 1 : 0,
         'fax_notified_at' => ($quiet || $stale) ? now() : null,
         'fax_created_at' => now(),
         'fax_updated_at' => now(),

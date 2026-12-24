@@ -201,7 +201,7 @@ function sendFaxNotifications(): string
          ORDER BY f.fax_id LIMIT 50"
     );
     foreach ($rows as $fax) {
-        $quiet = !$fax['fax_client_id'] || $fax['client_archived_at'];
+        $quiet = !$fax['fax_client_id'] || $fax['client_archived_at'] || $fax['fax_junk'];
         // Give the download a few minutes so the alert can carry the PDF
         if (!$quiet && !$fax['fax_file'] && $fax['fax_download_attempts'] < 4 && strtotime($fax['fax_created_at']) > time() - 900) {
             continue;

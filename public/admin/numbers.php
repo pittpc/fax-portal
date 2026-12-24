@@ -121,8 +121,8 @@ $total = (int) val("SELECT COUNT(*) FROM fax_numbers n JOIN clients c ON c.clien
 $offset = ($page - 1) * $perPage;
 $numbers = all(
     "SELECT n.*, c.client_name, c.client_archived_at,
-        (SELECT COUNT(*) FROM faxes f WHERE f.fax_number_id = n.number_id AND f.fax_time > NOW() - INTERVAL 30 DAY) AS faxes_30,
-        (SELECT MAX(f.fax_time) FROM faxes f WHERE f.fax_number_id = n.number_id) AS last_fax
+        (SELECT COUNT(*) FROM faxes f WHERE f.fax_number_id = n.number_id AND f.fax_junk = 0 AND f.fax_time > NOW() - INTERVAL 30 DAY) AS faxes_30,
+        (SELECT MAX(f.fax_time) FROM faxes f WHERE f.fax_number_id = n.number_id AND f.fax_junk = 0) AS last_fax
      FROM fax_numbers n JOIN clients c ON c.client_id = n.number_client_id
      WHERE $whereSql ORDER BY $sortSql $sortDir, n.number_digits LIMIT $perPage OFFSET $offset",
     $params

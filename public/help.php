@@ -66,7 +66,18 @@ $sections = [
                 ? 'Make sure the sender is using your fax number: ' . implode(', ', array_map(fn ($n) => formatPhone($n['number_digits']) . ($n['number_label'] ? ' (' . $n['number_label'] . ')' : ''), $numbers)) . '.'
                 : 'Make sure the sender has the right fax number.',
             'A fax marked **Not received** means someone tried but it didn\'t come through. Ask them to send it again.',
+            'See if it\'s in <a href="/inbox.php?box=junk">Junk</a>, in case someone at your office blocked the sender.',
             'Ask the sender to check their machine\'s confirmation report. If it says the fax went through, ' . supportContact() . ' with their number and the time they sent it.',
+        ],
+    ],
+    'junk' => [
+        'bi-slash-circle', 'You keep getting junk faxes',
+        '<p>Block the sender. Their faxes go to a Junk folder, and nobody gets an email about them.</p>',
+        [
+            'Open one of the junk faxes and choose **Block sender** in the menu with three dots.',
+            'It works for your whole office, and moves that sender\'s earlier faxes to Junk too.',
+            'To check on them, or undo it, use the **Junk** button on the Received page.',
+            'If you have a fax machine on your number, it still prints them. The portal only sorts what it shows you.',
         ],
     ],
     'email' => [

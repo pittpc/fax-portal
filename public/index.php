@@ -10,7 +10,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 $user = requireLogin();
 $admin = isAdmin($user);
 [$scope, $scopeParams] = faxScope($user);
-$base = "f.fax_deleted_at IS NULL AND f.fax_client_id IS NOT NULL AND $scope";
+$base = "f.fax_deleted_at IS NULL AND f.fax_junk = 0 AND f.fax_client_id IS NOT NULL AND $scope";
 
 // The last 30 days, today included: the same window as "Last 30 days" on the lists
 $fmt = 'Y-m-d H:i:s';
@@ -58,7 +58,7 @@ if ($admin) {
     $busiest = all(
         "SELECT c.client_id, c.client_name, COUNT(*) AS n, SUM(f.fax_direction = 'in') AS i, SUM(f.fax_direction = 'out') AS o
          FROM faxes f JOIN clients c ON c.client_id = f.fax_client_id
-         WHERE f.fax_deleted_at IS NULL AND f.fax_time >= ?
+         WHERE f.fax_deleted_at IS NULL AND f.fax_junk = 0 AND f.fax_time >= ?
          GROUP BY c.client_id, c.client_name ORDER BY n DESC, c.client_name LIMIT 6",
         [$since]
     );

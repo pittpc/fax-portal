@@ -17,6 +17,7 @@ if (!$fax) {
 }
 
 $box = $fax['fax_client_id'] === null ? 'unassigned' : ($fax['fax_direction'] === 'in' ? 'received' : 'sent');
+$box = $fax['fax_junk'] ? 'junk' : $box;
 $back = '/inbox.php' . ($box === 'received' ? '' : '?box=' . $box);
 $path = faxFilePath($fax);
 $myNumberIds = array_map(fn ($n) => (int) $n['number_id'], userNumbers($user));
@@ -60,6 +61,19 @@ if (isPost()) {
         }
     }
 
+    if (($action === 'junk' || ($action === 'junk_everywhere' && $admin)) && canBlockSender($fax)) {
+        $everywhere = $action === 'junk_everywhere';
+        $moved = blockSender($everywhere ? null : (int) $fax['fax_client_id'], $fax['fax_from'], (int) $user['user_id']);
+        flash('success', formatPhone($fax['fax_from']) . ' is blocked' . ($everywhere ? ' for every client' : '') . '. ' . ($moved === 1 ? 'This fax is' : $moved . ' of its faxes are') . ' in Junk, and new ones go there too, without an email.');
+        redirect($back);
+    }
+
+    if ($action === 'not_junk' && $fax['fax_junk']) {
+        unblockSender($fax['fax_client_id'] ? (int) $fax['fax_client_id'] : null, $fax['fax_from'], (int) $user['user_id']);
+        flash('success', formatPhone($fax['fax_from']) . ' isn\'t blocked any more, and its faxes are back in Received.');
+        redirect($admin ? '/inbox.php' : '/fax.php?id=' . $fax['fax_id']);
+    }
+
     if ($action === 'delete') {
         deleteFax($fax);
         flash('success', 'Fax deleted from the portal.');
@@ -100,7 +114,7 @@ if (isPost()) {
 }
 
 // Opening a received fax marks it read for the client (PittPC staff looking at it doesn't, as themselves or as someone there)
-if (!$admin && !impersonating() && $fax['fax_direction'] === 'in' && $fax['fax_status'] === 'received' && !$fax['fax_read_at']) {
+if (!$admin && !impersonating() && !$fax['fax_junk'] && $fax['fax_direction'] === 'in' && $fax['fax_status'] === 'received' && !$fax['fax_read_at']) {
     q('UPDATE faxes SET fax_read_at = NOW(), fax_read_by_user_id = ? WHERE fax_id = ?', [$user['user_id'], $fax['fax_id']]);
     $fax['fax_read_at'] = now();
 }
@@ -124,8 +138,19 @@ $saveContactLink = $canSaveContact
     : '';
 $title = $incoming ? 'Fax from ' . formatPhone($fax['fax_from']) : 'Fax to ' . formatPhone($fax['fax_to']);
 
-pageHeader($title, $box);
+pageHeader($title, $box === 'junk' ? 'received' : $box);
 ?>
+<?php if ($fax['fax_junk']): ?>
+    <div class="alert alert-secondary d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-slash-circle me-2"></i>This is in Junk because <?= e(formatPhone($fax['fax_from'])) ?> is blocked.</span>
+        <form method="post" action="/fax.php">
+            <?= csrfField() ?>
+            <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
+            <input type="hidden" name="action" value="not_junk">
+            <button class="btn btn-sm btn-secondary" type="submit">Not junk</button>
+        </form>
+    </div>
+<?php endif; ?>
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
         <a class="small text-decoration-none" href="<?= e($back) ?>"><i class="bi bi-arrow-left"></i> Back</a>
@@ -175,6 +200,26 @@ pageHeader($title, $box);
                 <?php if ($admin): ?>
                     <li><a class="dropdown-item" href="/admin/audit.php?fax=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-journal-text me-2"></i>Who opened it</a></li>
                     <li><a class="dropdown-item" href="/admin/fax_debug.php?id=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-bug me-2"></i>Debug view</a></li>
+                <?php endif; ?>
+                <?php if (canBlockSender($fax) && !$fax['fax_junk']): ?>
+                    <li>
+                        <form method="post" action="/fax.php" data-confirm="Block <?= e(formatPhone($fax['fax_from'])) ?><?= $fax['contact_name'] ? ' (' . e($fax['contact_name']) . ', one of your contacts)' : '' ?> for <?= $admin ? e($fax['client_name']) : 'your whole office' ?>? All of its faxes move to Junk, and new ones go there without an email. You can undo this.">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
+                            <input type="hidden" name="action" value="junk">
+                            <button class="dropdown-item" type="submit"><i class="bi bi-slash-circle me-2"></i>Block sender</button>
+                        </form>
+                    </li>
+                    <?php if ($admin): ?>
+                        <li>
+                            <form method="post" action="/fax.php" data-confirm="Block <?= e(formatPhone($fax['fax_from'])) ?> for every client? Its faxes move to Junk everywhere. A client can still take it out of their own.">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
+                                <input type="hidden" name="action" value="junk_everywhere">
+                                <button class="dropdown-item" type="submit"><i class="bi bi-slash-circle-fill me-2"></i>Block for every client</button>
+                            </form>
+                        </li>
+                    <?php endif; ?>
                 <?php endif; ?>
                 <li>
                     <form method="post" action="/fax.php" data-confirm="Delete this fax from the portal? This can't be undone.">

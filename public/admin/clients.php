@@ -135,9 +135,9 @@ $clients = all(
     "SELECT c.*,
         (SELECT COUNT(*) FROM fax_numbers n WHERE n.number_client_id = c.client_id) AS numbers,
         (SELECT COUNT(*) FROM users u WHERE u.user_client_id = c.client_id AND u.user_disabled_at IS NULL) AS users,
-        (SELECT COUNT(*) FROM faxes f WHERE f.fax_client_id = c.client_id AND f.fax_direction = 'in' AND f.fax_time > NOW() - INTERVAL 30 DAY) AS in_30,
+        (SELECT COUNT(*) FROM faxes f WHERE f.fax_client_id = c.client_id AND f.fax_direction = 'in' AND f.fax_junk = 0 AND f.fax_time > NOW() - INTERVAL 30 DAY) AS in_30,
         (SELECT COUNT(*) FROM faxes f WHERE f.fax_client_id = c.client_id AND f.fax_direction = 'out' AND f.fax_time > NOW() - INTERVAL 30 DAY) AS out_30,
-        (SELECT COUNT(*) FROM faxes f WHERE f.fax_client_id = c.client_id AND f.fax_time > NOW() - INTERVAL 30 DAY) AS faxes_30
+        (SELECT COUNT(*) FROM faxes f WHERE f.fax_client_id = c.client_id AND f.fax_junk = 0 AND f.fax_time > NOW() - INTERVAL 30 DAY) AS faxes_30
      FROM clients c WHERE $whereSql
      ORDER BY $sortSql $sortDir, c.client_id
      LIMIT $perPage OFFSET $offset",

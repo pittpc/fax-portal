@@ -136,6 +136,15 @@ Both are under **Admin > Clients > Edit**, and empty means no limit.
   - When it's used up, either sending from the portal stops until the 1st, or it only warns. Faxes coming in, and ones sent from a fax machine, can't be stopped, since they never go through the portal first.
   - You and the client's admins get an email at 80% and at 100%. The client's dashboard and Send page show what's left, and so do **Admin > Clients** and **Admin > Usage**.
 
+## Junk faxes
+
+**Block sender**, in the ⋯ menu of a received fax, sends that number's faxes to the client's **Junk** folder: they don't count as new and nobody's emailed. It works for the whole office and moves earlier faxes too. Nothing is refused or deleted, so **Not junk** on a fax, or **Unblock** in the list under Junk, brings everything back.
+
+- Global admins also get **Block for every client**, for senders that spam everyone. A client that does want them can still choose **Not junk** for their own office.
+- A fax machine on the number prints junk like any other fax, since faxes reach it before the portal hears about them.
+- Junk faxes don't count toward quotas unless you turn that on under **Settings > Faxes**. **Admin > Usage** always counts them, because the provider charges for them.
+- A sender that hides its number can't be blocked.
+
 ## Confirmation pages
 
 Once a sent fax is delivered or has failed, **Confirmation** on its page opens a one-page PDF for the file: who it went to and from, when, how many pages, the result, and a picture of the first page. The email about a delivered fax links to it too. On the Sent list, tick several faxes and choose **Confirmations** to get them in one PDF.

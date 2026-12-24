@@ -102,6 +102,7 @@ CREATE TABLE faxes (
     fax_download_error VARCHAR(500) NULL,
     fax_purged_at DATETIME NULL,
     fax_deleted_at DATETIME NULL,
+    fax_junk TINYINT(1) NOT NULL DEFAULT 0,
     fax_provider VARCHAR(30) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'skyetel',
     fax_remote_id VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NULL,
     fax_remote_callid VARCHAR(100) NULL,
@@ -123,6 +124,21 @@ CREATE TABLE faxes (
     CONSTRAINT fk_fax_client FOREIGN KEY (fax_client_id) REFERENCES clients (client_id),
     CONSTRAINT fk_fax_number FOREIGN KEY (fax_number_id) REFERENCES fax_numbers (number_id) ON DELETE SET NULL,
     CONSTRAINT fk_fax_sender FOREIGN KEY (fax_sent_by_user_id) REFERENCES users (user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Senders whose faxes go to Junk. No client: blocked for every client. block_allow: this client wants them after all.
+CREATE TABLE blocked_senders (
+    block_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    block_client_id INT UNSIGNED NULL,
+    block_digits VARCHAR(20) NOT NULL,
+    block_allow TINYINT(1) NOT NULL DEFAULT 0,
+    block_user_id INT UNSIGNED NULL,
+    block_created_at DATETIME NOT NULL,
+    PRIMARY KEY (block_id),
+    UNIQUE KEY uq_block (block_client_id, block_digits),
+    KEY idx_block_digits (block_digits),
+    CONSTRAINT fk_block_client FOREIGN KEY (block_client_id) REFERENCES clients (client_id) ON DELETE CASCADE,
+    CONSTRAINT fk_block_user FOREIGN KEY (block_user_id) REFERENCES users (user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Contacts shared by everyone at a client. One per fax number, so a number always shows the same name.
@@ -226,4 +242,4 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- This file already includes every update in sql/updates/ up to this number
-INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '14');
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '15');

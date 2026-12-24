@@ -3,7 +3,7 @@
  * Limits per client: how many users it can have, and how much it can fax in a calendar month.
  *
  * A quota counts pages or faxes, sent only or received too. Faxes that failed don't count, and neither does the
- * extra record Skyetel keeps when a fax machine hands a fax over. When a quota is used up, sending from the portal
+ * extra record Skyetel keeps when a fax machine hands a fax over, nor (unless Settings > Faxes says so) junk faxes. When a quota is used up, sending from the portal
  * stops (or it only warns, if that's how it's set). Faxes coming in, and ones sent from a fax machine, never go
  * through the portal first, so they can't be stopped; they still count.
  */
@@ -47,7 +47,8 @@ function quotaUsed(int $clientId, string $counts): int
 {
     $what = str_starts_with($counts, 'pages') ? 'COALESCE(f.fax_pages, 0)' : '1';
     $sent = "f.fax_direction = 'out' AND f.fax_status IN ('sending', 'delivered') AND NOT " . handoffSql('f');
-    $which = str_ends_with($counts, '_sent') ? $sent : "($sent) OR (f.fax_direction = 'in' AND f.fax_status = 'received')";
+    $received = "f.fax_direction = 'in' AND f.fax_status = 'received'" . (config('junk_counts') ? '' : ' AND f.fax_junk = 0');
+    $which = str_ends_with($counts, '_sent') ? $sent : "($sent) OR ($received)";
     return (int) val(
         "SELECT COALESCE(SUM($what), 0) FROM faxes f WHERE f.fax_client_id = ? AND f.fax_time >= ? AND ($which)",
         [$clientId, date('Y-m-01 00:00:00')]

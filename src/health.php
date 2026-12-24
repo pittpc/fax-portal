@@ -9,7 +9,7 @@ function portalCounts(): array
 {
     return array_map('intval', one(
         "SELECT
-            (SELECT COUNT(*) FROM faxes WHERE fax_client_id IS NULL AND fax_deleted_at IS NULL) AS unassigned,
+            (SELECT COUNT(*) FROM faxes WHERE fax_client_id IS NULL AND fax_deleted_at IS NULL AND fax_junk = 0) AS unassigned,
             (SELECT COUNT(*) FROM faxes WHERE fax_file IS NULL AND fax_purged_at IS NULL AND fax_deleted_at IS NULL AND fax_download_attempts >= 10) AS download_failed,
             (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'out' AND fax_status = 'sending' AND fax_deleted_at IS NULL AND fax_client_id IS NOT NULL AND fax_time < NOW() - INTERVAL 1 HOUR) AS stuck,
             (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'out' AND fax_status = 'failed' AND " . handoffSql('faxes') . " AND fax_resent_fax_id IS NULL

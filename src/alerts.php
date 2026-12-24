@@ -166,7 +166,7 @@ function sendMissedFaxAlerts(): int
 
         $first = $faxes[0];
         $last = $faxes[count($faxes) - 1];
-        if (!$last['fax_client_id'] || !$last['fax_number_id'] || $last['client_archived_at']) {
+        if (!$last['fax_client_id'] || !$last['fax_number_id'] || $last['client_archived_at'] || $last['fax_junk']) {
             continue;
         }
         $gotThrough = val(

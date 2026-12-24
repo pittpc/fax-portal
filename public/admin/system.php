@@ -113,7 +113,7 @@ $stats = one(
         (SELECT COUNT(*) FROM faxes WHERE fax_status IN ('sending', 'receiving')) AS in_progress,
         (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'in' AND fax_status = 'received' AND fax_file IS NULL AND fax_purged_at IS NULL AND fax_deleted_at IS NULL AND fax_download_attempts < 10) AS downloading,
         (SELECT COUNT(*) FROM faxes WHERE fax_file IS NULL AND fax_purged_at IS NULL AND fax_deleted_at IS NULL AND fax_download_attempts >= 10) AS download_failed,
-        (SELECT COUNT(*) FROM faxes WHERE fax_client_id IS NULL AND fax_deleted_at IS NULL) AS unassigned"
+        (SELECT COUNT(*) FROM faxes WHERE fax_client_id IS NULL AND fax_deleted_at IS NULL AND fax_junk = 0) AS unassigned"
 );
 $diskBytes = (int) val('SELECT COALESCE(SUM(fax_file_size), 0) FROM faxes WHERE fax_file IS NOT NULL');
 

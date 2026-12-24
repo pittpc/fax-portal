@@ -15,11 +15,11 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
         [$scope, $params] = faxScope($user);
         $unread = (int) val(
             "SELECT COUNT(*) FROM faxes f WHERE f.fax_direction = 'in' AND f.fax_status = 'received' AND f.fax_read_at IS NULL
-               AND f.fax_deleted_at IS NULL AND f.fax_client_id IS NOT NULL AND $scope",
+               AND f.fax_deleted_at IS NULL AND f.fax_junk = 0 AND f.fax_client_id IS NOT NULL AND $scope",
             $params
         );
         if (isAdmin($user)) {
-            $unassigned = (int) val('SELECT COUNT(*) FROM faxes WHERE fax_client_id IS NULL AND fax_deleted_at IS NULL');
+            $unassigned = (int) val('SELECT COUNT(*) FROM faxes WHERE fax_client_id IS NULL AND fax_deleted_at IS NULL AND fax_junk = 0');
         }
     }
 

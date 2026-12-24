@@ -1,7 +1,7 @@
 <?php
 /*
- * Fax lists: Received (default), Sent, All (both together), and for admins Unassigned
- * (faxes on numbers not yet given to a client).
+ * Fax lists: Received (default), Sent, All (both together), Junk (from blocked senders, src/junk.php), and for admins
+ * Unassigned (faxes on numbers not yet given to a client).
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -10,7 +10,7 @@ $admin = isAdmin($user);
 $perPage = perPage();
 
 $box = get('box', 'received');
-if (!in_array($box, ['received', 'sent', 'all', 'unassigned'], true) || ($box === 'unassigned' && !$admin)) {
+if (!in_array($box, ['received', 'sent', 'all', 'junk', 'unassigned'], true) || ($box === 'unassigned' && !$admin)) {
     $box = 'received';
 }
 
@@ -20,7 +20,7 @@ $myNumberIds = array_map(fn ($n) => (int) $n['number_id'], $numbers);
 
 // Mark all as read: client users only (PittPC staff opening faxes doesn't mark them read for the client either)
 $unreadSql = "FROM faxes f WHERE f.fax_direction = 'in' AND f.fax_status = 'received' AND f.fax_read_at IS NULL
-              AND f.fax_deleted_at IS NULL AND f.fax_client_id IS NOT NULL AND $scope";
+              AND f.fax_deleted_at IS NULL AND f.fax_junk = 0 AND f.fax_client_id IS NOT NULL AND $scope";
 $canMarkRead = !$admin && in_array($box, ['received', 'all'], true);
 if (isPost()) {
     csrfCheck();
@@ -31,17 +31,28 @@ if (isPost()) {
         }
         flash('success', $marked ? 'Marked ' . $marked . ' fax' . ($marked === 1 ? '' : 'es') . ' as read.' : 'Nothing was unread.');
     }
+    // From the list of blocked senders. A client's people reach their own client's only.
+    if (post('action') === 'unblock') {
+        $block = one('SELECT * FROM blocked_senders WHERE block_id = ?' . ($admin ? '' : ' AND block_client_id = ' . (int) $user['user_client_id']), [(int) post('block_id')]);
+        if ($block) {
+            $moved = unblockSender($block['block_client_id'] !== null ? (int) $block['block_client_id'] : null, $block['block_digits'], (int) $user['user_id']);
+            flash('success', formatPhone($block['block_digits']) . ' is unblocked.' . ($moved ? ' ' . $moved . ' fax' . ($moved === 1 ? '' : 'es') . ' moved back to Received.' : ''));
+        }
+    }
     redirect(queryWith([]));
 }
 $unreadTotal = $canMarkRead ? (int) val("SELECT COUNT(*) $unreadSql", $params) : 0;
 
-$where = ['f.fax_deleted_at IS NULL', $scope];
+$where = ['f.fax_deleted_at IS NULL', $scope, 'f.fax_junk = ' . ($box === 'junk' ? 1 : 0)];
+$junkTotal = $box === 'received' ? (int) val("SELECT COUNT(*) FROM faxes f WHERE f.fax_junk = 1 AND f.fax_deleted_at IS NULL AND $scope", $params) : 0;
 if ($box === 'received') {
     $where[] = "f.fax_direction = 'in' AND f.fax_client_id IS NOT NULL";
 } elseif ($box === 'sent') {
     $where[] = "f.fax_direction = 'out' AND f.fax_client_id IS NOT NULL";
 } elseif ($box === 'all') {
     $where[] = 'f.fax_client_id IS NOT NULL';
+} elseif ($box === 'junk') {
+    $where[] = "f.fax_direction = 'in'";
 } else {
     $where[] = 'f.fax_client_id IS NULL';
 }
@@ -163,7 +174,8 @@ $people = function (array $f): string {
     return $html !== '' ? '<div class="small text-body-secondary fw-normal fax-people">' . $html . '</div>' : '';
 };
 
-$titles = ['received' => 'Received faxes', 'sent' => 'Sent faxes', 'all' => 'All faxes', 'unassigned' => 'Unassigned faxes'];
+$titles = ['received' => 'Received faxes', 'sent' => 'Sent faxes', 'all' => 'All faxes', 'junk' => 'Junk faxes', 'unassigned' => 'Unassigned faxes'];
+$blocked = $box === 'junk' ? blockedSenders($user, $clientFilter) : [];
 $filtering = $search !== '' || $clientFilter || $numberFilter || isset($statusOptions[$statusFilter]) || $range !== null;
 $showClient = $admin && $box !== 'unassigned';
 $showLine = count($numbers) > 1 || $admin;
@@ -180,10 +192,17 @@ $keepNotice = !$admin ? retentionNotice($user['user_client_id'])
     : ($clientFilter ? retentionNotice($clientFilter)
     : (retentionDays() ? 'Fax documents are kept for ' . retentionDays() . ' days, unless a client has its own period. The fax stays in the list after that.' : ''));
 
-pageHeader($titles[$box], $box);
+pageHeader($titles[$box], $box === 'junk' ? 'received' : $box);
+$receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-<?= $keepNotice !== '' ? '1' : '3' ?>">
     <h1 class="h3 mb-0"><?= e($titles[$box]) ?></h1>
+    <div class="d-flex flex-wrap gap-2">
+    <?php if ($junkTotal): ?>
+        <a class="btn btn-sm btn-outline-secondary" href="/inbox.php?box=junk"><i class="bi bi-slash-circle me-1"></i>Junk (<?= number_format($junkTotal) ?>)</a>
+    <?php elseif ($box === 'junk'): ?>
+        <a class="btn btn-sm btn-outline-secondary" href="/inbox.php"><i class="bi bi-arrow-left me-1"></i>Received faxes</a>
+    <?php endif; ?>
     <?php if ($unreadTotal): ?>
         <form method="post" action="<?= e(queryWith([])) ?>" data-confirm="Mark all <?= $unreadTotal ?> new fax<?= $unreadTotal === 1 ? '' : 'es' ?> as read?">
             <?= csrfField() ?>
@@ -191,6 +210,7 @@ pageHeader($titles[$box], $box);
             <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-envelope-open me-1"></i>Mark all as read (<?= $unreadTotal ?>)</button>
         </form>
     <?php endif; ?>
+    </div>
 </div>
 <?php if ($keepNotice !== ''): ?>
     <p class="small text-body-secondary mb-3"><i class="bi bi-clock-history me-1"></i><?= e($keepNotice) ?></p>
@@ -199,6 +219,11 @@ pageHeader($titles[$box], $box);
 <?php if ($box === 'unassigned'): ?>
     <div class="alert alert-info small">These came in on (or went out from) <?= e(faxProviderNames('or')) ?> numbers that aren't set up here yet. Add the number under
         <a href="/admin/numbers.php">Fax numbers</a> and its faxes move to that client.</div>
+<?php endif; ?>
+
+<?php if ($box === 'junk'): ?>
+    <p class="small text-body-secondary mb-3">Faxes from blocked senders. Nobody's emailed about them, and they're removed when other faxes are<?= $admin ? '' : ', but a fax machine on your number still prints them' ?>.
+        Something here by mistake? Open it and choose <strong>Not junk</strong>.</p>
 <?php endif; ?>
 
 <form class="card card-body mb-3 py-3" method="get" action="/inbox.php">
@@ -285,6 +310,8 @@ pageHeader($titles[$box], $box);
             <i class="bi bi-<?= $box === 'sent' ? 'send' : ($box === 'all' ? 'files' : 'inbox') ?> display-6 d-block mb-2"></i>
             <?php if ($filtering): ?>
                 No faxes match your filters.
+            <?php elseif ($box === 'junk'): ?>
+                No junk faxes. To block a sender, open one of its faxes and choose <strong>Block sender</strong> in the <i class="bi bi-three-dots"></i> menu.
             <?php elseif ($box === 'all' && !$numbers && !$admin): ?>
                 Your account doesn't have a fax number yet. Contact <?= e(config('company_name')) ?>.
             <?php elseif ($box === 'all'): ?>
@@ -303,7 +330,7 @@ pageHeader($titles[$box], $box);
                 <thead class="table-light">
                 <tr>
                     <th class="pick"><label><input class="form-check-input" type="checkbox" id="pickAll" aria-label="Select all on this page"></label></th>
-                    <?php if ($box === 'received'): ?>
+                    <?php if ($receivedLike): ?>
                         <th><?= sortLink('From', 'from', $sortKey, $sortDir) ?></th>
                         <?php if ($showLine): ?><th><?= sortLink('To', 'line', $sortKey, $sortDir) ?></th><?php endif; ?>
                         <?php if ($showClient): ?><th><?= sortLink('Client', 'client', $sortKey, $sortDir) ?></th><?php endif; ?>
@@ -339,13 +366,13 @@ pageHeader($titles[$box], $box);
                 </thead>
                 <tbody>
                 <?php foreach ($faxes as $f):
-                    $unread = $f['fax_direction'] === 'in' && $f['fax_status'] === 'received' && !$f['fax_read_at'];
+                    $unread = $f['fax_direction'] === 'in' && $f['fax_status'] === 'received' && !$f['fax_read_at'] && $box !== 'junk';
                     $href = '/fax.php?id=' . (int) $f['fax_id'];
                     ?>
                     <tr class="<?= $unread ? 'fw-semibold' : '' ?>" data-href="<?= e($href) ?>">
                         <td class="pick"><label><input class="form-check-input" type="checkbox" name="ids[]" value="<?= (int) $f['fax_id'] ?>" form="bulkForm" <?= $f['fax_file'] ? 'data-file' : '' ?>
                             aria-label="Select the fax <?= $f['fax_direction'] === 'in' ? 'from ' . e(formatPhone($f['fax_from'])) : 'to ' . e(formatPhone($f['fax_to'])) ?>"></label></td>
-                        <?php if ($box === 'received'): ?>
+                        <?php if ($receivedLike): ?>
                             <td><?= $unread ? '<span class="unread-dot me-2"></span>' : '' ?><a class="text-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($f['fax_from'])) ?></a>
                                 <?php if ($f['contact_name']): ?><div class="small text-body-secondary text-truncate fax-sub fw-normal"><?= e($f['contact_name']) ?></div><?php endif; ?></td>
                             <?php if ($showLine): ?><td><?= e($lineText($f)) ?></td><?php endif; ?>
@@ -402,6 +429,14 @@ pageHeader($titles[$box], $box);
                                     <button class="btn btn-sm btn-outline-primary" type="submit" title="Send again"><i class="bi bi-arrow-repeat"></i></button>
                                 </form>
                             <?php endif; ?>
+                            <?php if ($box === 'junk'): ?>
+                                <form method="post" action="/fax.php" class="d-inline">
+                                    <?= csrfField() ?>
+                                    <input type="hidden" name="id" value="<?= (int) $f['fax_id'] ?>">
+                                    <input type="hidden" name="action" value="not_junk">
+                                    <button class="btn btn-sm btn-outline-secondary" type="submit">Not junk</button>
+                                </form>
+                            <?php endif; ?>
                             <?php if ($f['fax_file']): ?>
                                 <?php if (faxRemovalSoon($f)): ?>
                                     <span class="text-warning me-2" tabindex="0" data-bs-toggle="tooltip"
@@ -421,5 +456,33 @@ pageHeader($titles[$box], $box);
     <?php endif; ?>
 </div>
 <?= paginationNav($total, $perPage, $page) ?>
+<?php if ($blocked): ?>
+    <div class="card mt-3" id="blocked">
+        <div class="card-header fw-semibold"><i class="bi bi-slash-circle me-2"></i>Blocked senders</div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light"><tr><th>Number</th><?php if ($admin): ?><th>Client</th><?php endif; ?><th>Blocked</th><th class="text-end">Faxes here</th><th></th></tr></thead>
+                <tbody>
+                <?php foreach ($blocked as $b): ?>
+                    <tr>
+                        <td><?= e(formatPhone($b['block_digits'])) ?><?php if ($b['contact_name']): ?><div class="small text-body-secondary"><?= e($b['contact_name']) ?></div><?php endif; ?></td>
+                        <?php if ($admin): ?><td><?= $b['block_client_id'] === null ? '<span class="badge text-bg-dark">Every client</span>' : e($b['client_name']) ?></td><?php endif; ?>
+                        <td class="small"><?= e(($b['user_name'] ?? 'Someone') . ', ' . fmtDateShort($b['block_created_at'])) ?></td>
+                        <td class="text-end"><?= (int) $b['faxes'] ?></td>
+                        <td class="text-end">
+                            <form method="post" action="<?= e(queryWith([])) ?>">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="unblock">
+                                <input type="hidden" name="block_id" value="<?= (int) $b['block_id'] ?>">
+                                <button class="btn btn-sm btn-outline-secondary" type="submit">Unblock</button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+<?php endif; ?>
 <?php
 pageFooter();

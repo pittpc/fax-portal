@@ -120,7 +120,7 @@ pageHeader('Usage', 'admin');
 </div>
 <p class="small text-body-secondary mt-3 mb-0">
     Sent counts delivered faxes. Failed counts both directions. Faxes deleted from the portal are included.
-    Cost is what <?= e(faxProviderNames('or')) ?> reports for each fax, so number rental and its other charges aren't in it.
+    Cost is what <?= e(faxProviderNames('or')) ?> reports for each fax, so number rental and its other charges aren't in it. Junk faxes are counted, since they're charged like any other.
     <?php if ($month <= $firstMonth): ?><strong>The portal's records start on <?= e(date('M j, Y', strtotime($first))) ?>,</strong> so this month may be missing earlier faxes.<?php endif; ?>
 </p>
 <?php
