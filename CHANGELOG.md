@@ -17,6 +17,7 @@ The first release for other MSPs.
 
 **For you**
 
+- Your own name, logo, icon and color, on every page and in emails.
 - Every client on one dashboard, with what needs attention.
 - Client admins look after their own users, up to the limit you set. Quotas by pages or faxes a month.
 - Encrypted documents, and how long they're kept, for each client.

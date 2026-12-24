@@ -16,7 +16,7 @@ self.addEventListener('push', function (event) {
     var jobs = [self.registration.showNotification(m.title || 'Something new in the fax portal', {
         body: m.body || '',
         tag: m.tag || 'fax',
-        icon: '/assets/icons/icon-192.png',
+        icon: '/brand.php?f=icon-192',
         badge: '/assets/icons/badge-96.png',
         data: { url: m.url || '/' }
     })];

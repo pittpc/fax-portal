@@ -150,6 +150,7 @@ Run the commands as root.
 
 1. **Sign in** at `https://fax.example.com`. The dashboard lists what still has to be filled in under **Admin > Settings**:
    - **General:** the portal's address, your company's name, and how clients reach you.
+   - **Logo and color:** optional, to make it look like yours.
    - **Skyetel:** the API SID and secret, from the Skyetel portal under Settings > API Keys. Then press **Test Skyetel**.
    - **Email:** the address emails come from. Leave the SMTP server empty to use the server's own mail, or fill in an account. Then press **Send a test email**.
 2. **Open Admin > System status.** Every check should be green, apart from optional ones you don't need.

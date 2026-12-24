@@ -38,6 +38,7 @@ require_once __DIR__ . '/junk.php';
 require_once __DIR__ . '/outbox.php';
 require_once __DIR__ . '/nextcloud.php';
 require_once __DIR__ . '/push.php';
+require_once __DIR__ . '/brand.php';
 require_once __DIR__ . '/alerts.php';
 require_once __DIR__ . '/health.php';
 require_once __DIR__ . '/poller.php';

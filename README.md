@@ -20,6 +20,7 @@ It works with [Skyetel](https://skyetel.com) fax numbers today. Other carriers c
 
 ## What you get
 
+- **Your name, logo and color** on every page, in emails and on phones' home screens.
 - **Every client on one dashboard**, with what needs attention: a fax machine that stopped printing, faxes that are stuck, a carrier that can't be reached.
 - **Limits per client:** how many users, how many pages or faxes a month, and how long documents are kept. Client admins look after their own users.
 - **Monthly usage by client**, with a CSV for billing.
@@ -29,6 +30,8 @@ It works with [Skyetel](https://skyetel.com) fax numbers today. Other carriers c
 - **Copies in a client's Nextcloud**, if they have one.
 
 ![The MSP's dashboard](docs/screenshots/admin.png)
+
+![The same portal with another MSP's logo and color](docs/screenshots/look.png)
 
 ![On a phone](docs/screenshots/phone.png)
 

@@ -109,6 +109,26 @@ with sync_playwright() as p:
     shot(office, 'send', '/send.php', compose, height=1000)
     admin = person(*ADMIN)
     shot(admin, 'admin', '/')
+    # Another MSP's look
+    from PIL import ImageDraw, ImageFont
+    logo = Image.new('RGBA', (760, 160), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(logo)
+    draw.arc((10, 30, 130, 150), 180, 360, fill='white', width=16)
+    draw.arc((50, 60, 170, 180), 180, 360, fill='white', width=16)
+    draw.text((205, 38), 'Riverbend IT', font=ImageFont.truetype('DejaVuSans-Bold.ttf', 76), fill='white')
+    logo.save('tmp/logo.png')
+    admin.goto(BASE + '/admin/settings.php?tab=look')
+    admin.fill('#f_brand_color', '#0f766e')
+    admin.set_input_files('#f_brand_logo', 'tmp/logo.png')
+    admin.click('.card-footer button[type=submit]')
+    admin.wait_for_load_state()
+    shot(office, 'look', '/', height=500)
+    admin.goto(BASE + '/admin/settings.php?tab=look')
+    admin.fill('#f_brand_color', '#1e3a5f')
+    admin.check('#f_brand_logo_remove')
+    admin.click('.card-footer button[type=submit]')
+    admin.wait_for_load_state()
+
     phone = person(f'priya{maple}@office.test', 'ClientPass123!', 390, 760, is_mobile=True, has_touch=True)
     parts = []
     for i, path in enumerate(('/', '/inbox.php', f'/fax.php?id={failed}')):
@@ -123,5 +143,5 @@ with sync_playwright() as p:
     sheet.save('tmp/phones.png')
     save('phone', 'tmp/phones.png')
     b.close()
-check('taken', len(os.listdir(OUT)) == 5)
+check('taken', len(os.listdir(OUT)) == 6)
 done()

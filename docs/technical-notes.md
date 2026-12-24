@@ -35,6 +35,11 @@ tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 - The address to send to comes from the browser, so only the four push services are allowed (`PUSH_SERVICES`, plus `push_services` in `config.php`). Otherwise someone could make the server post to an address of their choosing.
 - A device goes when its push service says it's gone (404 or 410), or after 20 failures in a row. A service that doesn't answer is skipped for the rest of that run, so it can't hold up the every-minute check for more than a few seconds.
 
+## Logo and color (`src/brand.php`)
+
+- `app.css` has the standard color as CSS variables. `brandStyle()` replaces them in the page head when another one is saved, along with the shades made from it: hover, text on it, and a darker one for text on white. Text always has a contrast of at least 4 to 1 with the color.
+- Uploaded pictures are redrawn with GD, so only pixels are kept. `makeBrandIcons()` makes the five icons when the settings are saved. `public/brand.php` serves them to anyone, since the sign-in page needs them, and falls back to the standard ones.
+
 ## How the poller works (`src/poller.php`, `src/providers/SkyetelProvider.php`)
 
 Each provider that's set up is checked in turn. These are Skyetel's steps 1, 2 and 4; the rest is the same for all.

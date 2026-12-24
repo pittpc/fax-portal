@@ -2,13 +2,23 @@
 
 For the MSP's own staff. What clients need to know is in the portal itself, under **Help with faxes** in the user menu.
 
-**Every day**: [Setting up a client](#setting-up-a-client) · [Who can do what](#who-can-do-what) · [Limits per client](#limits-per-client) · [Sending to several people, and sending later](#sending-to-several-people-and-sending-later) · [Junk faxes](#junk-faxes) · [Confirmation pages](#confirmation-pages) · [How long documents are kept](#how-long-documents-are-kept) · [Contacts, handling and usage](#contacts-handling-and-usage) · [Copies in Nextcloud](#copies-in-nextcloud) · [On a phone, with notifications](#on-a-phone-with-notifications) · [Using the portal as someone else](#using-the-portal-as-someone-else) · [Audit log](#audit-log)
+**Every day**: [Your logo and color](#your-logo-and-color) · [Setting up a client](#setting-up-a-client) · [Who can do what](#who-can-do-what) · [Limits per client](#limits-per-client) · [Sending to several people, and sending later](#sending-to-several-people-and-sending-later) · [Junk faxes](#junk-faxes) · [Confirmation pages](#confirmation-pages) · [How long documents are kept](#how-long-documents-are-kept) · [Contacts, handling and usage](#contacts-handling-and-usage) · [Copies in Nextcloud](#copies-in-nextcloud) · [On a phone, with notifications](#on-a-phone-with-notifications) · [Using the portal as someone else](#using-the-portal-as-someone-else) · [Audit log](#audit-log)
 
 **Keeping it safe**: [Two-step sign-in](#two-step-sign-in) · [Passkeys](#passkeys) · [Encrypted faxes](#encrypted-faxes)
 
 **Keeping it running**: [Monitoring](#monitoring) · [Backup and restore](#backup-and-restore)
 
 **The carrier**: [What clients see of the carrier](#what-clients-see-of-the-carrier) · [Before relying on it: check against real faxes](#before-relying-on-it-check-against-real-faxes) · [Things the Skyetel API doesn't do](#things-the-skyetel-api-doesnt-do)
+
+## Your logo and color
+
+**Admin > Settings > Logo and color** makes the portal look like yours. Its name is under **General**.
+
+- **Color** is for the top bar, buttons, emails and the icon. When it's light, the text on it turns dark by itself.
+- **Logo** takes the place of the name in the top bar and on the sign-in page. A white logo works on a colored bar. For one made for white paper, set **Top bar** to White.
+- **Square icon** is for browser tabs and phones' home screens. Without one, it's a printer on your color. Phones that already have the portal on their home screen may keep the old icon until it's added again.
+
+The pictures are kept in `storage/branding/`. If they're ever lost, the portal shows its name and standard icon until you add them again.
 
 ## Setting up a client
 

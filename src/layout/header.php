@@ -36,21 +36,22 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow, noarchive">
     <title><?= e($title) ?> - <?= e($app) ?></title>
-    <meta name="theme-color" content="#1e3a5f">
-    <link rel="icon" type="image/png" href="<?= e(asset('icons/icon-48.png')) ?>">
-    <link rel="apple-touch-icon" href="<?= e(asset('icons/apple-touch-icon.png')) ?>">
+    <meta name="theme-color" content="<?= whiteBar() ? '#ffffff' : e(brandColor()) ?>">
+    <link rel="icon" type="image/png" href="<?= e(brandIconUrl('icon-48')) ?>">
+    <link rel="apple-touch-icon" href="<?= e(brandIconUrl('apple-touch-icon')) ?>">
     <link rel="manifest" href="/manifest.php">
     <meta name="apple-mobile-web-app-title" content="<?= e($app) ?>">
     <link rel="stylesheet" href="<?= e(asset('vendor/bootstrap/bootstrap.min.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('vendor/bootstrap-icons/bootstrap-icons.min.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
+    <?= brandStyle() ?>
 </head>
 <body class="<?= $bare ? 'bare' : (!empty($user['user_compact_tables']) ? 'compact-tables' : '') ?>"<?= $user && !$bare && !isAdmin($user) && !impersonating() ? ' data-unread="' . $unread . '"' : '' ?><?= in_array($active, ['dashboard', 'received', 'sent', 'all', 'unassigned'], true) ? ' data-keep-fresh' : '' ?>>
 <?= !$bare && $user && impersonating() ? impersonationBar($user) : '' ?>
 <?php if (!$bare && $user): ?>
-<nav class="navbar navbar-expand-lg navbar-dark app-navbar">
+<nav class="navbar navbar-expand-lg app-navbar<?= darkBar() ? ' navbar-dark' : '' ?><?= whiteBar() ? ' white-bar' : '' ?>">
     <div class="container-xl">
-        <a class="navbar-brand fw-semibold" href="/"><i class="bi bi-printer me-2"></i><?= e($app) ?></a>
+        <a class="navbar-brand fw-semibold" href="/"><?= brandMark() ?></a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Menu">
             <span class="navbar-toggler-icon"></span>
         </button>
@@ -85,7 +86,7 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
                     </li>
                 <?php endif; ?>
             </ul>
-            <a class="btn btn-light btn-sm me-lg-3 my-2 my-lg-0" href="/send.php"><i class="bi bi-plus-lg me-1"></i>Send a fax</a>
+            <a class="btn btn-<?= darkBar() ? 'light' : (whiteBar() ? 'primary' : 'dark') ?> btn-sm me-lg-3 my-2 my-lg-0" href="/send.php"><i class="bi bi-plus-lg me-1"></i>Send a fax</a>
             <ul class="navbar-nav">
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
@@ -168,8 +169,12 @@ function authCardStart(string $title): void
     <div class="auth-card card shadow-sm">
         <div class="card-body p-4">
             <div class="text-center mb-4">
-                <div class="auth-logo"><i class="bi bi-printer"></i></div>
-                <h1 class="h4 mb-0"><?= e(config('app_name')) ?></h1>
+                <?php if (brandLogoUrl() !== null): ?>
+                    <h1 class="auth-mark<?= whiteBar() ? '' : ' in-color' ?>"><?= brandMark() ?></h1>
+                <?php else: ?>
+                    <div class="auth-logo"><i class="bi bi-printer"></i></div>
+                    <h1 class="h4 mb-0"><?= e(config('app_name')) ?></h1>
+                <?php endif; ?>
                 <div class="text-body-secondary small"><?= e($title) ?></div>
             </div>
 <?php

@@ -8,7 +8,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 header('Content-Type: application/manifest+json');
 header('Cache-Control: public, max-age=3600');
 
-$icon = fn (string $file, string $size, string $purpose) => ['src' => asset('icons/' . $file), 'sizes' => $size, 'type' => 'image/png', 'purpose' => $purpose];
+$icon = fn (string $name, string $size, string $purpose) => ['src' => brandIconUrl($name), 'sizes' => $size, 'type' => 'image/png', 'purpose' => $purpose];
 echo json_encode([
     'id' => '/',
     'name' => (string) config('app_name'),
@@ -17,11 +17,11 @@ echo json_encode([
     'scope' => '/',
     'display' => 'standalone',
     'background_color' => '#f4f6f9',
-    'theme_color' => '#1e3a5f',
+    'theme_color' => whiteBar() ? '#ffffff' : brandColor(),
     'icons' => [
-        $icon('icon-192.png', '192x192', 'any'),
-        $icon('icon-512.png', '512x512', 'any'),
-        $icon('maskable-512.png', '512x512', 'maskable'),
+        $icon('icon-192', '192x192', 'any'),
+        $icon('icon-512', '512x512', 'any'),
+        $icon('maskable-512', '512x512', 'maskable'),
     ],
     'shortcuts' => [
         ['name' => 'Send a fax', 'url' => '/send.php'],

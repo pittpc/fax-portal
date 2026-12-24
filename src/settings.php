@@ -35,6 +35,16 @@ function settingsSchema(): array
             'source_url' => ['label' => 'Link to your version\'s source code', 'type' => 'url', 'icon' => 'bi-code-slash',
                 'help' => 'Only if you\'ve changed the portal\'s code. Its license (AGPL v3) says the people who use your version can get it, so the Help page links here. Leave empty otherwise.'],
         ]],
+        'look' => ['label' => 'Logo and color', 'icon' => 'bi-palette', 'fields' => [
+            'brand_color' => ['label' => 'Color', 'type' => 'color', 'required' => true,
+                'help' => 'For the top bar, buttons, emails and the icon. Text on it turns dark by itself when the color is light.'],
+            'brand_bar' => ['label' => 'Top bar', 'type' => 'select', 'icon' => 'bi-window', 'options' => ['color' => 'In your color', 'white' => 'White'],
+                'help' => 'White suits a colored logo made for white paper.'],
+            'brand_logo' => ['label' => 'Logo', 'type' => 'image',
+                'help' => 'Takes the place of the portal\'s name in the top bar and on the sign-in page. PNG or JPEG, wide rather than tall, and see-through around the edges looks best.'],
+            'brand_icon' => ['label' => 'Square icon', 'type' => 'image',
+                'help' => 'For browser tabs and phones\' home screens. PNG or JPEG, at least 512 by 512 pixels. Without one, it\'s a printer on your color.'],
+        ]],
         ...$providers,
         'email' => ['label' => 'Email', 'icon' => 'bi-envelope', 'fields' => [
             'mail.from_email' => ['label' => 'Send from address', 'type' => 'email', 'required' => true, 'icon' => 'bi-envelope'],
@@ -96,6 +106,11 @@ function settingsFromFileOnly(): array
 const SETTING_DEFAULTS = [
     'alerts_email' => '',
     'source_url' => '',
+    'brand_color' => BRAND_COLOR,
+    'brand_bar' => 'color',
+    'brand_logo' => '',
+    'brand_icon' => '',
+    'brand_icons' => '', // which set of icons public/brand.php has, not a field
     'junk_counts' => false,
     'trust_this_server' => true,
     'trusted_proxies' => [],
@@ -210,14 +225,15 @@ function decryptSecret(string $stored): ?string
 // ---------------------------------------------------------------- saving a tab
 
 /**
- * Checks and saves the posted fields of one tab.
+ * Checks and saves the posted fields of one tab, and its uploaded pictures ($files).
  * Returns [errors by key, changed keys]. Nothing is saved when there are errors.
  */
-function saveSettingsTab(string $tab, array $post): array
+function saveSettingsTab(string $tab, array $post, array $files = []): array
 {
     $fields = settingsSchema()[$tab]['fields'] ?? [];
     $errors = [];
     $values = [];
+    $pictures = []; // new ones, written once everything else is fine too
 
     foreach ($fields as $key => $f) {
         $name = str_replace('.', '__', $key);
@@ -264,6 +280,25 @@ function saveSettingsTab(string $tab, array $post): array
                 }
                 $values[$key] = $raw;
                 break;
+            case 'color':
+                $raw = '#' . ltrim(strtolower((string) $raw), '#');
+                if (!preg_match('/^#[0-9a-f]{6}$/', $raw)) {
+                    $errors[$key] = $label . ' must be six digits or letters from a to f, like ' . BRAND_COLOR . '.';
+                    continue 2;
+                }
+                $values[$key] = $raw;
+                break;
+            case 'image':
+                if (($files[$name]['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                    try {
+                        $pictures[$key] = openBrandUpload($files[$name]);
+                    } catch (RuntimeException $e) {
+                        $errors[$key] = $e->getMessage();
+                    }
+                } elseif (($post[$name . '_remove'] ?? '') === '1') {
+                    $values[$key] = '';
+                }
+                continue 2;
             case 'iplist':
                 $list = array_values(array_filter(array_map('trim', preg_split('/[\s,]+/', (string) $raw))));
                 foreach ($list as $entry) {
@@ -289,6 +324,14 @@ function saveSettingsTab(string $tab, array $post): array
         return [$errors, []];
     }
 
+    foreach ($pictures as $key => $img) {
+        try {
+            $values[$key] = $key === 'brand_logo' ? saveBrandLogo($img) : saveBrandIcon($img);
+        } catch (RuntimeException $e) {
+            return [[$key => $fields[$key]['label'] . ' couldn\'t be saved: ' . $e->getMessage()], []];
+        }
+    }
+
     // Only what actually changed is saved, so untouched fields keep following config.php
     $changed = [];
     foreach ($values as $key => $value) {
@@ -303,6 +346,14 @@ function saveSettingsTab(string $tab, array $post): array
         setSetting('cfg.' . $key, json_encode($stored, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         configSet($key, $value);
         $changed[] = $fields[$key]['label'];
+    }
+    if ($tab === 'look' && $changed) {
+        foreach (['logo', 'icon'] as $picture) {
+            if (($values['brand_' . $picture] ?? null) === '') {
+                removeBrandPicture($picture);
+            }
+        }
+        makeBrandIcons();
     }
     return [[], $changed];
 }

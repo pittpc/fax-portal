@@ -20,7 +20,7 @@ if (isPost()) {
 
     if ($action === 'save') {
         try {
-            [$errors, $changed] = saveSettingsTab($tab, $_POST);
+            [$errors, $changed] = saveSettingsTab($tab, $_POST, $_FILES);
         } catch (Throwable $e) {
             [$errors, $changed] = [['_' => 'Couldn\'t save: ' . $e->getMessage()], []];
         }
@@ -102,6 +102,19 @@ function settingField(string $key, array $f, ?array $old, array $errors, array $
         case 'textarea':
             return '<div class="mb-3">' . $label . '<textarea class="form-control' . $invalid . '" id="' . $id . '" name="' . $name . '" rows="4" maxlength="' . (int) ($f['max'] ?? 1000) . '">' . e($value) . '</textarea>' . $help . $error . '</div>';
 
+        case 'color':
+            $hex = preg_match('/^#[0-9a-f]{6}$/i', (string) $value) ? $value : brandColor();
+            return '<div class="mb-3">' . $label . '<div class="input-group brand-color">'
+                . '<input class="form-control form-control-color" type="color" value="' . e($hex) . '" aria-label="Pick a color" data-color-pick="#' . $id . '">'
+                . '<input class="form-control font-monospace' . $invalid . '" type="text" id="' . $id . '" name="' . $name . '" value="' . e($value) . '" maxlength="7" required>'
+                . '</div>' . $help . $error . '</div>';
+
+        case 'image':
+            $src = $key === 'brand_logo' ? brandLogoUrl() : (config($key) !== '' ? brandIconUrl('icon-192') : null);
+            $now = $src === null ? '' : '<div class="d-flex align-items-center gap-3 mb-2"><span class="brand-sample' . ($key === 'brand_logo' && !whiteBar() ? ' in-color' : '') . '"><img src="' . e($src) . '" alt="' . e($f['label']) . ' now"></span>'
+                . '<div class="form-check"><input class="form-check-input" type="checkbox" id="' . $id . '_remove" name="' . $name . '_remove" value="1"><label class="form-check-label" for="' . $id . '_remove">Remove it</label></div></div>';
+            return '<div class="mb-3">' . $label . $now . '<input class="form-control' . $invalid . '" type="file" id="' . $id . '" name="' . $name . '" accept="image/png,image/jpeg">' . $help . $error . '</div>';
+
         case 'iplist':
             $text = is_array($value) ? implode("\n", $value) : (string) $value;
             return '<div class="mb-3">' . $label . '<textarea class="form-control font-monospace' . $invalid . '" id="' . $id . '" name="' . $name . '" rows="3" placeholder="192.0.2.50&#10;10.0.0.0/8">' . e($text) . '</textarea>' . $help . $error . '</div>';
@@ -149,7 +162,7 @@ pageHeader('Settings', 'admin');
             <div class="alert alert-danger">Nothing was saved. Fix the highlighted <?= count($errors) === 1 ? 'field' : 'fields' ?> and save again.</div>
         <?php endif; ?>
 
-        <form class="card" method="post" action="/admin/settings.php?tab=<?= e($tab) ?>" novalidate>
+        <form class="card" method="post" action="/admin/settings.php?tab=<?= e($tab) ?>" enctype="multipart/form-data" novalidate>
             <?= csrfField() ?>
             <input type="hidden" name="tab" value="<?= e($tab) ?>">
             <input type="hidden" name="action" value="save">
@@ -178,5 +191,20 @@ pageHeader('Settings', 'admin');
         <?php endif; ?>
     </div>
 </div>
+<?php if ($tab === 'look'): ?>
+<script>
+    // The color picker and the box next to it follow each other
+    document.querySelectorAll('[data-color-pick]').forEach(function (pick) {
+        var box = document.querySelector(pick.getAttribute('data-color-pick'));
+        pick.addEventListener('input', function () { box.value = pick.value; });
+        box.addEventListener('input', function () {
+            var hex = '#' + box.value.trim().replace(/^#/, '');
+            if (/^#[0-9a-f]{6}$/i.test(hex)) {
+                pick.value = hex.toLowerCase();
+            }
+        });
+    });
+</script>
+<?php endif; ?>
 <?php
 pageFooter();
