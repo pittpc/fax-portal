@@ -16,13 +16,13 @@ if (postTooLarge()) {
 } else {
     csrfCheck();
     try {
-        $fax = buildFaxFromForm($user);
+        $fax = buildFaxFromForm($user, true);
         session_write_close();
         header('Content-Type: application/pdf');
         header('Content-Disposition: inline; filename="fax-preview.pdf"');
         header('Cache-Control: private, no-store');
-        header('Content-Length: ' . filesize($fax['pdf']));
-        readfile($fax['pdf']);
+        header('Content-Length: ' . filesize($fax['faxes'][0]['pdf']));
+        readfile($fax['faxes'][0]['pdf']);
         removeDir($fax['work_dir']);
         exit;
     } catch (FaxFormException $e) {

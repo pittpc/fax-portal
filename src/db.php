@@ -108,7 +108,7 @@ function schemaAtLeast(int $version): bool
 }
 
 /** The code can't work with tables older than this. Raise it with every update that adds, renames or removes something the pages use. */
-const SCHEMA_NEEDED = 15;
+const SCHEMA_NEEDED = 16;
 
 /** Between updating the code and running bin/update_db.php: a short wait page, instead of errors */
 function waitForDatabaseUpdate(): void

@@ -76,7 +76,7 @@ CREATE TABLE faxes (
     fax_client_id INT UNSIGNED NULL,
     fax_number_id INT UNSIGNED NULL,
     fax_direction ENUM('in','out') NOT NULL,
-    fax_status ENUM('sending','delivered','receiving','received','failed') NOT NULL,
+    fax_status ENUM('sending','delivered','receiving','received','failed','waiting') NOT NULL,
     fax_from VARCHAR(20) NOT NULL DEFAULT '',
     fax_to VARCHAR(20) NOT NULL DEFAULT '',
     fax_recipient_name VARCHAR(200) NULL,
@@ -90,6 +90,9 @@ CREATE TABLE faxes (
     fax_resent_fax_id INT UNSIGNED NULL,
     fax_time DATETIME NOT NULL,
     fax_finished_at DATETIME NULL,
+    fax_send_at DATETIME NULL,
+    fax_send_tries TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    fax_batch CHAR(12) CHARACTER SET ascii COLLATE ascii_bin NULL,
     fax_read_at DATETIME NULL,
     fax_read_by_user_id INT UNSIGNED NULL,
     fax_handled_by_user_id INT UNSIGNED NULL,
@@ -121,6 +124,7 @@ CREATE TABLE faxes (
     KEY idx_fax_number (fax_number_id),
     KEY idx_fax_status (fax_status),
     KEY idx_fax_remote_callid (fax_remote_callid),
+    KEY idx_fax_batch (fax_batch),
     CONSTRAINT fk_fax_client FOREIGN KEY (fax_client_id) REFERENCES clients (client_id),
     CONSTRAINT fk_fax_number FOREIGN KEY (fax_number_id) REFERENCES fax_numbers (number_id) ON DELETE SET NULL,
     CONSTRAINT fk_fax_sender FOREIGN KEY (fax_sent_by_user_id) REFERENCES users (user_id) ON DELETE SET NULL
@@ -242,4 +246,4 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- This file already includes every update in sql/updates/ up to this number
-INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '15');
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '16');

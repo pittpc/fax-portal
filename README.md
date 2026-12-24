@@ -136,6 +136,16 @@ Both are under **Admin > Clients > Edit**, and empty means no limit.
   - When it's used up, either sending from the portal stops until the 1st, or it only warns. Faxes coming in, and ones sent from a fax machine, can't be stopped, since they never go through the portal first.
   - You and the client's admins get an email at 80% and at 100%. The client's dashboard and Send page show what's left, and so do **Admin > Clients** and **Admin > Usage**.
 
+## Sending to several people, and sending later
+
+On **Send a fax**, **Add another recipient** (or **Add** next to a name under Contacts) sends the same fax to up to 25 people. Each gets a fax of their own with only their name on the cover page. They go out over the next few minutes, and the sender gets one email with all the results.
+
+**Send later** plans a fax for a date and time, up to a year ahead, in the portal's time zone. Until then, its page has **Send now**, **Change time** and **Cancel fax**, and the dashboard says when the next one goes out.
+
+- Both are sent by the every-minute job, so they need the cron job running.
+- If the provider can't be reached at that moment, the portal tries again every 5 minutes for about an hour, then marks the fax failed and emails the sender. It only tries again when it's certain the provider never took the fax, so nobody gets it twice.
+- Waiting faxes count toward the quota of the month they're planned for. A fax to several people is accepted whole or not at all.
+
 ## Junk faxes
 
 **Block sender**, in the ⋯ menu of a received fax, sends that number's faxes to the client's **Junk** folder: they don't count as new and nobody's emailed. It works for the whole office and moves earlier faxes too. Nothing is refused or deleted, so **Not junk** on a fax, or **Unblock** in the list under Junk, brings everything back.
@@ -268,6 +278,7 @@ tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 
 Each provider that's set up is checked in turn. These are Skyetel's steps 1, 2 and 4; the rest is the same for all.
 
+0. Faxes that were waiting (`src/outbox.php`): planned ones whose time has come, and the ones sent to several people. Each is claimed in the database before it's sent, so it can't go out twice, for up to 40 seconds a run.
 1. `GET /vfaxes?sort=-id` page by page until it reaches a fax id it has already seen (up to 10 pages). If Skyetel refuses the sort, or lists oldest first, it reads every page (up to 50) and System status says so. Faxes still in progress that fell off those pages are looked up one at a time with `filter[id]`.
 2. Each record is matched to a fax sent from the portal by `callid` (from the send response), or by from/to within two hours when there was no callid. Otherwise it's new. It's inbound when the "to" number is one of ours, outbound when the "from" number is.
 3. PDFs of received faxes, and of faxes sent outside the portal that were delivered or failed (so failed ones can be sent again from here), are downloaded from `GET /vfaxes/{id}/download`, 40 per run, retrying after 2, 4, 8 ... minutes up to 10 tries.

@@ -3,7 +3,7 @@
  * Fax records: statuses, stored PDFs, sending, and matching the providers' records to ours.
  *
  * Local statuses
- *   out: sending -> delivered | failed
+ *   out: (waiting ->) sending -> delivered | failed
  *   in:  receiving -> received | failed
  */
 
@@ -24,6 +24,9 @@ function faxStatus(array $fax): array
                 return ['Sent again', 'text-bg-secondary'];
             }
             return [faxNotSent($fax) ? 'Not sent' : 'Failed', 'text-bg-danger'];
+        case 'waiting':
+            return !empty($fax['fax_send_tries']) ? ['Trying again soon', 'text-bg-warning']
+                : (strtotime($fax['fax_time']) > time() + 60 ? ['Scheduled', 'text-bg-light border'] : ['Queued', 'text-bg-info']);
         default:
             if (!empty($fax['fax_remote_error']) && (int) $fax['fax_remote_retries_left'] > 0) {
                 return ['Retrying', 'text-bg-warning'];
@@ -225,52 +228,73 @@ class FaxRefused extends RuntimeException
 {
 }
 
+/** "To (412) 555-1234 from (412) 555-0101, 3 pages" for the audit log */
+function faxDescription(array $number, string $toDigits, int $pages): string
+{
+    return 'To ' . formatPhone($toDigits) . ' from ' . formatPhone($number['number_digits']) . ', ' . $pages . ' page' . ($pages === 1 ? '' : 's');
+}
+
+/** Throws FaxRefused when nothing can be sent from this number: its client's key is missing, or its provider's code */
+function checkCanSend(array $number): void
+{
+    checkFaxKey((int) $number['number_client_id']);
+    if (!isset(faxProviders()[$number['number_provider']])) {
+        throw new FaxRefused(isAdmin()
+            ? 'This number is with ' . faxProviderName($number['number_provider']) . ', and there\'s no code for it in src/providers.'
+            : 'Faxes can\'t be sent from this number right now because of a problem on our side. Please ' . supportContact() . '.');
+    }
+}
+
+/** Adds a fax sent from the portal: sending now, or waiting for $waitUntil (see src/outbox.php). Returns its id. */
+function insertOutgoingFax(array $user, array $number, string $toDigits, int $pages, string $name, string $subject, ?string $waitUntil = null, ?string $batch = null): int
+{
+    q(
+        "INSERT INTO faxes (fax_provider, fax_client_id, fax_number_id, fax_direction, fax_status, fax_from, fax_to, fax_recipient_name, fax_subject,
+            fax_pages, fax_sent_by_user_id, fax_batch, fax_time, fax_created_at, fax_updated_at)
+         VALUES (?, ?, ?, 'out', ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())",
+        [
+            $number['number_provider'], $number['number_client_id'], $number['number_id'], $waitUntil !== null ? 'waiting' : 'sending', $number['number_digits'], $toDigits,
+            $name !== '' ? mb_substr($name, 0, 200) : null, $subject !== '' ? mb_substr($subject, 0, 200) : null, $pages, $user['user_id'], $batch, $waitUntil ?? now(),
+        ]
+    );
+    return lastId();
+}
+
+/** Gives a stored fax to the number's provider and keeps what it said. Throws when it wasn't taken. */
+function handToProvider(array $number, string $toDigits, array $fax): void
+{
+    $resp = faxProvider($number['number_provider'])->send($number['number_digits'], $toDigits, openFaxPdf($fax));
+    q(
+        'UPDATE faxes SET fax_remote_id = ?, fax_remote_callid = ?, fax_remote_status = ?, fax_remote_detail = ?, fax_remote_error = NULL, fax_updated_at = NOW() WHERE fax_id = ?',
+        [
+            ($resp['id'] ?? '') !== '' ? (string) $resp['id'] : null,
+            ($resp['callid'] ?? '') !== '' ? (string) $resp['callid'] : null,
+            isset($resp['status']) ? mb_substr((string) $resp['status'], 0, 50) : null,
+            isset($resp['detail']) ? mb_substr((string) $resp['detail'], 0, 500) : null,
+            $fax['fax_id'],
+        ]
+    );
+}
+
 /**
- * Records and sends a fax. The PDF is moved into storage.
+ * Records and sends one fax right away. The PDF is moved into storage.
  * Returns ['fax_id' => int, 'error' => null|string]. Throws FaxRefused, before anything is recorded, when the client's
  * quota is used up, or when its faxes are encrypted and the key is missing.
  */
 function sendFax(array $user, array $number, string $toDigits, string $pdfPath, int $pages, array $meta): array
 {
-    $faxId = withClientLock((int) $number['number_client_id'], function () use ($user, $number, $toDigits, $pages, $meta): int {
-        checkQuota((int) $number['number_client_id'], $pages);
-        checkFaxKey((int) $number['number_client_id']);
-        if (!isset(faxProviders()[$number['number_provider']])) {
-            throw new FaxRefused(isAdmin()
-                ? 'This number is with ' . faxProviderName($number['number_provider']) . ', and there\'s no code for it in src/providers.'
-                : 'Faxes can\'t be sent from this number right now because of a problem on our side. Please ' . supportContact() . '.');
-        }
-        q(
-            "INSERT INTO faxes (fax_provider, fax_client_id, fax_number_id, fax_direction, fax_status, fax_from, fax_to, fax_recipient_name, fax_subject,
-                fax_pages, fax_sent_by_user_id, fax_time, fax_created_at, fax_updated_at)
-             VALUES (?, ?, ?, 'out', 'sending', ?, ?, ?, ?, ?, ?, NOW(), NOW(), NOW())",
-            [
-                $number['number_provider'], $number['number_client_id'], $number['number_id'], $number['number_digits'], $toDigits,
-                ($meta['recipient_name'] ?? '') !== '' ? mb_substr($meta['recipient_name'], 0, 200) : null,
-                ($meta['subject'] ?? '') !== '' ? mb_substr($meta['subject'], 0, 200) : null,
-                $pages, $user['user_id'],
-            ]
-        );
-        return lastId();
+    $clientId = (int) $number['number_client_id'];
+    $faxId = withClientLock($clientId, function () use ($user, $number, $clientId, $toDigits, $pages, $meta): int {
+        checkQuota($clientId, $pages);
+        checkCanSend($number);
+        return insertOutgoingFax($user, $number, $toDigits, $pages, (string) ($meta['recipient_name'] ?? ''), (string) ($meta['subject'] ?? ''));
     });
 
     $file = storeFaxFile($faxId, $pdfPath);
-
-    $desc = 'To ' . formatPhone($toDigits) . ' from ' . formatPhone($number['number_digits']) . ', ' . $pages . ' page' . ($pages === 1 ? '' : 's');
-
+    $desc = faxDescription($number, $toDigits, $pages);
     try {
-        $resp = faxProvider($number['number_provider'])->send($number['number_digits'], $toDigits, openFaxPdf(['fax_id' => $faxId, 'fax_file' => $file]));
-        q(
-            'UPDATE faxes SET fax_remote_id = ?, fax_remote_callid = ?, fax_remote_status = ?, fax_remote_detail = ?, fax_updated_at = NOW() WHERE fax_id = ?',
-            [
-                ($resp['id'] ?? '') !== '' ? (string) $resp['id'] : null,
-                ($resp['callid'] ?? '') !== '' ? (string) $resp['callid'] : null,
-                isset($resp['status']) ? mb_substr((string) $resp['status'], 0, 50) : null,
-                isset($resp['detail']) ? mb_substr((string) $resp['detail'], 0, 500) : null,
-                $faxId,
-            ]
-        );
-        audit('fax_sent', $desc, $faxId, (int) $number['number_client_id']);
+        handToProvider($number, $toDigits, ['fax_id' => $faxId, 'fax_file' => $file]);
+        audit('fax_sent', $desc, $faxId, $clientId);
         return ['fax_id' => $faxId, 'error' => null];
     } catch (Throwable $e) {
         $msg = $e instanceof FaxProviderException ? $e->getMessage() : 'Unexpected error: ' . $e->getMessage();
@@ -278,7 +302,7 @@ function sendFax(array $user, array $number, string $toDigits, string $pdfPath, 
             "UPDATE faxes SET fax_status = 'failed', fax_remote_error = ?, fax_finished_at = NOW(), fax_notified_at = NOW(), fax_updated_at = NOW() WHERE fax_id = ?",
             [mb_substr($msg, 0, 500), $faxId]
         );
-        audit('fax_send_failed', $desc . ': ' . $msg, $faxId, (int) $number['number_client_id']);
+        audit('fax_send_failed', $desc . ': ' . $msg, $faxId, $clientId);
         return ['fax_id' => $faxId, 'error' => $msg];
     }
 }
@@ -291,6 +315,9 @@ function faxResendBlocker(array $fax, array $allowedNumberIds): ?string
 {
     if ($fax['fax_direction'] !== 'out' || !$fax['fax_client_id']) {
         return 'Only sent faxes can be sent again.';
+    }
+    if ($fax['fax_status'] === 'waiting') {
+        return 'It hasn\'t been sent yet.';
     }
     if (!faxFilePath($fax)) {
         if ($fax['fax_purged_at']) {
@@ -338,7 +365,7 @@ function matchLocalOutbound(string $provider, string $callid, string $from, stri
     // Fallback for when the provider gave no call id at send time
     return one(
         "SELECT * FROM faxes WHERE fax_provider = ? AND fax_direction = 'out' AND fax_remote_id IS NULL AND fax_remote_callid IS NULL
-           AND fax_status = 'sending' AND fax_from = ? AND fax_to = ? AND fax_created_at > NOW() - INTERVAL 2 HOUR
+           AND fax_status = 'sending' AND fax_from = ? AND fax_to = ? AND fax_time > NOW() - INTERVAL 2 HOUR
          ORDER BY fax_id ASC LIMIT 1",
         [$provider, $from, $to]
     );

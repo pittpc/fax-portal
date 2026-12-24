@@ -74,6 +74,31 @@ if (isPost()) {
         redirect($admin ? '/inbox.php' : '/fax.php?id=' . $fax['fax_id']);
     }
 
+    // Still waiting to go out: now, at another time, or not at all
+    if (in_array($action, ['send_now', 'send_when', 'cancel'], true) && $fax['fax_direction'] === 'out') {
+        $gone = 'It\'s already on its way, so that can\'t be changed any more.';
+        if ($fax['fax_status'] !== 'waiting') {
+            flash('info', $gone);
+        } elseif ($action === 'cancel') {
+            if (cancelWaitingFax($fax)) {
+                flash('success', 'Canceled. The fax to ' . formatPhone($fax['fax_to']) . ' won\'t be sent.');
+                redirect($back);
+            }
+            flash('info', $gone);
+        } elseif ($action === 'send_now') {
+            $error = sendWaitingFax((int) $fax['fax_id']);
+            flash($error ? 'error' : 'success', $error ? 'The fax couldn\'t be sent: ' . ($admin ? $error : carrierless($error)) : 'Your fax to ' . formatPhone($fax['fax_to']) . ' is on its way. You\'ll get an email when it\'s delivered.');
+        } else {
+            try {
+                $when = parseSendAt(post('send_at')) ?? now();
+                flash(...(moveWaitingFax($fax, $when) ? ['success', 'It goes out ' . sendAtText($when) . ' now.'] : ['info', $gone]));
+            } catch (FaxFormException | FaxRefused $e) {
+                flash('error', $e->getMessage());
+            }
+        }
+        redirect('/fax.php?id=' . $fax['fax_id']);
+    }
+
     if ($action === 'delete') {
         deleteFax($fax);
         flash('success', 'Fax deleted from the portal.');
@@ -234,6 +259,29 @@ pageHeader($title, $box === 'junk' ? 'received' : $box);
     </div>
 </div>
 
+<?php if ($fax['fax_status'] === 'waiting'): ?>
+    <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-3" id="waiting">
+        <span><i class="bi bi-clock me-2"></i><?= strtotime($fax['fax_time']) > time() ? 'This fax goes out <strong>' . e(sendAtText($fax['fax_time'])) . '</strong>.' : 'This fax goes out within a minute or two.' ?></span>
+        <div class="d-flex flex-wrap gap-2">
+            <form method="post" action="/fax.php" class="d-flex gap-2">
+                <?= csrfField() ?>
+                <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
+                <input type="hidden" name="action" value="send_when">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="bi bi-clock"></i></span>
+                    <input class="form-control" type="datetime-local" name="send_at" value="<?= e(date('Y-m-d\TH:i', max(time(), strtotime($fax['fax_time'])))) ?>" aria-label="Goes out at" required>
+                    <button class="btn btn-outline-secondary" type="submit">Change time</button>
+                </div>
+            </form>
+            <form method="post" action="/fax.php">
+                <?= csrfField() ?>
+                <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
+                <button class="btn btn-sm btn-primary" type="submit" name="action" value="send_now"><i class="bi bi-send me-1"></i>Send now</button>
+                <button class="btn btn-sm btn-outline-danger" type="submit" name="action" value="cancel">Cancel fax</button>
+            </form>
+        </div>
+    </div>
+<?php endif; ?>
 <?php if ($help = faxHelp($fax, $resendBlocker)): ?>
     <?= faxHelpBox($help, $admin) ?>
 <?php endif; ?>
@@ -348,8 +396,12 @@ pageHeader($title, $box === 'junk' ? 'received' : $box);
                     <?php endif; ?>
                     <dt>Pages</dt>
                     <dd><?= $fax['fax_pages'] ? (int) $fax['fax_pages'] : 'Unknown' ?></dd>
-                    <dt><?= $incoming ? 'Received' : 'Sent' ?></dt>
+                    <dt><?= $incoming ? 'Received' : ($fax['fax_status'] === 'waiting' ? 'Goes out' : 'Sent') ?></dt>
                     <dd><?= e(fmtDate($fax['fax_time'])) ?></dd>
+                    <?php if ($fax['fax_batch'] && ($together = (int) val('SELECT COUNT(*) FROM faxes WHERE fax_batch = ? AND fax_deleted_at IS NULL', [$fax['fax_batch']])) > 1): ?>
+                        <dt>Sent together</dt>
+                        <dd><a href="/inbox.php?box=sent&amp;batch=<?= e($fax['fax_batch']) ?>">With <?= $together - 1 ?> other<?= $together === 2 ? '' : 's' ?></a></dd>
+                    <?php endif; ?>
                     <?php if ($path && !empty($fax['fax_encrypted'])): ?>
                         <dt>Stored</dt>
                         <dd><i class="bi bi-lock-fill me-1"></i>Encrypted</dd>

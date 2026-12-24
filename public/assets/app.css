@@ -553,3 +553,8 @@ body.bare {
 .d-none-always {
     display: none !important;
 }
+
+/* ---- Send later */
+.send-at {
+    max-width: 24rem;
+}

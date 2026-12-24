@@ -34,6 +34,7 @@ require_once __DIR__ . '/quota.php';
 require_once __DIR__ . '/fax_crypt.php';
 require_once __DIR__ . '/confirmation.php';
 require_once __DIR__ . '/junk.php';
+require_once __DIR__ . '/outbox.php';
 require_once __DIR__ . '/alerts.php';
 require_once __DIR__ . '/health.php';
 require_once __DIR__ . '/poller.php';

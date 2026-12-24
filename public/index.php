@@ -10,7 +10,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 $user = requireLogin();
 $admin = isAdmin($user);
 [$scope, $scopeParams] = faxScope($user);
-$base = "f.fax_deleted_at IS NULL AND f.fax_junk = 0 AND f.fax_client_id IS NOT NULL AND $scope";
+$base = "f.fax_deleted_at IS NULL AND f.fax_status <> 'waiting' AND f.fax_junk = 0 AND f.fax_client_id IS NOT NULL AND $scope";
 
 // The last 30 days, today included: the same window as "Last 30 days" on the lists
 $fmt = 'Y-m-d H:i:s';
@@ -47,6 +47,8 @@ for ($i = 29; $i >= 0; $i--) {
     $days[$d] = ['in' => $perDay[$d][0] ?? 0, 'out' => $perDay[$d][1] ?? 0];
 }
 
+$waiting = one("SELECT COUNT(*) AS n, MIN(f.fax_time) AS next FROM faxes f WHERE f.fax_status = 'waiting' AND f.fax_deleted_at IS NULL AND f.fax_time > NOW() AND $scope", $scopeParams);
+
 $faxSelect = "SELECT f.*, n.number_label, n.number_digits, c.client_name, " . faxPeopleColumns() . "
               FROM faxes f
               LEFT JOIN fax_numbers n ON n.number_id = f.fax_number_id
@@ -58,7 +60,7 @@ if ($admin) {
     $busiest = all(
         "SELECT c.client_id, c.client_name, COUNT(*) AS n, SUM(f.fax_direction = 'in') AS i, SUM(f.fax_direction = 'out') AS o
          FROM faxes f JOIN clients c ON c.client_id = f.fax_client_id
-         WHERE f.fax_deleted_at IS NULL AND f.fax_junk = 0 AND f.fax_time >= ?
+         WHERE f.fax_deleted_at IS NULL AND f.fax_status <> 'waiting' AND f.fax_junk = 0 AND f.fax_time >= ?
          GROUP BY c.client_id, c.client_name ORDER BY n DESC, c.client_name LIMIT 6",
         [$since]
     );
@@ -305,6 +307,9 @@ pageHeader('Dashboard', 'dashboard');
         </div>
     </div>
 </div>
+<?php if ((int) $waiting['n']): ?>
+    <p class="small mb-3"><i class="bi bi-clock me-1"></i><a href="/inbox.php?box=sent&amp;status=waiting"><?= plural((int) $waiting['n'], 'fax is', 'faxes are') ?> scheduled</a><?= (int) $waiting['n'] === 1 ? ' to go out ' : ', the next one ' ?><?= e(sendAtText($waiting['next'])) ?>.</p>
+<?php endif; ?>
 <?php foreach ($admin ? [] : $notPrinting as $np): ?>
     <div class="alert alert-warning d-flex gap-3 align-items-start">
         <i class="bi bi-printer fs-4 lh-1"></i>

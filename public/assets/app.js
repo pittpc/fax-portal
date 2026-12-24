@@ -310,6 +310,47 @@
         var recentOptions = document.getElementById('recentList');
         var recentHtml = recentOptions.innerHTML;
         var filledName = '';
+        var more = document.getElementById('moreRecipients');
+        var addButton = document.getElementById('addRecipient');
+
+        // More recipients: a row each
+        var showMore = function () {
+            var n = more.children.length;
+            document.getElementById('moreNote').classList.toggle('d-none', !n);
+            addButton.classList.toggle('d-none', n >= Number(more.getAttribute('data-max')) - 1);
+            onNumber();
+        };
+        var addRow = function (number, name) {
+            var row = document.getElementById('recipientRow').content.firstElementChild.cloneNode(true);
+            more.appendChild(row);
+            row.querySelector('[name="to_more[]"]').value = number || '';
+            row.querySelector('[name="name_more[]"]').value = name || '';
+            showMore();
+            return row;
+        };
+        addButton.addEventListener('click', function () { addRow().querySelector('input').focus(); });
+        more.addEventListener('click', function (e) {
+            var x = e.target.closest('[data-remove-recipient]');
+            if (x) {
+                x.closest('.more-recipient').remove();
+                showMore();
+            }
+        });
+        more.addEventListener('input', function (e) {
+            if (e.target.name !== 'to_more[]') {
+                return;
+            }
+            var c = contactFor(digitsOf(e.target.value));
+            var name = e.target.closest('.more-recipient').querySelector('[name="name_more[]"]');
+            if (c && (name.value === '' || name.value === name.getAttribute('data-filled'))) {
+                name.value = c.name;
+                name.setAttribute('data-filled', c.name);
+            }
+        });
+        // Every number on the form so far, to mark who's picked already
+        var picked = function () {
+            return [toBox].concat(Array.prototype.slice.call(more.querySelectorAll('[name="to_more[]"]'))).map(function (i) { return digitsOf(i.value); });
+        };
 
         var digitsOf = function (s) {
             var d = s.replace(/\D/g, '');
@@ -349,7 +390,7 @@
             } else if (!c && filledName !== '' && toName.value === filledName) {
                 toName.value = filledName = '';
             }
-            var offer = !c && d.length === 10;
+            var offer = !c && d.length === 10 && !more.children.length;
             saveWrap.classList.toggle('d-none', !offer);
             if (!offer) {
                 saveBox.checked = false;
@@ -364,10 +405,14 @@
                 return want === '' || (x.name + ' ' + x.note).toLowerCase().indexOf(want) !== -1 || (wantDigits.length >= 3 && x.fax.indexOf(wantDigits) !== -1);
             });
             contactList.innerHTML = '';
+            var already = picked();
             hits.slice(0, 200).forEach(function (x) {
+                // Pick one and be done, or add several with the button on the right
+                var item = document.createElement('div');
+                item.className = 'list-group-item d-flex align-items-center gap-2 p-0';
                 var b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'list-group-item list-group-item-action';
+                b.className = 'btn text-start flex-grow-1 border-0 px-3 py-2 contact-pick';
                 var name = document.createElement('div');
                 name.className = 'fw-semibold';
                 name.textContent = x.name;
@@ -382,7 +427,27 @@
                     onNumber();
                     bootstrap.Modal.getInstance(picker).hide();
                 });
-                contactList.appendChild(b);
+                var add = document.createElement('button');
+                add.type = 'button';
+                add.className = 'btn btn-sm btn-outline-secondary me-3 contact-add';
+                var on = already.indexOf(x.fax) !== -1;
+                add.textContent = on ? 'Added' : 'Add';
+                add.disabled = on;
+                add.setAttribute('aria-label', 'Add ' + x.name);
+                add.addEventListener('click', function () {
+                    if (toBox.value.trim() === '') {
+                        toBox.value = x.show;
+                        toName.value = filledName = x.name;
+                        onNumber();
+                    } else {
+                        addRow(x.show, x.name);
+                    }
+                    add.textContent = 'Added';
+                    add.disabled = true;
+                });
+                item.appendChild(b);
+                item.appendChild(add);
+                contactList.appendChild(item);
             });
             contactNone.classList.toggle('d-none', hits.length > 0);
             contactNone.textContent = all.length ? 'No contacts match.' : 'No contacts yet. Tick "Save to contacts" when you send to a new number, or add them on the Contacts page.';
@@ -397,7 +462,7 @@
         });
         contactSearch.addEventListener('input', drawContacts);
         contactSearch.addEventListener('keydown', function (e) {
-            var firstHit = contactList.querySelector('button');
+            var firstHit = contactList.querySelector('.contact-pick');
             if (e.key === 'Enter' && firstHit) {
                 e.preventDefault();
                 firstHit.click();
@@ -409,7 +474,16 @@
         });
         picker.addEventListener('shown.bs.modal', function () { contactSearch.focus(); });
         fillSuggestions();
-        onNumber();
+        showMore();
+    }
+
+    // Send later: the button says what will happen
+    var later = document.getElementById('later');
+    if (later) {
+        var sendLabel = document.querySelector('#sendButton span');
+        var sayWhen = function () { sendLabel.textContent = later.checked ? 'Schedule fax' : 'Send fax'; };
+        later.addEventListener('change', sayWhen);
+        sayWhen();
     }
 
     // Send a fax: list the picked files, and don't let a double click send twice

@@ -13,11 +13,46 @@ function postTooLarge(): bool
     return isPost() && empty($_POST) && empty($_FILES) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
 }
 
+/** The recipients on the form, first one first: [['to' => digits, 'name' => string], ...]. Empty extra rows are skipped. */
+function recipientsFromForm(array $number): array
+{
+    $rows = [[post('to'), post('to_name')]];
+    $names = is_array($_POST['name_more'] ?? null) ? array_values($_POST['name_more']) : [];
+    foreach (is_array($_POST['to_more'] ?? null) ? array_values($_POST['to_more']) : [] as $i => $to) {
+        $row = [trim(is_string($to) ? $to : ''), trim(is_string($names[$i] ?? null) ? $names[$i] : '')];
+        if ($row !== ['', '']) {
+            $rows[] = $row;
+        }
+    }
+    $several = count($rows) > 1;
+    if (count($rows) > FAX_MAX_RECIPIENTS) {
+        throw new FaxFormException('A fax can go to up to ' . FAX_MAX_RECIPIENTS . ' people at once. Send the rest separately.');
+    }
+    $recipients = [];
+    foreach ($rows as [$typed, $name]) {
+        $to = normalizeNumber($typed);
+        if (!isNanp($to)) {
+            throw new FaxFormException($several
+                ? ($typed !== '' ? '"' . $typed . '" isn\'t a 10-digit fax number (US and Canada only).' : 'Enter a fax number for ' . ($name !== '' ? $name : 'every recipient') . ', or remove the empty one.')
+                : 'Enter the 10-digit fax number you\'re sending to (US and Canada only).');
+        }
+        if ($to === $number['number_digits']) {
+            throw new FaxFormException('That\'s the number you\'re sending from. Enter the recipient\'s fax number.');
+        }
+        if (isset($recipients[$to])) {
+            throw new FaxFormException(formatPhone($to) . ' is on the list twice.');
+        }
+        $recipients[$to] = ['to' => $to, 'name' => mb_substr($name, 0, 200)];
+    }
+    return array_values($recipients);
+}
+
 /**
- * Returns ['number' => row, 'to' => digits, 'pages' => int, 'pdf' => path, 'meta' => [...], 'work_dir' => dir].
- * The caller removes work_dir when finished.
+ * Returns ['number' => row, 'faxes' => [['to' => digits, 'name' => string, 'pdf' => path, 'pages' => int], ...], one for each
+ * recipient, 'subject' => string, 'send_at' => null for now or 'Y-m-d H:i:s', 'work_dir' => dir].
+ * $firstOnly: just the first recipient's, for the preview. The caller removes work_dir when finished.
  */
-function buildFaxFromForm(array $user): array
+function buildFaxFromForm(array $user, bool $firstOnly = false): array
 {
     $numbers = userNumbers($user);
     $numberId = (int) post('number_id');
@@ -31,15 +66,8 @@ function buildFaxFromForm(array $user): array
         throw new FaxFormException('Choose which of your fax numbers to send from.');
     }
 
-    $to = normalizeNumber(post('to'));
-    if (!isNanp($to)) {
-        throw new FaxFormException('Enter the 10-digit fax number you\'re sending to (US and Canada only).');
-    }
-    if ($to === $number['number_digits']) {
-        throw new FaxFormException('That\'s the number you\'re sending from. Enter the recipient\'s fax number.');
-    }
-
-    $recipientName = mb_substr(post('to_name'), 0, 200);
+    $recipients = recipientsFromForm($number);
+    $sendAt = !$firstOnly && post('later') === '1' ? parseSendAt(post('send_at')) : null;
     $subject = mb_substr(post('subject'), 0, 200);
     $useCover = post('cover') === '1';
 
@@ -98,8 +126,6 @@ function buildFaxFromForm(array $user): array
         if ($useCover) {
             $client = one('SELECT client_name, client_cover_notice FROM clients WHERE client_id = ?', [$number['number_client_id']]);
             $cover = [
-                'to_name' => $recipientName,
-                'to_number' => $to,
                 'from_name' => mb_substr(post('from_name') ?: $user['user_name'], 0, 200),
                 'from_company' => $client['client_name'] ?? '',
                 'from_number' => $number['number_digits'],
@@ -109,20 +135,24 @@ function buildFaxFromForm(array $user): array
             ];
         }
 
+        // Documents are converted once; each recipient gets a cover page with their own name on it, and nobody else's
+        $faxes = [];
         try {
-            $built = buildFaxPdf($files, $cover, $workDir);
+            $documents = faxDocuments($files, $workDir);
+            foreach ($firstOnly ? [$recipients[0]] : $recipients as $i => $r) {
+                $built = !$cover && $faxes
+                    ? ['path' => $workDir . '/fax' . $i . '.pdf', 'pages' => $faxes[0]['pages']]
+                    : assembleFax($documents, $cover ? $cover + ['to_name' => $r['name'], 'to_number' => $r['to']] : null, $workDir, 'fax' . $i);
+                if (!$cover && $faxes) {
+                    copy($faxes[0]['pdf'], $built['path']); // the same for everyone
+                }
+                $faxes[] = $r + ['pdf' => $built['path'], 'pages' => $built['pages']];
+            }
         } catch (FaxDocumentException $e) {
             throw new FaxFormException($e->getMessage());
         }
 
-        return [
-            'number' => $number,
-            'to' => $to,
-            'pages' => $built['pages'],
-            'pdf' => $built['path'],
-            'meta' => ['recipient_name' => $recipientName, 'subject' => $subject],
-            'work_dir' => $workDir,
-        ];
+        return ['number' => $number, 'faxes' => $faxes, 'subject' => $subject, 'send_at' => $sendAt, 'work_dir' => $workDir];
     } catch (Throwable $e) {
         removeDir($workDir);
         throw $e;

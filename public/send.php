@@ -1,6 +1,7 @@
 <?php
 /*
  * Send a fax: pick a number, a recipient, attach documents, optional cover page.
+ * The fax can go to several people, and be planned for later (src/outbox.php).
  * ?forward=ID attaches a fax already in the portal; ?to= and ?to_name= prefill the recipient (Contacts, Reply).
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
@@ -17,7 +18,10 @@ $old = [
     'cover' => '1',
     'from_name' => $user['user_name'],
     'message' => '',
+    'later' => '0',
+    'send_at' => '',
 ];
+$oldMore = []; // the other recipients: [number, name]
 
 // ?from= picks the sending number (Reply uses the number the fax came in on), ?client= one of that client's (admins, from Contacts)
 foreach (array_reverse($numbers) as $n) {
@@ -42,23 +46,44 @@ if (postTooLarge()) {
     foreach (array_keys($old) as $k) {
         $old[$k] = post($k);
     }
+    foreach (is_array($_POST['to_more'] ?? null) ? array_slice(array_values($_POST['to_more']), 0, 100) : [] as $i => $more) {
+        $moreName = $_POST['name_more'][$i] ?? '';
+        $oldMore[] = [is_string($more) ? $more : '', is_string($moreName) ? $moreName : ''];
+    }
 
     try {
         $fax = buildFaxFromForm($user);
+        $count = count($fax['faxes']);
+        $first = $fax['faxes'][0];
+        // "Save to contacts" was ticked, and nobody else saved the number meanwhile
+        $saveFirst = function () use ($fax, $first, $count): void {
+            if ($count === 1 && post('save_contact') === '1' && $first['name'] !== '' && contactName((int) $fax['number']['number_client_id'], $first['to']) === null) {
+                saveContact((int) $fax['number']['number_client_id'], $first['name'], $first['to']);
+            }
+        };
         try {
-            $result = sendFax($user, $fax['number'], $fax['to'], $fax['pdf'], $fax['pages'], $fax['meta']);
+            if ($count > 1 || $fax['send_at'] !== null) {
+                $ids = queueFaxes($user, $fax['number'], $fax['faxes'], $fax['subject'], $fax['send_at']);
+                $saveFirst();
+                if ($count === 1) {
+                    flash('success', 'Your fax to ' . formatPhone($first['to']) . ' goes out ' . sendAtText($fax['send_at']) . '. Until then you can change the time or cancel it here.');
+                    removeDir($fax['work_dir']);
+                    redirect('/fax.php?id=' . $ids[0]);
+                }
+                flash('success', $count . ' faxes ' . ($fax['send_at'] !== null ? 'go out ' . sendAtText($fax['send_at']) . '.' : 'are on their way. They go out over the next few minutes.') . ' You\'ll get one email when they\'re all done.');
+                removeDir($fax['work_dir']);
+                redirect('/inbox.php?box=sent&batch=' . val('SELECT fax_batch FROM faxes WHERE fax_id = ?', [$ids[0]]));
+            }
+            $result = sendFax($user, $fax['number'], $first['to'], $first['pdf'], $first['pages'], ['recipient_name' => $first['name'], 'subject' => $fax['subject']]);
         } finally {
             removeDir($fax['work_dir']);
         }
         if ($result['error']) {
             flash('error', 'The fax couldn\'t be sent: ' . (isAdmin($user) ? $result['error'] : carrierless($result['error'])));
         } else {
-            flash('success', 'Your fax to ' . formatPhone($fax['to']) . ' is on its way (' . $fax['pages'] . ' page' . ($fax['pages'] === 1 ? '' : 's') . '). You\'ll get an email when it\'s delivered.');
+            flash('success', 'Your fax to ' . formatPhone($first['to']) . ' is on its way (' . $first['pages'] . ' page' . ($first['pages'] === 1 ? '' : 's') . '). You\'ll get an email when it\'s delivered.');
         }
-        // "Save to contacts" was ticked, and nobody else saved the number meanwhile
-        if (post('save_contact') === '1' && $fax['meta']['recipient_name'] !== '' && contactName((int) $fax['number']['number_client_id'], $fax['to']) === null) {
-            saveContact((int) $fax['number']['number_client_id'], $fax['meta']['recipient_name'], $fax['to']);
-        }
+        $saveFirst();
         redirect('/fax.php?id=' . $result['fax_id']);
     } catch (FaxFormException | FaxRefused $e) {
         flash('error', $e->getMessage() . (!empty($_FILES['files']['name'][0]) ? ' (Attach your files again.)' : ''));
@@ -81,7 +106,7 @@ $contacts = $clientIds && schemaAtLeast(7) ? array_map(
 $recent = all(
     "SELECT f.fax_to, MAX(f.fax_recipient_name) AS name FROM faxes f
      WHERE f.fax_direction = 'out' AND f.fax_deleted_at IS NULL AND f.fax_client_id IS NOT NULL AND $scope
-     GROUP BY f.fax_to ORDER BY MAX(f.fax_time) DESC LIMIT 25",
+     GROUP BY f.fax_to ORDER BY MAX(f.fax_created_at) DESC LIMIT 25",
     $scopeParams
 );
 
@@ -127,6 +152,19 @@ pageHeader('Send a fax', 'send');
                                 <input class="form-check-input" type="checkbox" id="save_contact" name="save_contact" value="1">
                                 <label class="form-check-label small" for="save_contact">Save to contacts</label>
                             </div>
+                        </div>
+                        <?php $moreRow = function (string $number = '', string $name = ''): string {
+                            return '<div class="row g-2 align-items-center more-recipient mb-2"><div class="col-md-6"><div class="input-group"><span class="input-group-text"><i class="bi bi-telephone"></i></span>'
+                                . '<input class="form-control" type="tel" name="to_more[]" value="' . e($number) . '" list="recentList" placeholder="(412) 555-1234" autocomplete="off" aria-label="Another fax number"></div></div>'
+                                . '<div class="col-md-6"><div class="input-group"><span class="input-group-text"><i class="bi bi-person"></i></span>'
+                                . '<input class="form-control" type="text" name="name_more[]" value="' . e($name) . '" maxlength="200" placeholder="Name (optional)" aria-label="Their name">'
+                                . '<button class="btn btn-outline-secondary" type="button" data-remove-recipient title="Remove" aria-label="Remove this recipient"><i class="bi bi-x-lg"></i></button></div></div></div>';
+                        }; ?>
+                        <div class="col-12 mt-2">
+                            <div id="moreRecipients" data-max="<?= FAX_MAX_RECIPIENTS ?>"><?php foreach ($oldMore as [$moreNumber, $moreName]): ?><?= $moreRow($moreNumber, $moreName) ?><?php endforeach; ?></div>
+                            <template id="recipientRow"><?= $moreRow() ?></template>
+                            <button class="btn btn-link btn-sm p-0" type="button" id="addRecipient"><i class="bi bi-plus-lg me-1"></i>Add another recipient</button>
+                            <span class="small text-body-secondary ms-2 d-none" id="moreNote">Each gets their own fax, and doesn't see who else got it.</span>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="number_id">Send from</label>
@@ -198,9 +236,28 @@ pageHeader('Send a fax', 'send');
                 </div>
             </div>
 
+            <div class="card mt-3">
+                <div class="card-body">
+                    <div class="form-check form-switch mb-0">
+                        <input type="hidden" name="later" value="0">
+                        <input class="form-check-input" type="checkbox" role="switch" id="later" name="later" value="1" <?= $old['later'] === '1' ? 'checked' : '' ?> data-toggle-target="#laterFields">
+                        <label class="form-check-label fw-semibold" for="later">Send later</label>
+                    </div>
+                    <div id="laterFields" class="mt-3<?= $old['later'] === '1' ? '' : ' d-none' ?>">
+                        <label class="form-label" for="send_at">Goes out at</label>
+                        <div class="input-group send-at">
+                            <span class="input-group-text"><i class="bi bi-clock"></i></span>
+                            <input class="form-control" type="datetime-local" id="send_at" name="send_at" value="<?= e($old['send_at'] ?: date('Y-m-d\T08:00', strtotime('tomorrow'))) ?>" max="<?= date('Y-m-d\TH:i', strtotime('+1 year')) ?>">
+                            <span class="input-group-text"><?= e(date('T')) ?></span>
+                        </div>
+                        <div class="form-text">You can change the time or cancel it until then.</div>
+                    </div>
+                </div>
+            </div>
+
             <div class="d-flex gap-2 justify-content-end mt-3">
                 <button class="btn btn-outline-secondary" type="submit" formaction="/preview.php" formtarget="_blank"><i class="bi bi-eye me-1"></i>Preview</button>
-                <button class="btn btn-primary" type="submit" id="sendButton"<?= $quotaFull ? ' disabled' : '' ?>><i class="bi bi-send me-1"></i>Send fax</button>
+                <button class="btn btn-primary" type="submit" id="sendButton"<?= $quotaFull ? ' disabled' : '' ?>><i class="bi bi-send me-1"></i><span>Send fax</span></button>
             </div>
         </div>
 

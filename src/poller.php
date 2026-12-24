@@ -2,6 +2,7 @@
 /*
  * The every-minute job. Skyetel has no web hooks for faxes, so we ask it (and any other provider that's set up).
  *
+ * 0. Send faxes that were waiting to go out (src/outbox.php)
  * 1. Ask each fax provider for its newest faxes, and add or update our copies (src/providers.php)
  * 2. Download the PDFs of received faxes (and of faxes sent outside the portal)
  * 3. Email received-fax alerts, sent-fax results and problems (src/alerts.php)
@@ -21,7 +22,7 @@ function runPoll(): array
         return ['log' => [], 'errors' => ['Everything is waiting for a database update. Run: php ' . APP_ROOT . '/bin/update_db.php']];
     }
 
-    $steps = [];
+    $steps = ['send' => fn () => sendWaitingFaxes()];
     foreach (array_keys(activeFaxProviders()) ?: [defaultFaxProvider()] as $key) {
         $steps['poll' . (severalFaxProviders() ? ' ' . $key : '')] = fn () => pollFaxes($key);
     }
@@ -82,7 +83,7 @@ function pollFaxes(string $key): string
     // Sent from here but the provider never said anything about it (faxCause() knows it by this text)
     $lost = q(
         "UPDATE faxes SET fax_status = 'failed', fax_updated_at = NOW(), fax_remote_error = ?
-         WHERE fax_provider = ? AND fax_direction = 'out' AND fax_status = 'sending' AND fax_remote_id IS NULL AND fax_created_at < NOW() - INTERVAL 1 DAY",
+         WHERE fax_provider = ? AND fax_direction = 'out' AND fax_status = 'sending' AND fax_remote_id IS NULL AND fax_time < NOW() - INTERVAL 1 DAY",
         [$provider->name() . ' never reported on this fax. Check it in the ' . $provider->name() . ' portal before sending it again.', $key]
     )->rowCount();
     if ($lost) {
@@ -245,10 +246,23 @@ function sendFaxNotifications(): string
          LEFT JOIN users u ON u.user_id = f.fax_sent_by_user_id
          LEFT JOIN clients c ON c.client_id = f.fax_client_id
          LEFT JOIN fax_numbers n ON n.number_id = f.fax_number_id
-         WHERE f.fax_notified_at IS NULL AND f.fax_direction = 'out' AND f.fax_status IN ('delivered', 'failed')
+         WHERE f.fax_notified_at IS NULL AND f.fax_direction = 'out' AND f.fax_status IN ('delivered', 'failed') AND " . BATCH_IS_DONE . "
          ORDER BY f.fax_id LIMIT 50"
     );
+    $toldBatches = [];
     foreach ($rows as $fax) {
+        // Sent together: one email for all of them
+        if ($fax['fax_batch'] !== null && !$fax['fax_deleted_at']) {
+            if (isset($toldBatches[$fax['fax_batch']])) {
+                continue;
+            }
+            $emails = emailBatchResult($fax);
+            if ($emails !== null) {
+                $toldBatches[$fax['fax_batch']] = true;
+                $sent += $emails;
+                continue;
+            }
+        }
         q('UPDATE faxes SET fax_notified_at = NOW() WHERE fax_id = ?', [$fax['fax_id']]);
         if (!$fax['fax_sent_by_user_id']) {
             $sent += alertOutsideFaxFailed($fax);

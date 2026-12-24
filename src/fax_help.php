@@ -269,6 +269,16 @@ function faxHelp(array $fax, ?string $resendBlocker = null): ?array
         );
     }
 
+    if ($status === 'waiting') {
+        return empty($fax['fax_send_tries']) ? null : $help(
+            'warning',
+            'Waiting to try again',
+            'The fax service couldn\'t be reached, so this fax hasn\'t gone out yet. It\'s tried again every few minutes. The next try is ' . sendAtText($fax['fax_time']) . '.',
+            ['There\'s nothing you need to do. You get an email when it\'s delivered, or if it can\'t be sent.'],
+            'The fax service couldn\'t be reached. It\'s tried again every few minutes.'
+        );
+    }
+
     // How to send it again, worded for where it came from and whether Send again works here
     $copyComing = $resendBlocker !== null && str_starts_with($resendBlocker, 'Still getting a copy');
     $resend = match (true) {

@@ -62,16 +62,12 @@ function acceptedFileTypesText(): string
 }
 
 /**
+ * Turns what was attached into PDFs, in order.
  * @param array $files list of ['path' => file on disk, 'name' => name the user knows it by]
- * @param array|null $cover keys: to_name, to_number, from_name, from_company, from_number, subject, message, notice
- * @return array ['path' => finished PDF, 'pages' => page count]
+ * @return array ['docs' => PDF paths, 'pages' => page count of all together]
  */
-function buildFaxPdf(array $files, ?array $cover, string $workDir): array
+function faxDocuments(array $files, string $workDir): array
 {
-    if (!$files && !$cover) {
-        throw new FaxDocumentException('Add a document or turn on the cover page.');
-    }
-
     $finfo = new finfo(FILEINFO_MIME_TYPE);
     $docs = [];
     $pages = 0;
@@ -102,6 +98,22 @@ function buildFaxPdf(array $files, ?array $cover, string $workDir): array
         $pages += $n;
         $docs[] = $out;
     }
+    return ['docs' => $docs, 'pages' => $pages];
+}
+
+/**
+ * Joins the documents, behind a cover page when there is one, into the fax for one recipient.
+ * @param array $documents from faxDocuments()
+ * @param array|null $cover keys: to_name, to_number, from_name, from_company, from_number, subject, message, notice
+ * @param string $name of the files it makes in $workDir, so faxes to several people don't overwrite each other
+ * @return array ['path' => finished PDF, 'pages' => page count]
+ */
+function assembleFax(array $documents, ?array $cover, string $workDir, string $name = 'fax'): array
+{
+    ['docs' => $docs, 'pages' => $pages] = $documents;
+    if (!$docs && !$cover) {
+        throw new FaxDocumentException('Add a document or turn on the cover page.');
+    }
 
     $total = $pages + ($cover ? 1 : 0);
     $max = (int) config('max_pages', 100);
@@ -110,12 +122,12 @@ function buildFaxPdf(array $files, ?array $cover, string $workDir): array
     }
 
     if ($cover) {
-        $coverPath = $workDir . '/cover.pdf';
+        $coverPath = $workDir . '/' . $name . '-cover.pdf';
         coverPagePdf($cover, $total, $coverPath);
         array_unshift($docs, $coverPath);
     }
 
-    $final = $workDir . '/fax.pdf';
+    $final = $workDir . '/' . $name . '.pdf';
     $qpdf = qpdfBinary();
 
     if ($qpdf) {

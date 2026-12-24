@@ -158,16 +158,18 @@ class Skyetel
         $raw = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $err = curl_error($ch);
+        $errno = curl_errno($ch);
         curl_close($ch);
 
         if ($raw === false) {
-            throw new SkyetelException('Could not reach Skyetel: ' . $err);
+            $never = in_array($errno, [CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_RESOLVE_PROXY, CURLE_COULDNT_CONNECT, CURLE_SSL_CONNECT_ERROR], true);
+            throw $never ? SkyetelException::notSent('Could not reach Skyetel: ' . $err) : new SkyetelException('Could not reach Skyetel: ' . $err);
         }
 
         $json = json_decode((string) $raw, true);
 
         if ($code === 429) {
-            throw new SkyetelException('Skyetel rate limit reached (120 requests a minute)', 429);
+            throw SkyetelException::notSent('Skyetel rate limit reached (120 requests a minute)', 429);
         }
         if ($code < 200 || $code >= 300) {
             throw new SkyetelException('Skyetel said: ' . self::errorText($json, (string) $raw, $code), $code);

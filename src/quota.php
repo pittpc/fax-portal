@@ -43,26 +43,28 @@ function userLimitReached(array $client, int $userId = 0): bool
 
 // ---------------------------------------------------------------- faxes
 
-function quotaUsed(int $clientId, string $counts): int
+/** What a client used in the month $when is in (this one by default), faxes still waiting to go out included */
+function quotaUsed(int $clientId, string $counts, ?string $when = null): int
 {
+    $month = new DateTimeImmutable(date('Y-m-01', $when !== null ? strtotime($when) : time()));
     $what = str_starts_with($counts, 'pages') ? 'COALESCE(f.fax_pages, 0)' : '1';
-    $sent = "f.fax_direction = 'out' AND f.fax_status IN ('sending', 'delivered') AND NOT " . handoffSql('f');
+    $sent = "f.fax_direction = 'out' AND f.fax_status IN ('waiting', 'sending', 'delivered') AND NOT " . handoffSql('f');
     $received = "f.fax_direction = 'in' AND f.fax_status = 'received'" . (config('junk_counts') ? '' : ' AND f.fax_junk = 0');
     $which = str_ends_with($counts, '_sent') ? $sent : "($sent) OR ($received)";
     return (int) val(
-        "SELECT COALESCE(SUM($what), 0) FROM faxes f WHERE f.fax_client_id = ? AND f.fax_time >= ? AND ($which)",
-        [$clientId, date('Y-m-01 00:00:00')]
+        "SELECT COALESCE(SUM($what), 0) FROM faxes f WHERE f.fax_client_id = ? AND f.fax_time >= ? AND f.fax_time < ? AND ($which)",
+        [$clientId, $month->format('Y-m-d H:i:s'), $month->modify('+1 month')->format('Y-m-d H:i:s')]
     );
 }
 
-/** This month's quota for a client (any row with its columns), or null when it has none */
-function quotaOf(array $client): ?array
+/** A client's quota (any row with its columns) for the month $when is in, this one by default. Null when it has none. */
+function quotaOf(array $client, ?string $when = null): ?array
 {
     $limit = (int) ($client['client_quota'] ?? 0);
     if (!$limit || empty($client['client_id'])) {
         return null;
     }
-    $used = quotaUsed((int) $client['client_id'], $client['client_quota_counts']);
+    $used = quotaUsed((int) $client['client_id'], $client['client_quota_counts'], $when);
     return [
         'limit' => $limit,
         'used' => $used,
@@ -86,19 +88,22 @@ function quotaResets(): string
     return date('F j', strtotime('first day of next month'));
 }
 
-/** Throws when a fax this long can't be sent any more this month. Call it inside withClientLock(). */
-function checkQuota(int $clientId, int $pages): void
+/** Throws when this many pages, in $faxes faxes, can't be sent any more in the month $when is in. Call it inside withClientLock(). */
+function checkQuota(int $clientId, int $pages, int $faxes = 1, ?string $when = null): void
 {
     $client = one('SELECT * FROM clients WHERE client_id = ?', [$clientId]);
-    $quota = $client ? quotaOf($client) : null;
-    $needs = $quota && $quota['unit'] === 'page' ? $pages : 1;
+    $quota = $client ? quotaOf($client, $when) : null;
+    $needs = $quota && $quota['unit'] === 'page' ? $pages : $faxes;
     if (!$quota || !$quota['stops'] || $quota['used'] + $needs <= $quota['limit']) {
         return;
     }
+    // Planned for another month: that month's quota is what counts
+    $later = $when !== null && date('Y-m', strtotime($when)) !== date('Y-m');
+    $month = $later ? 'in ' . date('F', strtotime($when)) : 'this month';
     throw new FaxRefused(($quota['left'] === 0
-        ? $client['client_name'] . ' has used all ' . quotaAmount($quota, $quota['limit']) . ' of its faxing for this month.'
-        : 'This fax has ' . quotaAmount($quota, $needs) . ', and ' . $client['client_name'] . ' has ' . number_format($quota['left']) . ' of ' . quotaAmount($quota, $quota['limit']) . ' left this month.')
-        . ' It starts over on ' . quotaResets() . '. '
+        ? $client['client_name'] . ' has used all ' . quotaAmount($quota, $quota['limit']) . ' of its faxing ' . ($later ? $month : 'for this month') . '.'
+        : ($faxes === 1 ? 'This fax has ' : 'These ' . $faxes . ' faxes come to ') . quotaAmount($quota, $needs) . ', and ' . $client['client_name'] . ' has ' . number_format($quota['left']) . ' of ' . quotaAmount($quota, $quota['limit']) . ' left ' . $month . '.')
+        . ($later ? ' ' : ' It starts over on ' . quotaResets() . '. ')
         . (isAdmin() ? 'You can raise it under Admin > Clients.' : 'To send it sooner, ' . supportContact() . '.'));
 }
 

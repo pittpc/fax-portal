@@ -77,7 +77,7 @@ foreach ($box === 'unassigned' ? [] : $numbers as $n) {
 
 $statusFilter = get('status');
 $statusOptions = match ($box) {
-    'sent' => ['sending' => 'Sending', 'delivered' => 'Delivered', 'failed' => 'Failed'],
+    'sent' => ['waiting' => 'Scheduled', 'sending' => 'Sending', 'delivered' => 'Delivered', 'failed' => 'Failed'],
     'all' => ['new' => 'New', 'unhandled' => 'Nobody\'s handling', 'received' => 'Received', 'sending' => 'Sending', 'delivered' => 'Delivered', 'failed' => 'Failed'],
     default => ['new' => 'New', 'unhandled' => 'Nobody\'s handling', 'received' => 'Received', 'failed' => 'Not received'],
 };
@@ -111,6 +111,13 @@ if ($search !== '') {
     $params = array_merge($params, $condParams);
 }
 
+// Faxes sent together, linked from the Send page, their fax pages and the email about them
+$batch = $box === 'sent' && preg_match('/^[0-9a-f]{12}$/', get('batch')) ? get('batch') : '';
+if ($batch !== '') {
+    $where[] = 'f.fax_batch = ?';
+    $params[] = $batch;
+}
+
 // Date: a preset, or "Pick dates" for a from/to range
 $datePreset = get('date');
 $dateFrom = get('from');
@@ -123,6 +130,9 @@ if (!isset(LIST_DATE_RANGES[$datePreset])) {
 }
 $range = $datePreset !== '' ? listDateRange($datePreset, $dateFrom, $dateTo) : null;
 if ($range) {
+    if ($statusFilter !== 'waiting') {
+        $where[] = "f.fax_status <> 'waiting'"; // not sent yet, so not sent on any date
+    }
     if ($range[0]) {
         $where[] = 'f.fax_time >= ?';
         $params[] = $range[0];
@@ -176,7 +186,7 @@ $people = function (array $f): string {
 
 $titles = ['received' => 'Received faxes', 'sent' => 'Sent faxes', 'all' => 'All faxes', 'junk' => 'Junk faxes', 'unassigned' => 'Unassigned faxes'];
 $blocked = $box === 'junk' ? blockedSenders($user, $clientFilter) : [];
-$filtering = $search !== '' || $clientFilter || $numberFilter || isset($statusOptions[$statusFilter]) || $range !== null;
+$filtering = $batch !== '' || $search !== '' || $clientFilter || $numberFilter || isset($statusOptions[$statusFilter]) || $range !== null;
 $showClient = $admin && $box !== 'unassigned';
 $showLine = count($numbers) > 1 || $admin;
 
@@ -232,6 +242,10 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
         <input type="hidden" name="number" value="<?= (int) $numberFilter['number_id'] ?>">
         <div class="small mb-2">Only faxes on <strong><?= e(numberText($numberFilter)) ?></strong>.
             <a href="<?= e(queryWith(['number' => null, 'page' => null])) ?>">Show all numbers</a></div>
+    <?php endif; ?>
+    <?php if ($batch !== ''): ?>
+        <input type="hidden" name="batch" value="<?= e($batch) ?>">
+        <div class="small mb-2">Only faxes sent together<?= $total && $faxes[0]['fax_subject'] ? ': <strong>' . e($faxes[0]['fax_subject']) . '</strong>' : '' ?>. <a href="/inbox.php?box=sent">Show all sent faxes</a></div>
     <?php endif; ?>
     <div class="row g-2 align-items-center">
         <div class="col-12 col-lg">

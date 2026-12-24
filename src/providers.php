@@ -13,9 +13,21 @@
  * Clients never see any provider's name: carrierless() takes them all out.
  */
 
-/** Something went wrong at, or on the way to, a provider. The message is shown to admins. */
+/**
+ * Something went wrong at, or on the way to, a provider. The message is shown to admins.
+ * $notSent: it's certain the provider never took the fax (it couldn't be reached at all, or said to come back later), so
+ * trying again can't make it go out twice. Leave it false when in doubt, such as when the connection broke halfway.
+ */
 class FaxProviderException extends RuntimeException
 {
+    public bool $notSent = false;
+
+    public static function notSent(string $message, int $code = 0): static
+    {
+        $e = new static($message, $code);
+        $e->notSent = true;
+        return $e;
+    }
 }
 
 abstract class FaxProvider
@@ -39,7 +51,8 @@ abstract class FaxProvider
     abstract public function test(): string;
 
     /**
-     * Sends a PDF from one 10-digit number to another. Throws when the provider doesn't take it. Returns what it said:
+     * Sends a PDF from one 10-digit number to another. Throws when the provider doesn't take it (see
+     * FaxProviderException::notSent(), which lets planned faxes be tried again). Returns what it said:
      *   id      its id for the fax, when it gives one right away
      *   callid  another reference that shows up in its records later, when there's no id yet
      *   status, detail  in its own words

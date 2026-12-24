@@ -82,7 +82,7 @@ $offset = ($page - 1) * $perPage;
 [$scope, $scopeParams] = faxScope($user);
 $contacts = all(
     "SELECT ct.*, c.client_name,
-        (SELECT MAX(f.fax_time) FROM faxes f WHERE f.fax_client_id = ct.contact_client_id AND f.fax_direction = 'out' AND f.fax_to = ct.contact_fax AND f.fax_deleted_at IS NULL AND $scope) AS last_sent
+        (SELECT MAX(f.fax_time) FROM faxes f WHERE f.fax_client_id = ct.contact_client_id AND f.fax_direction = 'out' AND f.fax_to = ct.contact_fax AND f.fax_status <> 'waiting' AND f.fax_deleted_at IS NULL AND $scope) AS last_sent
      FROM contacts ct JOIN clients c ON c.client_id = ct.contact_client_id
      WHERE $where ORDER BY $sortSql $sortDir, ct.contact_id LIMIT $perPage OFFSET $offset",
     array_merge($scopeParams, $params)
