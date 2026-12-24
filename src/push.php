@@ -280,7 +280,6 @@ function pushSend(array $device, string $message, array $keys): int
     $answer = curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $error = curl_error($ch);
-    curl_close($ch);
     if ($answer === false) {
         error_log('Notifications: couldn\'t reach ' . parse_url($device['push_endpoint'], PHP_URL_HOST) . ': ' . $error);
         return 0;

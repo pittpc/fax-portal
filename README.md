@@ -11,7 +11,7 @@ It is a small standalone PHP/MariaDB app: no framework, no Composer, no build st
 
 ## Requirements
 
-- PHP 8.1 or newer with `pdo_mysql`, `curl`, `gd`, `fileinfo`, `mbstring`, `sodium`, `zip`, and `proc_open` allowed
+- PHP 8.1 or newer with `pdo_mysql`, `curl`, `gd`, `fileinfo`, `mbstring`, `openssl`, `sodium`, `zip`, and `proc_open` allowed
 - MariaDB 10.5+ or MySQL 8+
 - `qpdf` (joins the cover page and documents into one PDF): `apt install qpdf`
 - Optional: LibreOffice, to accept Word, Excel, text and TIFF files: `apt install libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-draw-nogui`
@@ -63,7 +63,7 @@ Replace `USER` with the Hestia user and `fax.pittpc.com` with the portal's addre
 
 9. **Open Admin > System status.** Every check should be green.
 
-**Back up `storage/secret.key` with the database.** The Skyetel secret, SMTP password and two-step sign-in keys are stored encrypted, and this file is the key. It's created the first time one of them is saved. Without it, a restored database can't read them: Settings asks for them again, and people with two-step sign-in need a recovery code or a reset.
+**Back up `storage/secret.key` with the database** (see Backup and restore). The Skyetel secret, SMTP password and two-step sign-in keys are stored encrypted, and this file is the key. It's created the first time one of them is saved. Without it, a restored database can't read them: Settings asks for them again, and people with two-step sign-in need a recovery code or a reset.
 
 **Visitor IP addresses.** With nginx in front of Apache (Hestia's default), the portal recognises its own proxy and reads each visitor's real address from the headers nginx adds. Nothing to set up. A request from the server's own address can only come from software on that server. If you put another proxy in front on a different machine, add its address under **Settings > Security**; System status tells you when that's needed.
 
@@ -80,6 +80,28 @@ It does nothing when there's nothing to apply, so it's safe to run every time. S
 Some updates change tables the code can't do without. Until they're applied, everyone sees a "Back in a minute" page (global admins see the command to run), and new faxes wait at the provider. So run both together: `git apply the.patch && php bin/update_db.php`.
 
 An existing `config.php` keeps working. Its values are what **Admin > Settings** shows until you save something there; a saved value then takes priority. Only the database, storage folder, qpdf and LibreOffice paths stay in `config.php` only, since changing them needs server access anyway.
+
+## Backup and restore
+
+Four things make up the portal. All are under its folder except the database:
+
+| | What's lost without it |
+|---|---|
+| The database | Everything |
+| `storage/faxes/` | The documents. Who sent what to whom stays in the database |
+| `storage/secret.key` | Encrypted faxes, for good. Also the saved API secret, SMTP password, two-step sign-in and Nextcloud passwords, which would all have to be set up again |
+| `config.php` | The database password and paths |
+
+HestiaCP's own backups (`v-backup-user`) have all four when the portal is inside the domain's folder. Check that the folder isn't on the user's backup exclusions. Whoever holds such a backup can read encrypted faxes too, since the key is in it: keep it somewhere encrypted, or keep the key apart as described under Encrypted faxes.
+
+**Try a restore once**, and again now and then, so you know it works before you need it.
+
+1. Restore the backup somewhere else: another server, or another domain and database on this one. **Don't add the cron job there.** The copy has your real API keys, so its every-minute check would email your clients, and sending from it sends a real fax.
+2. Point its `config.php` at the restored database.
+3. Run `php bin/check_faxes.php` in it. It opens every stored fax, checks `secret.key` against everything saved with it, and names what's missing. It changes nothing.
+4. Delete the copy when you're done.
+
+`php bin/check_faxes.php` can be run on the live portal too.
 
 ## Monitoring
 
@@ -286,8 +308,10 @@ src/providers/        one file per fax provider: SkyetelProvider.php, and Skyete
 cron/poll.php         the every-minute job
 bin/create_admin.php  first admin / admin password reset
 bin/update_db.php     applies pending sql/updates/ files (settings.schema_version tracks the last one)
+bin/check_faxes.php   checks that every stored fax still opens (see Backup and restore)
 lib/                  PHPMailer 7.5, FPDF 1.9, FPDI 2.6 (puts a fax's first page on its confirmation), report-uri/passkeys-php 2.0.1
 storage/              fax PDFs and work folders (not web-reachable)
+tests/                what GitHub runs on every push: bash tests/run.sh, see tests/README.md
 tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 ```
 

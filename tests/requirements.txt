@@ -1,0 +1,7 @@
+aiosmtpd>=1.4.6
+cryptography>=43
+http-ece>=1.2.1
+pillow>=10
+playwright>=1.48
+pyotp>=2.9
+requests>=2.32

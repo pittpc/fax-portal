@@ -198,7 +198,6 @@ function imageToPdf(string $src, string $mime, string $dest, string $name): void
     $flat = imagecreatetruecolor($w, $h);
     imagefill($flat, 0, 0, imagecolorallocate($flat, 255, 255, 255));
     imagecopy($flat, $img, 0, 0, 0, 0, $w, $h);
-    imagedestroy($img);
 
     if ($w > $h * 1.15) {
         $flat = imagerotate($flat, 90, 0);
@@ -217,7 +216,6 @@ function imageToPdf(string $src, string $mime, string $dest, string $name): void
 
     $jpg = $dest . '.jpg';
     imagejpeg($flat, $jpg, 85);
-    imagedestroy($flat);
 
     $pdf = new FPDF('P', 'pt', 'Letter');
     $pdf->SetAutoPageBreak(false);

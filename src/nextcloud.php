@@ -81,7 +81,6 @@ function nextcloudRequest(array $nc, string $method, string $path, array $header
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $goto = (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL);
     $error = curl_error($ch);
-    curl_close($ch);
     $in && fclose($in);
     $host = parse_url($nc['nc_url'], PHP_URL_HOST);
     if ($answer === false) {

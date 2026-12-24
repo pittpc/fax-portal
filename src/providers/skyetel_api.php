@@ -87,7 +87,6 @@ class Skyetel
             $ok = curl_exec($ch);
             $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
             $err = curl_error($ch);
-            curl_close($ch);
             fclose($fh);
 
             if ($ok && $code === 200 && file_get_contents($dest, false, null, 0, 5) === '%PDF-') {
@@ -159,7 +158,6 @@ class Skyetel
         $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $err = curl_error($ch);
         $errno = curl_errno($ch);
-        curl_close($ch);
 
         if ($raw === false) {
             $never = in_array($errno, [CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_RESOLVE_PROXY, CURLE_COULDNT_CONNECT, CURLE_SSL_CONNECT_ERROR], true);
