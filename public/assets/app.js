@@ -462,7 +462,13 @@
             choices.classList.toggle('d-none', !limit.checked);
         };
         var applyRole = function () {
-            var isUser = role.value === 'user';
+            var isUser = role.value !== 'admin';
+            userModal.querySelectorAll('.plain-user-only').forEach(function (el) {
+                el.classList.toggle('d-none', role.value !== 'user');
+            });
+            userModal.querySelectorAll('.role-help').forEach(function (el) {
+                el.classList.toggle('d-none', el.getAttribute('data-role') !== role.value);
+            });
             userModal.querySelectorAll('.user-only').forEach(function (el) {
                 el.classList.toggle('d-none', !isUser);
             });

@@ -8,6 +8,11 @@ CREATE TABLE clients (
     client_cover_notice TEXT NULL,
     client_require_two_step TINYINT(1) NOT NULL DEFAULT 0,
     client_allow_attachments TINYINT(1) NOT NULL DEFAULT 1,
+    client_user_limit SMALLINT UNSIGNED NULL,
+    client_quota INT UNSIGNED NULL,
+    client_quota_counts ENUM('pages','pages_sent','faxes','faxes_sent') NOT NULL DEFAULT 'pages',
+    client_quota_stops TINYINT(1) NOT NULL DEFAULT 1,
+    client_quota_alerted VARCHAR(20) NULL,
     client_archived_at DATETIME NULL,
     client_created_at DATETIME NOT NULL,
     PRIMARY KEY (client_id)
@@ -31,7 +36,7 @@ CREATE TABLE fax_numbers (
 CREATE TABLE users (
     user_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     user_client_id INT UNSIGNED NULL,
-    user_role ENUM('admin','user') NOT NULL DEFAULT 'user',
+    user_role ENUM('admin','client_admin','user') NOT NULL DEFAULT 'user',
     user_name VARCHAR(200) NOT NULL,
     user_email VARCHAR(254) NOT NULL,
     user_password_hash VARCHAR(255) NULL,
@@ -215,4 +220,4 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- This file already includes every update in sql/updates/ up to this number
-INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '9');
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '10');

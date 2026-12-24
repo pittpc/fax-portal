@@ -538,3 +538,18 @@ body.bare {
     color: #212529;
     font-size: .9rem;
 }
+
+/* ---- Quotas */
+.quota .progress {
+    height: .5rem;
+}
+.quota-small {
+    min-width: 9rem;
+}
+.quota-small .progress {
+    height: .3rem;
+}
+
+.d-none-always {
+    display: none !important;
+}

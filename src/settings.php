@@ -69,8 +69,8 @@ function settingsSchema(): array
         ]],
         'security' => ['label' => 'Security', 'icon' => 'bi-shield-check', 'fields' => [
             'session_idle_minutes' => ['label' => 'Sign people out after', 'type' => 'int', 'min' => 5, 'max' => 1440, 'suffix' => 'idle minutes', 'icon' => 'bi-hourglass'],
-            'two_step_admins' => ['label' => 'Two-step sign-in is required for ' . config('company_name', 'PittPC') . ' admins', 'type' => 'bool',
-                'help' => 'Admins without it, you included, set it up on the next page they open. A passkey counts. To require it for a client\'s staff, edit the client.'],
+            'two_step_admins' => ['label' => 'Two-step sign-in is required for global admins', 'type' => 'bool',
+                'help' => 'Global admins without it, you included, set it up on the next page they open. A passkey counts. To require it for a client\'s staff, edit the client.'],
             'two_step_remember_days' => ['label' => 'Skip the code on trusted computers for', 'type' => 'int', 'min' => 0, 'max' => 90, 'suffix' => 'days', 'icon' => 'bi-pc-display',
                 'help' => 'People can tick "Don\'t ask on this computer" when they sign in. 0 asks every time.'],
             'trust_this_server' => ['label' => 'Trust a proxy on this server for visitor IP addresses', 'type' => 'bool',

@@ -128,6 +128,8 @@ if ($admin) {
 
     $notPrinting = faxMachinesNotPrinting($scope, $scopeParams);
 
+    $quota = quotaOf($user);
+
     $numbers = userNumbers($user);
     $perNumber = [];
     foreach (all(
@@ -295,7 +297,7 @@ pageHeader('Dashboard', 'dashboard');
     <div>
         <h1 class="h3 mb-1"><?= e($greeting . ', ' . $firstName) ?></h1>
         <div class="text-body-secondary small">
-            <?= e(($admin ? config('company_name') . ' admin' : $user['client_name']) . ' · ' . date('l, F j')) ?>
+            <?= e(($admin ? config('company_name') . ' global admin' : $user['client_name']) . ' · ' . date('l, F j')) ?>
         </div>
     </div>
 </div>
@@ -325,6 +327,21 @@ pageHeader('Dashboard', 'dashboard');
                 Our fax service took them from the machine but never sent them on. Your machine may have printed confirmations anyway.
                 <a class="alert-link" href="/inbox.php?box=sent&amp;status=failed&amp;date=7d">See them and send them again</a>
             <?php endif; ?>
+        </div>
+    </div>
+<?php endif; ?>
+<?php if (!$admin && $quota && $quota['percent'] >= 80): ?>
+    <div class="alert alert-<?= $quota['percent'] >= 100 ? 'danger' : 'warning' ?> d-flex gap-3 align-items-start">
+        <i class="bi bi-speedometer2 fs-4 lh-1"></i>
+        <div>
+            <?php if ($quota['percent'] >= 100): ?>
+                <strong>Your office has used all <?= e(quotaAmount($quota, $quota['limit'])) ?> of its faxing for this month.</strong>
+                <?= $quota['stops'] ? 'You can send again on ' . e(quotaResets()) . '. Faxes to you still arrive.' : 'You can keep sending.' ?>
+            <?php else: ?>
+                <strong>Your office has <?= e(quotaAmount($quota, $quota['left'])) ?> left this month.</strong>
+                It starts over on <?= e(quotaResets()) ?>.
+            <?php endif; ?>
+            To get more, <?= e(supportContact()) ?>.
         </div>
     </div>
 <?php endif; ?>
@@ -425,6 +442,12 @@ pageHeader('Dashboard', 'dashboard');
                             </li>
                         <?php endforeach; ?>
                     </ul>
+                    <?php if ($quota): ?>
+                        <div class="card-body border-top">
+                            <div class="small fw-semibold mb-1">This month</div>
+                            <?= quotaBar($quota) ?>
+                        </div>
+                    <?php endif; ?>
                     <div class="card-footer bg-transparent">
                         <a class="btn btn-primary btn-sm" href="/send.php"><i class="bi bi-plus-lg me-1"></i>Send a fax</a>
                     </div>

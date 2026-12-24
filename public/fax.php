@@ -74,10 +74,16 @@ if (isPost()) {
         $number = one('SELECT * FROM fax_numbers WHERE number_id = ?', [$fax['fax_number_id']]);
         $dir = makeTempDir();
         copy($path, $dir . '/fax.pdf');
-        $result = sendFax($user, $number, $fax['fax_to'], $dir . '/fax.pdf', (int) ($fax['fax_pages'] ?: pdfPageCount($dir . '/fax.pdf')), [
-            'recipient_name' => (string) $fax['fax_recipient_name'],
-            'subject' => (string) $fax['fax_subject'],
-        ]);
+        try {
+            $result = sendFax($user, $number, $fax['fax_to'], $dir . '/fax.pdf', (int) ($fax['fax_pages'] ?: pdfPageCount($dir . '/fax.pdf')), [
+                'recipient_name' => (string) $fax['fax_recipient_name'],
+                'subject' => (string) $fax['fax_subject'],
+            ]);
+        } catch (QuotaException $e) {
+            removeDir($dir);
+            flash('error', $e->getMessage());
+            redirect('/fax.php?id=' . $fax['fax_id']);
+        }
         removeDir($dir);
         if (!$result['error'] && $fax['fax_status'] === 'failed') {
             // The failed fax points to the one that replaced it (shows as Sent again, and leaves the dashboard warnings)

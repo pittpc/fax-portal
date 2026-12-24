@@ -60,10 +60,14 @@ if (postTooLarge()) {
             saveContact((int) $fax['number']['number_client_id'], $fax['meta']['recipient_name'], $fax['to']);
         }
         redirect('/fax.php?id=' . $result['fax_id']);
-    } catch (FaxFormException $e) {
+    } catch (FaxFormException | QuotaException $e) {
         flash('error', $e->getMessage() . (!empty($_FILES['files']['name'][0]) ? ' (Attach your files again.)' : ''));
     }
 }
+
+// This month's quota, for client users (an admin's depends on whose number they pick)
+$quota = $admin ? null : quotaOf($user);
+$quotaFull = $quota && $quota['stops'] && $quota['left'] === 0;
 
 // Contacts of the clients whose numbers this user can send from. The page shows the ones for the number picked.
 $clientIds = array_values(array_unique(array_map(fn ($n) => (int) $n['number_client_id'], $numbers)));
@@ -88,6 +92,10 @@ pageHeader('Send a fax', 'send');
 <?php if (!$numbers): ?>
     <div class="alert alert-warning">Your account doesn't have a fax number to send from yet. Contact <?= e(config('company_name')) ?>.</div>
 <?php else: ?>
+<?php if ($quotaFull): ?>
+    <div class="alert alert-warning"><strong><?= e($user['client_name']) ?> has used all <?= e(quotaAmount($quota, $quota['limit'])) ?> of its faxing for this month.</strong>
+        You can send again on <?= e(quotaResets()) ?>. To send sooner, <?= e(supportContact()) ?>.</div>
+<?php endif; ?>
 <form method="post" action="/send.php" enctype="multipart/form-data" id="sendForm">
     <?= csrfField() ?>
     <?php if ($forward): ?><input type="hidden" name="forward_id" value="<?= (int) $forward['fax_id'] ?>"><?php endif; ?>
@@ -192,11 +200,18 @@ pageHeader('Send a fax', 'send');
 
             <div class="d-flex gap-2 justify-content-end mt-3">
                 <button class="btn btn-outline-secondary" type="submit" formaction="/preview.php" formtarget="_blank"><i class="bi bi-eye me-1"></i>Preview</button>
-                <button class="btn btn-primary" type="submit" id="sendButton"><i class="bi bi-send me-1"></i>Send fax</button>
+                <button class="btn btn-primary" type="submit" id="sendButton"<?= $quotaFull ? ' disabled' : '' ?>><i class="bi bi-send me-1"></i>Send fax</button>
             </div>
         </div>
 
         <div class="col-lg-4">
+            <?php if ($quota): ?>
+                <div class="card mb-3"><div class="card-body">
+                    <h2 class="h6">Your office's faxing this month</h2>
+                    <?= quotaBar($quota) ?>
+                    <div class="small text-body-secondary mt-2"><?= $quota['sent_only'] ? 'Counts what you send.' : 'Counts what you send and receive.' ?> Starts over on <?= e(quotaResets()) ?>.</div>
+                </div></div>
+            <?php endif; ?>
             <div class="card">
                 <div class="card-body small text-body-secondary">
                     <h2 class="h6 text-body">Good to know</h2>

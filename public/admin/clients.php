@@ -16,27 +16,41 @@ if (isPost()) {
         $notice = post('client_cover_notice');
         $twoStep = post('client_require_two_step') === '1' ? 1 : 0;
         $attach = post('client_allow_attachments') === '1' ? 1 : 0;
+        $userLimit = min(65535, max(0, (int) post('client_user_limit'))) ?: null;
+        $quotaLimit = min(100000000, max(0, (int) post('client_quota'))) ?: null;
+        $quotaCounts = isset(QUOTA_COUNTS[post('client_quota_counts')]) ? post('client_quota_counts') : 'pages';
+        $quotaStops = post('client_quota_stops') === '0' ? 0 : 1;
         if ($name === '') {
             flash('error', 'Enter the client\'s name.');
         } elseif ($id) {
             $was = one('SELECT * FROM clients WHERE client_id = ?', [$id]);
             q(
-                'UPDATE clients SET client_name = ?, client_cover_notice = ?, client_require_two_step = ?, client_allow_attachments = ? WHERE client_id = ?',
-                [$name, $notice !== '' ? $notice : null, $twoStep, $attach, $id]
+                'UPDATE clients SET client_name = ?, client_cover_notice = ?, client_require_two_step = ?, client_allow_attachments = ?,
+                    client_user_limit = ?, client_quota = ?, client_quota_counts = ?, client_quota_stops = ? WHERE client_id = ?',
+                [$name, $notice !== '' ? $notice : null, $twoStep, $attach, $userLimit, $quotaLimit, $quotaCounts, $quotaStops, $id]
             );
             $changes = array_filter([
                 $was && (int) $was['client_require_two_step'] !== $twoStep ? 'two-step sign-in ' . ($twoStep ? 'required' : 'optional') : '',
                 $was && (int) $was['client_allow_attachments'] !== $attach ? 'faxes attached to emails ' . ($attach ? 'allowed' : 'not allowed') : '',
+                $was && (int) $was['client_user_limit'] !== (int) $userLimit ? 'user limit ' . ($userLimit ?? 'none') : '',
+                $was && [(int) $was['client_quota'], $quotaLimit ? $was['client_quota_counts'] : '', $quotaLimit ? (int) $was['client_quota_stops'] : 0]
+                    !== [(int) $quotaLimit, $quotaLimit ? $quotaCounts : '', $quotaLimit ? $quotaStops : 0]
+                    ? 'quota ' . ($quotaLimit ? $quotaLimit . ' a month (' . strtolower(QUOTA_COUNTS[$quotaCounts]) . ', ' . ($quotaStops ? 'then sending stops' : 'warns only') . ')' : 'none') : '',
             ]);
             audit('client_updated', implode(', ', array_merge([$name], $changes)), null, $id);
             $toSetUp = $twoStep ? (int) val('SELECT COUNT(*) FROM users WHERE user_client_id = ? AND user_disabled_at IS NULL AND user_totp_enabled_at IS NULL'
                 . (schemaAtLeast(8) ? ' AND NOT EXISTS (SELECT 1 FROM passkeys WHERE passkey_user_id = user_id AND passkey_site = ?)' : ' AND ? IS NOT NULL'), [$id, passkeySite()['id']]) : 0;
+            $over = $userLimit ? clientUserCount($id) - $userLimit : 0;
+            if ($over > 0) {
+                flash('info', $name . ' already has ' . $over . ' more user' . ($over === 1 ? '' : 's') . ' than that. They keep working, but their client admin can\'t add anyone until it\'s under the limit.');
+            }
             flash('success', 'Saved ' . $name . '.' . ($was && !$was['client_require_two_step'] && $toSetUp
                 ? ' ' . $toSetUp . ' ' . ($toSetUp === 1 ? 'person has' : 'people have') . ' to set up two-step sign-in the next time they open the portal, so let them know.' : ''));
         } else {
             q(
-                'INSERT INTO clients (client_name, client_cover_notice, client_require_two_step, client_allow_attachments, client_created_at) VALUES (?, ?, ?, ?, NOW())',
-                [$name, $notice !== '' ? $notice : null, $twoStep, $attach]
+                'INSERT INTO clients (client_name, client_cover_notice, client_require_two_step, client_allow_attachments, client_user_limit, client_quota,
+                    client_quota_counts, client_quota_stops, client_created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())',
+                [$name, $notice !== '' ? $notice : null, $twoStep, $attach, $userLimit, $quotaLimit, $quotaCounts, $quotaStops]
             );
             $id = lastId();
             audit('client_created', $name, null, $id);
@@ -97,7 +111,7 @@ pageHeader('Clients', 'admin');
 ?>
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <h1 class="h3 mb-0">Clients</h1>
-    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="New client" data-fill="<?= e(json_encode(['client_allow_attachments' => true])) ?>">
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="New client" data-fill="<?= e(json_encode(['client_allow_attachments' => true, 'client_quota_counts' => 'pages', 'client_quota_stops' => '1'])) ?>">
         <i class="bi bi-plus-lg me-1"></i>New client
     </button>
 </div>
@@ -134,6 +148,7 @@ pageHeader('Clients', 'admin');
                     <th class="text-end"><?= sortLink('Numbers', 'numbers', $sortKey, $sortDir) ?></th>
                     <th class="text-end"><?= sortLink('Users', 'users', $sortKey, $sortDir) ?></th>
                     <th class="text-end"><?= sortLink('Faxes (30 days)', 'faxes', $sortKey, $sortDir) ?></th>
+                    <th>Quota this month</th>
                     <th><?= sortLink('Added', 'created', $sortKey, $sortDir) ?></th>
                     <th></th>
                 </tr>
@@ -147,11 +162,12 @@ pageHeader('Clients', 'admin');
                             <?php if ($rules): ?><div class="small text-body-secondary"><?= e(implode(' · ', $rules)) ?></div><?php endif; ?>
                         </td>
                         <td class="text-end"><a href="/admin/numbers.php?client=<?= (int) $c['client_id'] ?>"><?= (int) $c['numbers'] ?></a></td>
-                        <td class="text-end"><a href="/admin/users.php?client=<?= (int) $c['client_id'] ?>"><?= (int) $c['users'] ?></a></td>
+                        <td class="text-end text-nowrap"><a href="/admin/users.php?client=<?= (int) $c['client_id'] ?>"><?= (int) $c['users'] ?></a><?php if ($c['client_user_limit']): ?><span class="<?= (int) $c['users'] > (int) $c['client_user_limit'] ? 'text-danger' : 'text-body-secondary' ?>"> of <?= (int) $c['client_user_limit'] ?></span><?php endif; ?></td>
                         <td class="text-end">
                             <a class="text-decoration-none" href="/inbox.php?client=<?= (int) $c['client_id'] ?>" title="Received"><i class="bi bi-box-arrow-in-down"></i> <?= (int) $c['in_30'] ?></a>
                             <a class="text-decoration-none ms-2" href="/inbox.php?box=sent&amp;client=<?= (int) $c['client_id'] ?>" title="Sent"><i class="bi bi-box-arrow-up"></i> <?= (int) $c['out_30'] ?></a>
                         </td>
+                        <td><?= ($quota = quotaOf($c)) ? quotaBar($quota, true) : '<span class="small text-body-secondary">No limit</span>' ?></td>
                         <td class="text-nowrap"><?= e(date('M j, Y', strtotime($c['client_created_at']))) ?></td>
                         <td class="text-end">
                             <div class="dropdown">
@@ -159,7 +175,9 @@ pageHeader('Clients', 'admin');
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="Edit client"
                                                 data-fill="<?= e(json_encode(['client_id' => $c['client_id'], 'client_name' => $c['client_name'], 'client_cover_notice' => $c['client_cover_notice'] ?? '',
-                                                    'client_require_two_step' => (bool) $c['client_require_two_step'], 'client_allow_attachments' => (bool) $c['client_allow_attachments']])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
+                                                    'client_require_two_step' => (bool) $c['client_require_two_step'], 'client_allow_attachments' => (bool) $c['client_allow_attachments'],
+                                                    'client_user_limit' => $c['client_user_limit'] ?? '', 'client_quota' => $c['client_quota'] ?? '', 'client_quota_counts' => $c['client_quota_counts'],
+                                                    'client_quota_stops' => (string) $c['client_quota_stops']])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
                                     <li><a class="dropdown-item" href="/admin/numbers.php?client=<?= (int) $c['client_id'] ?>"><i class="bi bi-telephone me-2"></i>Fax numbers</a></li>
                                     <li><a class="dropdown-item" href="/admin/users.php?client=<?= (int) $c['client_id'] ?>"><i class="bi bi-people me-2"></i>Users</a></li>
                                     <li><hr class="dropdown-divider"></li>
@@ -208,6 +226,32 @@ pageHeader('Clients', 'admin');
                     <label class="form-label">Cover page notice <span class="text-body-secondary small">(optional)</span></label>
                     <textarea class="form-control" name="client_cover_notice" rows="4" placeholder="<?= e(config('cover_notice')) ?>"></textarea>
                     <div class="form-text">Printed small at the bottom of their cover pages. Leave empty to use the standard notice shown above.</div>
+                </div>
+                <div class="fw-semibold mb-2 border-top pt-3">Limits</div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label" for="clientUserLimit">Users</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-people"></i></span>
+                            <input class="form-control" type="number" id="clientUserLimit" name="client_user_limit" min="0" max="65535" placeholder="No limit">
+                        </div>
+                        <div class="form-text">How many their client admin can have on at once.</div>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label" for="clientQuota">Faxing a month</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-speedometer2"></i></span>
+                            <input class="form-control" type="number" id="clientQuota" name="client_quota" min="0" max="100000000" placeholder="No limit">
+                            <select class="form-select" name="client_quota_counts" aria-label="What the quota counts">
+                                <?php foreach (QUOTA_COUNTS as $k => $label): ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php endforeach; ?>
+                            </select>
+                        </div>
+                        <select class="form-select mt-2" name="client_quota_stops" aria-label="When the quota is used up">
+                            <option value="1">When it's used up: stop sending from the portal</option>
+                            <option value="0">When it's used up: only warn</option>
+                        </select>
+                        <div class="form-text">You and their client admins get an email at 80% and 100%. Faxes coming in, and ones sent from a fax machine, are never stopped.</div>
+                    </div>
                 </div>
                 <div class="fw-semibold mb-2 border-top pt-3">Security</div>
                 <div class="form-check form-switch mb-2">

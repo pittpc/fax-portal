@@ -2,7 +2,10 @@
 /*
  * Sign-in, roles and what each user may see.
  *
- * Roles: 'admin' = PittPC staff (every client), 'user' = a client's staff member.
+ * Roles
+ *   admin         global admin: PittPC staff, every client and every setting
+ *   client_admin  someone at a client who also looks after its users (public/users.php), up to its user limit
+ *   user          anyone else at a client
  * A client user sees the faxes of their client's numbers, or only the numbers
  * listed for them in user_numbers when there are any.
  */
@@ -51,7 +54,7 @@ function signInUser(string $where, mixed $value): ?array
 
 function accountOff(array $user): bool
 {
-    return $user['user_disabled_at'] || ($user['user_role'] === 'user' && ($user['client_archived_at'] || !$user['user_client_id']));
+    return $user['user_disabled_at'] || ($user['user_role'] !== 'admin' && ($user['client_archived_at'] || !$user['user_client_id']));
 }
 
 /** Short fingerprint of the stored password hash, kept in the session to notice password changes */
@@ -64,6 +67,17 @@ function isAdmin(?array $user = null): bool
 {
     $user ??= currentUser();
     return $user !== null && $user['user_role'] === 'admin';
+}
+
+function isClientAdmin(?array $user = null): bool
+{
+    $user ??= currentUser();
+    return $user !== null && $user['user_role'] === 'client_admin';
+}
+
+function roleName(string $role): string
+{
+    return ['admin' => 'Global admin', 'client_admin' => 'Client admin'][$role] ?? 'User';
 }
 
 /** $settingUp: the two-step setup page itself, which people who still have to set it up may open */
@@ -125,6 +139,16 @@ function countSignInTry(string $email): ?int
 function signInTryPassed(int $tryId): void
 {
     q('UPDATE login_attempts SET attempt_success = 1 WHERE attempt_id = ?', [$tryId]);
+}
+
+function requireClientAdmin(): array
+{
+    $user = requireLogin();
+    if (!isClientAdmin($user)) {
+        http_response_code(403);
+        exit('You do not have access to this page.');
+    }
+    return $user;
 }
 
 /**

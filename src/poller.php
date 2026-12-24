@@ -20,13 +20,14 @@ function runPoll(): array
         'poll' => fn () => pollFaxes($api),
         'download' => fn () => downloadPendingFaxes($api),
         'machines' => fn () => alertFaxMachines(),
+        'quotas' => fn () => alertQuotas(),
         'notify' => fn () => sendFaxNotifications(),
         'housekeeping' => fn () => dailyHousekeeping(),
     ];
 
     // Between updating the code and running bin/update_db.php, faxes keep coming in and emails wait their turn
     if (pendingSchemaUpdates()) {
-        unset($steps['machines'], $steps['notify']);
+        unset($steps['machines'], $steps['quotas'], $steps['notify']);
         $errors[] = 'Emails are waiting for a database update. Run: php ' . APP_ROOT . '/bin/update_db.php';
     }
 
@@ -300,7 +301,7 @@ function recipientsForNumber(int $clientId, ?int $numberId, string $alert = 'use
     $alert = $alert === 'user_notify_problems' ? 'user_notify_problems' : 'user_notify_received';
     return all(
         "SELECT u.* FROM users u
-         WHERE u.user_client_id = ? AND u.user_role = 'user' AND u.$alert = 1
+         WHERE u.user_client_id = ? AND u.user_role <> 'admin' AND u.$alert = 1
            AND u.user_disabled_at IS NULL AND u.user_password_hash IS NOT NULL
            AND (NOT EXISTS (SELECT 1 FROM user_numbers un WHERE un.user_id = u.user_id)
                 OR EXISTS (SELECT 1 FROM user_numbers un WHERE un.user_id = u.user_id AND un.number_id = ?))",

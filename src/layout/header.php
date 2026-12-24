@@ -58,6 +58,7 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
                 <?= $nav('all', '/inbox.php?box=all', 'bi-files', 'All') ?>
                 <?php if (!isAdmin($user)): ?>
                     <?= $nav('contacts', '/contacts.php', 'bi-person-rolodex', 'Contacts') ?>
+                    <?= isClientAdmin($user) ? $nav('users', '/users.php', 'bi-people', 'Users') : '' ?>
                 <?php endif; ?>
                 <?php if (isAdmin($user)): ?>
                     <?php if ($unassigned): ?>
@@ -87,7 +88,7 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
                         <i class="bi bi-person-circle me-1"></i><?= e($user['user_name']) ?>
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><span class="dropdown-item-text small text-body-secondary"><?= e($user['client_name'] ?: config('company_name') . ' admin') ?></span></li>
+                        <li><span class="dropdown-item-text small text-body-secondary"><?= e($user['client_name'] ?: config('company_name') . ' global admin') ?></span></li>
                         <li><a class="dropdown-item" href="/account.php"><i class="bi bi-person me-2"></i>My account</a></li>
                         <li><a class="dropdown-item" href="/help.php"><i class="bi bi-question-circle me-2"></i>Help with faxes</a></li>
                         <li>

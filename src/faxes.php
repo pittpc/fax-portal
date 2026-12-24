@@ -270,22 +270,26 @@ function noteFaxMachine(array $number): void
 
 /**
  * Records and sends a fax. The PDF is moved into storage.
- * Returns ['fax_id' => int, 'error' => null|string].
+ * Returns ['fax_id' => int, 'error' => null|string]. Throws QuotaException, before anything is recorded, when the
+ * client's quota is used up.
  */
 function sendFax(array $user, array $number, string $toDigits, string $pdfPath, int $pages, array $meta): array
 {
-    q(
-        "INSERT INTO faxes (fax_client_id, fax_number_id, fax_direction, fax_status, fax_from, fax_to, fax_recipient_name, fax_subject,
-            fax_pages, fax_sent_by_user_id, fax_time, fax_created_at, fax_updated_at)
-         VALUES (?, ?, 'out', 'sending', ?, ?, ?, ?, ?, ?, NOW(), NOW(), NOW())",
-        [
-            $number['number_client_id'], $number['number_id'], $number['number_digits'], $toDigits,
-            ($meta['recipient_name'] ?? '') !== '' ? mb_substr($meta['recipient_name'], 0, 200) : null,
-            ($meta['subject'] ?? '') !== '' ? mb_substr($meta['subject'], 0, 200) : null,
-            $pages, $user['user_id'],
-        ]
-    );
-    $faxId = lastId();
+    $faxId = withClientLock((int) $number['number_client_id'], function () use ($user, $number, $toDigits, $pages, $meta): int {
+        checkQuota((int) $number['number_client_id'], $pages);
+        q(
+            "INSERT INTO faxes (fax_client_id, fax_number_id, fax_direction, fax_status, fax_from, fax_to, fax_recipient_name, fax_subject,
+                fax_pages, fax_sent_by_user_id, fax_time, fax_created_at, fax_updated_at)
+             VALUES (?, ?, 'out', 'sending', ?, ?, ?, ?, ?, ?, NOW(), NOW(), NOW())",
+            [
+                $number['number_client_id'], $number['number_id'], $number['number_digits'], $toDigits,
+                ($meta['recipient_name'] ?? '') !== '' ? mb_substr($meta['recipient_name'], 0, 200) : null,
+                ($meta['subject'] ?? '') !== '' ? mb_substr($meta['subject'], 0, 200) : null,
+                $pages, $user['user_id'],
+            ]
+        );
+        return lastId();
+    });
 
     [$rel, $size] = storeFaxFile($faxId, $pdfPath);
     q('UPDATE faxes SET fax_file = ?, fax_file_size = ? WHERE fax_id = ?', [$rel, $size, $faxId]);

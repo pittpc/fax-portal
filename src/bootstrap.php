@@ -30,6 +30,7 @@ require_once __DIR__ . '/faxes.php';
 require_once __DIR__ . '/fax_help.php';
 require_once __DIR__ . '/contacts.php';
 require_once __DIR__ . '/bulk.php';
+require_once __DIR__ . '/quota.php';
 require_once __DIR__ . '/alerts.php';
 require_once __DIR__ . '/health.php';
 require_once __DIR__ . '/poller.php';

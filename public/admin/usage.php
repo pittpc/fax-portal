@@ -42,6 +42,12 @@ usort($rows, function ($a, $b) use ($sortKey, $sortDir) {
     $by = $sortKey === 'client' ? 0 : ((float) $a[$sortKey] <=> (float) $b[$sortKey]);
     return ($by ?: strcasecmp((string) $a['client_name'], (string) $b['client_name'])) * ($sortDir === 'ASC' ? 1 : -1);
 });
+$quotas = [];
+if ($month === $thisMonth) {
+    foreach (all('SELECT * FROM clients WHERE client_quota IS NOT NULL') as $c) {
+        $quotas[(int) $c['client_id']] = quotaOf($c);
+    }
+}
 $totals = [];
 foreach (array_keys($cols) as $k) {
     $totals[$k] = array_sum(array_column($rows, $k));
@@ -88,6 +94,7 @@ pageHeader('Usage', 'admin');
                 <tr>
                     <th><?= sortLink('Client', 'client', $sortKey, $sortDir) ?></th>
                     <?php foreach ($cols as $k => $label): ?><th class="text-end"><?= sortLink($label, $k, $sortKey, $sortDir) ?></th><?php endforeach; ?>
+                    <?php if ($quotas): ?><th>Quota</th><?php endif; ?>
                 </tr>
                 </thead>
                 <tbody>
@@ -101,6 +108,7 @@ pageHeader('Usage', 'admin');
                             <?php endif; ?>
                         </td>
                         <?php foreach (array_keys($cols) as $k): ?><td class="text-end"><?= e($cell($k, $r[$k])) ?></td><?php endforeach; ?>
+                        <?php if ($quotas): ?><td><?= isset($quotas[(int) $r['client_id']]) ? quotaBar($quotas[(int) $r['client_id']], true) : '' ?></td><?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -108,6 +116,7 @@ pageHeader('Usage', 'admin');
                 <tr>
                     <th>Total</th>
                     <?php foreach (array_keys($cols) as $k): ?><th class="text-end"><?= e($cell($k, $totals[$k])) ?></th><?php endforeach; ?>
+                    <?php if ($quotas): ?><th></th><?php endif; ?>
                 </tr>
                 </tfoot>
             </table>

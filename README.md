@@ -3,7 +3,7 @@
 A web portal where PittPC's clients send and receive faxes on their Skyetel fax numbers.
 
 - **Clients' staff** sign in to a dashboard (new faxes, received and sent in the last 30 days, failed sends, a chart of faxes per day, their fax numbers and the latest faxes) and see their faxes (Received, Sent, or All together, with **Mark all as read**, with the reason a fax failed shown on hover, and a date filter), print, download, mark read or delete several faxes at once, mark a received fax as theirs to handle and leave a note on it for the rest of the office, keep contacts the whole office shares, send faxes (PDFs, pictures, and Word/Excel/TIFF when LibreOffice is installed) with an optional cover page, preview before sending, forward or reply to a received fax, and send a fax again (from the fax page, or straight from the list when it failed, including faxes sent from a fax machine or by email). They get an email when a fax comes in, when one they sent is delivered or fails, and when something goes wrong that nobody would notice (a fax to the office didn't come through, a fax from the fax machine failed, or the fax machine stopped printing). Any fax that didn't go as planned explains, in plain words, what happened and what to do next (on the fax page, on hover in the lists, and in the failure email), and **Help with faxes** in the user menu covers fax machine troubleshooting for the offices that have one.
-- **PittPC admins** manage clients, their fax numbers (picked straight from the Skyetel account, with fax switched on from here), and their users (email invites). Admins see every client's faxes, faxes on numbers nobody owns yet, system status, monthly usage by client (faxes, pages and Skyetel's cost, with a CSV for billing) and an audit log. **Debug view** on any fax (in its Skyetel box or the ⋯ menu, and from the audit log) shows Skyetel's live record next to what's stored, how the portal reads it, the fax machine hand-off it was paired with, and a timeline with the audit log, with buttons to check it with Skyetel now or download its PDF again. It opens hidden and deleted faxes too. Their dashboard covers every client, ranks the busiest ones, and lists anything that needs attention (Skyetel checks stopped or failing, faxes stuck sending, unassigned faxes, failed downloads, email errors, database updates).
+- **Global admins** (PittPC staff) manage clients, their fax numbers (picked straight from the Skyetel account, with fax switched on from here), and their users (email invites). Admins see every client's faxes, faxes on numbers nobody owns yet, system status, monthly usage by client (faxes, pages and Skyetel's cost, with a CSV for billing) and an audit log. **Debug view** on any fax (in its Skyetel box or the ⋯ menu, and from the audit log) shows Skyetel's live record next to what's stored, how the portal reads it, the fax machine hand-off it was paired with, and a timeline with the audit log, with buttons to check it with Skyetel now or download its PDF again. It opens hidden and deleted faxes too. Their dashboard covers every client, ranks the busiest ones, and lists anything that needs attention (Skyetel checks stopped or failing, faxes stuck sending, unassigned faxes, failed downloads, email errors, database updates).
 
 Each user can set rows per page and compact tables under My account > Display.
 
@@ -115,10 +115,29 @@ To set or replace an existing user's password, use **Set password** in their row
 
 If a number has Skyetel's own fax-to-email notices set up in the Skyetel portal, turn those off so people don't get two emails per fax.
 
+## Who can do what
+
+| | Sees | Manages |
+|---|---|---|
+| **Global admin** | Every client's faxes | Clients, fax numbers, users, limits, settings, everything |
+| **Client admin** | All of their own office's faxes | Their own office's users, on a **Users** page of their own |
+| **User** | Their office's faxes, or only the numbers they're given | Their own account |
+
+Choose the type when you add or edit someone under **Admin > Users**. A client admin adds people, sets passwords, resets two-step sign-in and turns accounts off without calling you. They can make other client admins, but never a global admin, and never see other clients.
+
+## Limits per client
+
+Both are under **Admin > Clients > Edit**, and empty means no limit.
+
+- **Users** is how many accounts a client can have on at once, invited ones included. A client admin can't go over it; turning someone off makes room. You can go over it, and you're told when you do.
+- **Faxing a month** is a quota in pages or faxes, for what's sent or for sent and received. It counts by calendar month, in the portal's time zone. Failed faxes don't count, faxes from a fax machine count once, and deleted ones still count.
+  - When it's used up, either sending from the portal stops until the 1st, or it only warns. Faxes coming in, and ones sent from a fax machine, can't be stopped, since they never go through the portal first.
+  - You and the client's admins get an email at 80% and at 100%. The client's dashboard and Send page show what's left, and so do **Admin > Clients** and **Admin > Usage**.
+
 ## Contacts, handling and usage
 
 - **Contacts** belong to the client, and everyone there can add and change them. The Send page picks from them, and lists, the fax page and alert emails show the name instead of just a number. **Import** reads a CSV with a name and fax number per line, or an Outlook export. There's one contact per fax number.
-- **I'll handle this** on a received fax puts someone's name on it for the whole office. The first person to press it gets it. **Nobody's handling** in the status filter lists the rest. PittPC admins see who's handling a fax and its note, but can't change them.
+- **I'll handle this** on a received fax puts someone's name on it for the whole office. The first person to press it gets it. **Nobody's handling** in the status filter lists the rest. Global admins see who's handling a fax and its note, but can't change them.
 - **Admin > Usage** counts each client's faxes and pages by month, including ones deleted from the portal. A fax from a fax machine counts once, though Skyetel lists it twice. Cost is the total of what Skyetel reports for each fax; number rental isn't in it.
 
 ## Passkeys
@@ -132,14 +151,14 @@ People can sign in with a fingerprint, face or PIN instead of their password. Th
 
 ## Using the portal as someone else
 
-To see what a client's user sees, or do something for them, open **Admin > Users** and choose **Use the portal as ...** in their row's menu. A yellow bar shows who you are until you press **Stop**. The audit log records everything under both names ("Dana, really Johnny"). Opening faxes this way doesn't mark them read, and their password, passkeys and two-step sign-in can't be changed. It isn't available for other admins, and it ends if your own account is turned off or your password changes.
+To see what a client's user sees, or do something for them, open **Admin > Users** and choose **Use the portal as ...** in their row's menu. A yellow bar shows who you are until you press **Stop**. The audit log records everything under both names ("Dana, really Johnny"). Opening faxes this way doesn't mark them read, and their password, passkeys and two-step sign-in can't be changed. It isn't available for other global admins, and it ends if your own account is turned off or your password changes.
 
 ## Two-step sign-in
 
 After their password, people type a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, a password manager). It's sent by itself after the last digit. Anyone can turn it on under **My account**. To require it:
 
 - **For a client:** Admin > Clients > Edit > **Require two-step sign-in**. Everyone there is walked through setting it up on the next page they open (a passkey or an app), so tell them first.
-- **For PittPC admins:** Settings > Security.
+- **For global admins:** Settings > Security.
 
 **Don't ask on this computer** skips the code for 30 days (Settings > Security changes that; 0 always asks). Changing a password makes every computer ask again.
 

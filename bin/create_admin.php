@@ -1,6 +1,6 @@
 <?php
 /*
- * Creates a PittPC admin account (or resets an existing one's password).
+ * Creates a PittPC global admin account (or resets an existing one's password).
  *   php bin/create_admin.php you@pittpc.com "Your Name"
  * On an existing account it also turns two-step sign-in off and removes passkeys, for an admin who lost them.
  */
@@ -40,8 +40,8 @@ if ($existing) {
         turnOffTwoStep((int) $existing['user_id']);
     }
     $passkeys = count(removePasskeys((int) $existing['user_id']));
-    echo "Updated $email as an admin. Two-step sign-in is off for it" . ($passkeys ? ', and its passkeys are removed' : '') . ".\n";
+    echo "Updated $email as a global admin. Two-step sign-in is off for it" . ($passkeys ? ', and its passkeys are removed' : '') . ".\n";
 } else {
     q("INSERT INTO users (user_role, user_name, user_email, user_password_hash, user_created_at) VALUES ('admin', ?, ?, ?, NOW())", [$name, $email, $hash]);
-    echo "Created admin $email.\n";
+    echo "Created global admin $email.\n";
 }
