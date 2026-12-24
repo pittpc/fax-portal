@@ -120,44 +120,44 @@ $diskBytes = (int) val('SELECT COALESCE(SUM(fax_file_size), 0) FROM faxes WHERE 
 
 pageHeader('System status', 'admin');
 ?>
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-5">
     <h1 class="h3 mb-0">System status</h1>
-    <div class="small text-body-secondary">Fax Portal <?= e(APP_VERSION) ?> · <a href="<?= e(APP_SOURCE) ?>/releases" target="_blank" rel="noopener noreferrer">What's new</a></div>
+    <div class="small fg-secondary">Fax Portal <?= e(APP_VERSION) ?> · <a href="<?= e(APP_SOURCE) ?>/releases" target="_blank" rel="noopener noreferrer">What's new</a></div>
 </div>
 
-<div class="row g-3">
-    <div class="col-lg-7">
-        <div class="card mb-3">
+<div class="row g-5">
+    <div class="lg:col-7">
+        <div class="card mb-5">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span class="fw-semibold">Checking <?= e(faxProviderNames()) ?> for faxes</span>
                 <form method="post" class="d-inline">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="poll">
-                    <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Check now</button>
+                    <button class="btn btn-sm btn-outline theme-primary" type="submit"><i class="bi bi-arrow-repeat"></i>Check now</button>
                 </form>
             </div>
             <div class="card-body">
                 <?php if ($stale): ?>
-                    <div class="alert alert-danger small">
+                    <div class="alert theme-danger small">
                         <strong><?= $lastRun ? 'The every-minute check hasn\'t run since ' . e(fmtDate($lastRun)) . '.' : 'The every-minute check has never run.' ?></strong>
                         New faxes won't show up and nobody gets alerts until it does. Add this to the site user's crontab (in Hestia: Cron Jobs):
-                        <pre class="mb-0 mt-2 user-select-all"><?= e($cronLine) ?></pre>
+                        <pre class="mb-0 mt-3 user-select-all"><?= e($cronLine) ?></pre>
                     </div>
                 <?php else: ?>
-                    <p class="mb-2"><i class="bi bi-check-circle-fill text-success me-1"></i>Last checked <?= e(timeAgo($lastRun)) ?>.</p>
+                    <p class="mb-3"><i class="bi bi-check-circle-fill fg-success me-1"></i>Last checked <?= e(timeAgo($lastRun)) ?>.</p>
                 <?php endif; ?>
                 <?php if ($lastError): ?>
-                    <div class="alert alert-warning small mb-2"><strong>Last error:</strong> <?= e($lastError) ?></div>
+                    <div class="alert theme-warning small mb-3"><strong>Last error:</strong> <?= e($lastError) ?></div>
                 <?php endif; ?>
                 <?php foreach (array_filter(array_map(fn ($p) => $p->notice(), activeFaxProviders())) as $notice): ?>
-                    <div class="alert alert-info small mb-2"><?= e($notice) ?></div>
+                    <div class="alert theme-info small mb-3"><?= e($notice) ?></div>
                 <?php endforeach; ?>
                 <dl class="row small mb-0">
-                    <dt class="col-sm-5">In progress</dt><dd class="col-sm-7"><?= (int) $stats['in_progress'] ?></dd>
-                    <dt class="col-sm-5">Waiting to download</dt><dd class="col-sm-7"><?= (int) $stats['downloading'] ?></dd>
-                    <dt class="col-sm-5">Gave up downloading</dt><dd class="col-sm-7"><?= (int) $stats['download_failed'] ?><?= $stats['download_failed'] ? ' <span class="text-body-secondary">(open them in the ' . e(faxProviderNames('or')) . ' portal)</span>' : '' ?></dd>
+                    <dt class="sm:col-5">In progress</dt><dd class="sm:col-7"><?= (int) $stats['in_progress'] ?></dd>
+                    <dt class="sm:col-5">Waiting to download</dt><dd class="sm:col-7"><?= (int) $stats['downloading'] ?></dd>
+                    <dt class="sm:col-5">Gave up downloading</dt><dd class="sm:col-7"><?= (int) $stats['download_failed'] ?><?= $stats['download_failed'] ? ' <span class="fg-secondary">(open them in the ' . e(faxProviderNames('or')) . ' portal)</span>' : '' ?></dd>
                     <?php foreach (activeFaxProviders() as $provider): foreach ($provider->facts() as $label => $value): ?>
-                        <dt class="col-sm-5"><?= e($label) ?></dt><dd class="col-sm-7"><?= e($value) ?></dd>
+                        <dt class="sm:col-5"><?= e($label) ?></dt><dd class="sm:col-7"><?= e($value) ?></dd>
                     <?php endforeach; endforeach; ?>
                 </dl>
             </div>
@@ -168,63 +168,63 @@ pageHeader('System status', 'admin');
             <ul class="list-group list-group-flush">
                 <?php foreach ($checks as [$label, $ok, $fix]): ?>
                     <li class="list-group-item">
-                        <i class="bi bi-<?= $ok ? 'check-circle-fill text-success' : 'exclamation-circle-fill text-warning' ?> me-2"></i><?= e($label) ?>
-                        <?php if (!$ok): ?><div class="small text-body-secondary ms-4"><?= e($fix) ?></div><?php endif; ?>
+                        <i class="bi bi-<?= $ok ? 'check-circle-fill fg-success' : 'exclamation-circle-fill fg-warning' ?> me-3"></i><?= e($label) ?>
+                        <?php if (!$ok): ?><div class="small fg-secondary ms-7"><?= e($fix) ?></div><?php endif; ?>
                     </li>
                 <?php endforeach; ?>
             </ul>
-            <div class="card-footer d-flex gap-2">
+            <div class="card-footer d-flex gap-3">
                 <form method="post">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="test_api">
-                    <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-plug me-1"></i>Test <?= e(faxProviderNames()) ?></button>
+                    <button class="btn btn-sm btn-outline theme-secondary" type="submit"><i class="bi bi-plug"></i>Test <?= e(faxProviderNames()) ?></button>
                 </form>
                 <form method="post">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="test_email">
-                    <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-envelope me-1"></i>Email me a test</button>
+                    <button class="btn btn-sm btn-outline theme-secondary" type="submit"><i class="bi bi-envelope"></i>Email me a test</button>
                 </form>
             </div>
         </div>
         <?php $statusUrl = statusUrl(); ?>
-        <div class="card mt-3">
-            <div class="card-header fw-semibold"><i class="bi bi-broadcast me-2"></i>Status page for monitoring</div>
+        <div class="card mt-5">
+            <div class="card-header fw-semibold"><i class="bi bi-broadcast me-3"></i>Status page for monitoring</div>
             <div class="card-body small">
                 <?php if ($statusUrl): $now = portalStatus(); ?>
-                    <p class="mb-2">Point Zabbix, Uptime Kuma or another monitor at this address. It answers with JSON, and with HTTP 503 when faxes have stopped coming in.</p>
-                    <div class="input-group input-group-sm mb-2">
+                    <p class="mb-3">Point Zabbix, Uptime Kuma or another monitor at this address. It answers with JSON, and with HTTP 503 when faxes have stopped coming in.</p>
+                    <div class="input-group input-group-sm mb-3">
                         <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
                         <span class="form-control text-truncate font-monospace" id="statusUrl"><?= e($statusUrl) ?></span>
-                        <button class="btn btn-outline-secondary" type="button" data-copy="#statusUrl">Copy</button>
+                        <button class="btn btn-outline theme-secondary" type="button" data-copy="#statusUrl">Copy</button>
                     </div>
                     <p class="mb-0">Right now it says
-                        <span class="badge text-bg-<?= ['ok' => 'success', 'warning' => 'warning', 'critical' => 'danger'][$now['status']] ?>"><?= e($now['status']) ?></span><?= $now['problems'] ? ' ' . e(implode('. ', $now['problems'])) . '.' : '' ?></p>
+                        <span class="badge theme-<?= ['ok' => 'success', 'warning' => 'warning', 'critical' => 'danger'][$now['status']] ?>"><?= e($now['status']) ?></span><?= $now['problems'] ? ' ' . e(implode('. ', $now['problems'])) . '.' : '' ?></p>
                 <?php else: ?>
                     <p class="mb-0">If the every-minute check stops, no faxes come in and no emails go out, so the portal can't warn you itself.
                         Turn on a status page for Zabbix, Uptime Kuma or another monitor to read. It holds counts only, no names or fax numbers.</p>
                 <?php endif; ?>
             </div>
-            <div class="card-footer d-flex gap-2">
+            <div class="card-footer d-flex gap-3">
                 <form method="post"<?= $statusUrl ? ' data-confirm="Make a new address? The current one stops working, so your monitoring needs the new one."' : '' ?>>
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="status_key">
-                    <button class="btn btn-sm btn-outline-<?= $statusUrl ? 'secondary' : 'primary' ?>" type="submit"><?= $statusUrl ? 'New address' : 'Turn on' ?></button>
+                    <button class="btn btn-sm btn-outline theme-<?= $statusUrl ? 'secondary' : 'primary' ?>" type="submit"><?= $statusUrl ? 'New address' : 'Turn on' ?></button>
                 </form>
                 <?php if ($statusUrl): ?>
                     <form method="post" data-confirm="Turn off the status page?">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="status_off">
-                        <button class="btn btn-sm btn-outline-secondary" type="submit">Turn off</button>
+                        <button class="btn btn-sm btn-outline theme-secondary" type="submit">Turn off</button>
                     </form>
                 <?php endif; ?>
             </div>
         </div>
         <?php if ($mailError = setting('mail_last_error')): ?>
-            <div class="alert alert-warning small mt-3"><strong>Last email error:</strong> <?= e($mailError) ?></div>
+            <div class="alert theme-warning small mt-5"><strong>Last email error:</strong> <?= e($mailError) ?></div>
         <?php endif; ?>
     </div>
 
-    <div class="col-lg-5">
+    <div class="lg:col-5">
         <div class="card">
             <div class="card-header fw-semibold">At a glance</div>
             <ul class="list-group list-group-flush">
@@ -239,11 +239,11 @@ pageHeader('System status', 'admin');
                     <li class="list-group-item d-flex justify-content-between"><span>Encrypted</span><span><?= number_format((int) val('SELECT COUNT(*) FROM faxes WHERE fax_encrypted = 1 AND fax_file IS NOT NULL')) ?> faxes<?= $toConvert ? ', ' . number_format($toConvert) . ' to go' : '' ?></span></li>
                 <?php endif; ?>
                 <?php if ($convertFailed = setting('fax_convert_failed')): ?>
-                    <li class="list-group-item text-danger small"><?= (int) $convertFailed ?> stored fax<?= (int) $convertFailed === 1 ? '' : 'es' ?> couldn't be encrypted or decrypted. <?= e(substr($convertFailed, strpos($convertFailed, ' ') + 1)) ?></li>
+                    <li class="list-group-item fg-danger small"><?= (int) $convertFailed ?> stored fax<?= (int) $convertFailed === 1 ? '' : 'es' ?> couldn't be encrypted or decrypted. <?= e(substr($convertFailed, strpos($convertFailed, ' ') + 1)) ?></li>
                 <?php endif; ?>
                 <li class="list-group-item d-flex justify-content-between">
                     <span>Your IP address</span>
-                    <span class="text-end"><?= e($seenAddr) ?><?= $seenAddr !== $remoteAddr ? '<div class="small text-body-secondary">through proxy ' . e($remoteAddr) . '</div>' : '' ?></span>
+                    <span class="text-end"><?= e($seenAddr) ?><?= $seenAddr !== $remoteAddr ? '<div class="small fg-secondary">through proxy ' . e($remoteAddr) . '</div>' : '' ?></span>
                 </li>
                 <li class="list-group-item d-flex justify-content-between"><span>PDF retention</span><span><?= config('retention_days') ? (int) config('retention_days') . ' days' : 'Keep forever' ?></span></li>
             </ul>

@@ -70,7 +70,7 @@ with sync_playwright() as p:
     t = save('0F766E')
     check('saved', 'Saved color' in t, t[:200])
     d.goto(BASE + '/')
-    check('top bar and buttons', css(d, '.app-navbar', 'backgroundColor') == rgb('#0f766e') and css(d, '.btn-primary', 'backgroundColor') == rgb('#0f766e'), css(d, '.app-navbar', 'backgroundColor'))
+    check('top bar and buttons', css(d, '.app-navbar', 'backgroundColor') == rgb('#0f766e') and css(d, '.btn-solid.theme-primary', 'backgroundColor') == rgb('#0f766e'), css(d, '.app-navbar', 'backgroundColor'))
     d.screenshot(path='shots/look_teal.png')
     check('the browser\'s own bar on phones', d.get_attribute('meta[name=theme-color]', 'content') == '#0f766e' and fetch('/manifest.php').json()['theme_color'] == '#0f766e')
     m = fetch('/manifest.php').json()['icons']
@@ -86,7 +86,7 @@ with sync_playwright() as p:
     # ================ Light colors get dark text
     save('#facc15')
     d.goto(BASE + '/')
-    check('yellow: dark text on buttons and bar', css(d, '.btn-primary', 'color') == rgb('#111827') and not d.locator('.navbar-dark').count() and d.locator('.app-navbar .btn-dark').count() == 1)
+    check('yellow: dark text on buttons and bar', css(d, '.btn-solid.theme-primary', 'color') == rgb('#111827') and not d.locator('.navbar[data-bs-theme=dark]').count() and d.locator('.app-navbar .btn-solid.theme-inverse').count() == 1)
     ink = d.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--app-brand-ink')").strip()
     check('and a darker shade where it\'s text on white', float(php(f"echo colorContrast('{ink}', '#ffffff');")) >= 4.5, ink)
     d.screenshot(path='shots/look_yellow.png')
@@ -111,7 +111,7 @@ with sync_playwright() as p:
     check('browsers keep it until it changes', 'immutable' in c, c)
     save(bar='white')
     d.goto(BASE + '/')
-    check('white bar', css(d, '.app-navbar', 'backgroundColor') == 'rgb(255, 255, 255)' and d.locator('.app-navbar .btn-primary').count() == 1 and d.get_attribute('meta[name=theme-color]', 'content') == '#ffffff')
+    check('white bar', css(d, '.app-navbar', 'backgroundColor') == 'rgb(255, 255, 255)' and d.locator('.app-navbar .btn-solid.theme-primary').count() == 1 and d.get_attribute('meta[name=theme-color]', 'content') == '#ffffff')
     d.screenshot(path='shots/look_white.png')
 
     # ================ Square icon

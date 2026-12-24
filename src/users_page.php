@@ -339,44 +339,44 @@ unset($_SESSION['invite_link']);
 
 pageHeader('Users', $global ? 'admin' : 'users');
 ?>
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-5">
     <div>
         <h1 class="h3 mb-0">Users</h1>
         <?php if ($limit): ?>
-            <div class="small <?= $full ? 'text-danger' : 'text-body-secondary' ?>"><?= $on ?> of <?= $limit ?> used<?= $full ? '. Turn someone off to add another, or ' . e(supportContact()) . ' for more' : '' ?>.</div>
+            <div class="small <?= $full ? 'fg-danger' : 'fg-secondary' ?>"><?= $on ?> of <?= $limit ?> used<?= $full ? '. Turn someone off to add another, or ' . e(supportContact()) . ' for more' : '' ?>.</div>
         <?php endif; ?>
     </div>
-    <button class="btn btn-primary" type="button"<?= $full ? ' disabled' : '' ?> data-bs-toggle="modal" data-bs-target="#userModal" data-title="Invite user" data-mode="new"<?= get('invite') === '1' && !$full ? ' data-open-now' : '' ?>
+    <button class="btn btn-solid theme-primary" type="button"<?= $full ? ' disabled' : '' ?> data-bs-toggle="dialog" data-bs-target="#userModal" data-title="Invite user" data-mode="new"<?= get('invite') === '1' && !$full ? ' data-open-now' : '' ?>
             data-fill="<?= e(json_encode(['user_role' => 'user', 'client_id' => $clientFilter ?: ($global ? '' : $myClient), 'numbers' => [],
                 'user_notify_received' => true, 'user_notify_sent' => true, 'user_notify_problems' => true, 'user_attach_pdf' => false])) ?>">
-        <i class="bi bi-person-plus me-1"></i>Invite user
+        <i class="bi bi-person-plus"></i>Invite user
     </button>
 </div>
 
 <?php if ($inviteLink): ?>
-    <div class="alert alert-success" id="inviteLinkBox">
+    <div class="alert theme-success" id="inviteLinkBox">
         <div class="fw-semibold mb-1">Invite link for <?= e($inviteLink['name']) ?></div>
-        <div class="small mb-2">Send it to them yourself. It works once, for 3 days, and lets whoever opens it choose the password, so don't post it where others can see it.
+        <div class="small mb-3">Send it to them yourself. It works once, for 3 days, and lets whoever opens it choose the password, so don't post it where others can see it.
             It isn't shown again, and any earlier invite of theirs stops working.</div>
         <div class="input-group">
             <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
             <span class="form-control text-truncate font-monospace small" id="inviteLink"><?= e($inviteLink['link']) ?></span>
-            <button class="btn btn-success" type="button" data-copy="#inviteLink">Copy</button>
+            <button class="btn btn-solid theme-success" type="button" data-copy="#inviteLink">Copy</button>
         </div>
     </div>
 <?php endif; ?>
 
-<form class="card card-body mb-3 py-3" method="get">
-    <div class="row g-2 align-items-center">
-        <div class="col-12 col-lg">
+<form class="card card-body mb-5 py-5" method="get">
+    <div class="row g-3 align-items-center">
+        <div class="col-12 lg:col">
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-search"></i></span>
                 <input class="form-control" type="search" name="q" value="<?= e($search) ?>" placeholder="<?= $global ? 'Search by name, email or client' : 'Search by name or email' ?>">
             </div>
         </div>
         <?php if ($global): ?>
-        <div class="col-6 col-lg-auto">
-            <select class="form-select" name="client" onchange="this.form.submit()">
+        <div class="col-6 lg:col-auto">
+            <select class="form-control" name="client" onchange="this.form.submit()">
                 <option value="">All clients</option>
                 <?php foreach ($clients as $c): ?>
                     <option value="<?= (int) $c['client_id'] ?>" <?= $clientFilter === (int) $c['client_id'] ? 'selected' : '' ?>><?= e($c['client_name']) ?></option>
@@ -384,33 +384,33 @@ pageHeader('Users', $global ? 'admin' : 'users');
             </select>
         </div>
         <?php endif; ?>
-        <div class="col-6 col-lg-auto">
-            <select class="form-select" name="role" onchange="this.form.submit()">
+        <div class="col-6 lg:col-auto">
+            <select class="form-control" name="role" onchange="this.form.submit()">
                 <option value="">Everyone</option>
                 <option value="user" <?= $roleFilter === 'user' ? 'selected' : '' ?>>Users</option>
                 <option value="client_admin" <?= $roleFilter === 'client_admin' ? 'selected' : '' ?>>Client admins</option>
                 <?php if ($global): ?><option value="admin" <?= $roleFilter === 'admin' ? 'selected' : '' ?>>Global admins</option><?php endif; ?>
             </select>
         </div>
-        <div class="col-6 col-lg-auto">
-            <select class="form-select" name="status" onchange="this.form.submit()">
+        <div class="col-6 lg:col-auto">
+            <select class="form-control" name="status" onchange="this.form.submit()">
                 <option value="">Any status</option>
                 <option value="active" <?= $statusFilter === 'active' ? 'selected' : '' ?>>Active</option>
                 <option value="invited" <?= $statusFilter === 'invited' ? 'selected' : '' ?>>Invited</option>
                 <option value="off" <?= $statusFilter === 'off' ? 'selected' : '' ?>>Turned off</option>
             </select>
         </div>
-        <div class="col-auto"><button class="btn btn-outline-secondary" type="submit">Search</button></div>
+        <div class="col-auto"><button class="btn btn-outline theme-secondary" type="submit">Search</button></div>
     </div>
 </form>
 
 <div class="card">
     <?php if (!$users): ?>
-        <div class="card-body text-center text-body-secondary py-5">No users match.</div>
+        <div class="card-body text-center fg-secondary py-12">No users match.</div>
     <?php else: ?>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+                <thead class="table-head">
                 <tr>
                     <th><?= sortLink('Name', 'name', $sortKey, $sortDir) ?></th>
                     <th><?= sortLink('Email', 'email', $sortKey, $sortDir) ?></th>
@@ -441,11 +441,11 @@ pageHeader('Users', $global ? 'admin' : 'users');
                         $alertsOn[] = ['bi-exclamation-triangle', 'Problems'];
                     }
                     ?>
-                    <tr class="<?= $u['user_disabled_at'] ? 'text-body-secondary' : '' ?>">
+                    <tr class="<?= $u['user_disabled_at'] ? 'fg-secondary' : '' ?>">
                         <td><span class="fw-semibold"><?= e($u['user_name']) ?></span>
-                            <?php if ($u['user_role'] === 'client_admin'): ?><div><span class="badge text-bg-info">Client admin</span></div><?php endif; ?></td>
+                            <?php if ($u['user_role'] === 'client_admin'): ?><div><span class="badge theme-info">Client admin</span></div><?php endif; ?></td>
                         <td><?= e($u['user_email']) ?></td>
-                        <?php if ($global): ?><td><?= $u['user_role'] === 'admin' ? '<span class="badge text-bg-dark">Global admin</span>' : e($u['client_name']) ?></td><?php endif; ?>
+                        <?php if ($global): ?><td><?= $u['user_role'] === 'admin' ? '<span class="badge theme-inverse">Global admin</span>' : e($u['client_name']) ?></td><?php endif; ?>
                         <td class="small">
                             <?php if ($u['user_role'] === 'admin'): ?>
                                 All
@@ -458,7 +458,7 @@ pageHeader('Users', $global ? 'admin' : 'users');
                         </td>
                         <td class="small text-nowrap">
                             <?php if (!$alertsOn): ?>
-                                <span class="text-body-secondary">None</span>
+                                <span class="fg-secondary">None</span>
                             <?php endif; ?>
                             <?php foreach ($alertsOn as [$icon, $label]): ?>
                                 <div><i class="bi <?= $icon ?> me-1"></i><?= e($label) ?></div>
@@ -466,104 +466,90 @@ pageHeader('Users', $global ? 'admin' : 'users');
                         </td>
                         <td>
                             <?php if ($u['user_disabled_at']): ?>
-                                <span class="badge text-bg-secondary">Turned off</span>
+                                <span class="badge theme-secondary">Turned off</span>
                             <?php elseif ($u['user_password_hash'] === null): ?>
-                                <span class="badge text-bg-warning">Invited</span>
+                                <span class="badge theme-warning">Invited</span>
                             <?php else: ?>
-                                <span class="badge text-bg-success">Active</span>
+                                <span class="badge theme-success">Active</span>
                             <?php endif; ?>
                             <?php if (twoStepOn($u)): ?>
-                                <div class="small text-body-secondary text-nowrap mt-1"><i class="bi bi-shield-check me-1"></i>Two-step on</div>
+                                <div class="small fg-secondary text-nowrap mt-1"><i class="bi bi-shield-check me-1"></i>Two-step on</div>
                             <?php elseif (twoStepRequired($u) && !$u['passkey_count'] && !$u['user_disabled_at'] && $u['user_password_hash'] !== null): ?>
-                                <div class="small text-warning-emphasis text-nowrap mt-1"><i class="bi bi-shield-exclamation me-1"></i>Two-step not set up yet</div>
+                                <div class="small fg-emphasis-warning text-nowrap mt-1"><i class="bi bi-shield-exclamation me-1"></i>Two-step not set up yet</div>
                             <?php endif; ?>
                             <?php if ($u['passkey_count']): ?>
-                                <div class="small text-body-secondary text-nowrap mt-1"><i class="bi bi-fingerprint me-1"></i><?= (int) $u['passkey_count'] ?> passkey<?= (int) $u['passkey_count'] === 1 ? '' : 's' ?></div>
+                                <div class="small fg-secondary text-nowrap mt-1"><i class="bi bi-fingerprint me-1"></i><?= (int) $u['passkey_count'] ?> passkey<?= (int) $u['passkey_count'] === 1 ? '' : 's' ?></div>
                             <?php endif; ?>
                         </td>
-                        <td class="text-nowrap small"><?= $u['user_last_login_at'] ? e(fmtDateShort($u['user_last_login_at'])) : '<span class="text-body-secondary">Never</span>' ?></td>
+                        <td class="text-nowrap small"><?= $u['user_last_login_at'] ? e(fmtDateShort($u['user_last_login_at'])) : '<span class="fg-secondary">Never</span>' ?></td>
                         <td class="text-end">
-                            <div class="dropdown">
-                                <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Actions"><i class="bi bi-three-dots"></i></button>
-                                <ul class="dropdown-menu dropdown-menu-end">
-                                    <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#userModal" data-title="Edit <?= e($u['user_name']) ?>" data-fill="<?= e(json_encode($fill)) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
+                            <div>
+                                <button class="btn btn-sm btn-outline theme-secondary" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-label="Actions"><i class="bi bi-three-dots"></i></button>
+                                <div class="menu">
+                                    <button class="menu-item" type="button" data-bs-toggle="dialog" data-bs-target="#userModal" data-title="Edit <?= e($u['user_name']) ?>" data-fill="<?= e(json_encode($fill)) ?>"><i class="bi bi-pencil"></i>Edit</button>
                                     <?php if ($global && $u['user_role'] !== 'admin' && !$u['user_disabled_at'] && !$u['client_archived_at']): ?>
-                                        <li>
-                                            <form method="post" action="/impersonate.php">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
-                                                <input type="hidden" name="back" value="<?= e(queryWith([])) ?>">
-                                                <button class="dropdown-item" type="submit"><i class="bi bi-person-badge me-2"></i>Use the portal as <?= e(explode(' ', $u['user_name'])[0]) ?></button>
-                                            </form>
-                                        </li>
+                                        <form method="post" action="/impersonate.php">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                            <input type="hidden" name="back" value="<?= e(queryWith([])) ?>">
+                                            <button class="menu-item" type="submit"><i class="bi bi-person-badge"></i>Use the portal as <?= e(explode(' ', $u['user_name'])[0]) ?></button>
+                                        </form>
                                     <?php endif; ?>
                                     <?php $own = !$global && (int) $u['user_id'] === (int) $me['user_id']; // Their own sign-in is under My account ?>
                                     <?php if ($own): ?>
-                                        <li><a class="dropdown-item" href="/account.php"><i class="bi bi-person-gear me-2"></i>My account</a></li>
+                                        <a class="menu-item" href="/account.php"><i class="bi bi-person-gear"></i>My account</a>
                                     <?php else: ?>
-                                    <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#passwordModal" data-title="Set password for <?= e($u['user_name']) ?>" data-fill="<?= e(json_encode(['user_id' => $u['user_id']])) ?>"><i class="bi bi-key me-2"></i>Set password</button></li>
+                                    <button class="menu-item" type="button" data-bs-toggle="dialog" data-bs-target="#passwordModal" data-title="Set password for <?= e($u['user_name']) ?>" data-fill="<?= e(json_encode(['user_id' => $u['user_id']])) ?>"><i class="bi bi-key"></i>Set password</button>
                                     <?php endif; ?>
                                     <?php if (twoStepOn($u) && !$own): ?>
-                                        <li>
-                                            <form method="post" data-confirm="Reset two-step sign-in for <?= e($u['user_name']) ?>? Do this when they've lost their phone and their recovery codes. Make sure it's really them asking: until they set it up again, their password is all it takes.">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
-                                                <input type="hidden" name="action" value="two_step_reset">
-                                                <button class="dropdown-item" type="submit"><i class="bi bi-phone me-2"></i>Reset two-step sign-in</button>
-                                            </form>
-                                        </li>
+                                        <form method="post" data-confirm="Reset two-step sign-in for <?= e($u['user_name']) ?>? Do this when they've lost their phone and their recovery codes. Make sure it's really them asking: until they set it up again, their password is all it takes.">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                            <input type="hidden" name="action" value="two_step_reset">
+                                            <button class="menu-item" type="submit"><i class="bi bi-phone"></i>Reset two-step sign-in</button>
+                                        </form>
                                     <?php endif; ?>
                                     <?php if ($u['passkey_count'] && !$own): ?>
-                                        <li>
-                                            <form method="post" data-confirm="Remove every passkey <?= e($u['user_name']) ?> has? Do this when a device of theirs is lost, or someone else may have got in. They sign in with their password and can add new ones.">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
-                                                <input type="hidden" name="action" value="passkeys_remove">
-                                                <button class="dropdown-item" type="submit"><i class="bi bi-fingerprint me-2"></i>Remove passkeys</button>
-                                            </form>
-                                        </li>
+                                        <form method="post" data-confirm="Remove every passkey <?= e($u['user_name']) ?> has? Do this when a device of theirs is lost, or someone else may have got in. They sign in with their password and can add new ones.">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                            <input type="hidden" name="action" value="passkeys_remove">
+                                            <button class="menu-item" type="submit"><i class="bi bi-fingerprint"></i>Remove passkeys</button>
+                                        </form>
                                     <?php endif; ?>
-                                    <li><a class="dropdown-item" href="<?= $global ? '/admin/audit.php' : '/activity.php' ?>?user=<?= (int) $u['user_id'] ?>"><i class="bi bi-journal-text me-2"></i>Activity</a></li>
+                                    <a class="menu-item" href="<?= $global ? '/admin/audit.php' : '/activity.php' ?>?user=<?= (int) $u['user_id'] ?>"><i class="bi bi-journal-text"></i>Activity</a>
                                     <?php if (!$u['user_disabled_at'] && $u['user_password_hash'] === null): ?>
-                                        <li>
-                                            <form method="post">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
-                                                <input type="hidden" name="action" value="invite_link">
-                                                <button class="dropdown-item" type="submit"><i class="bi bi-link-45deg me-2"></i>Get an invite link</button>
-                                            </form>
-                                        </li>
+                                        <form method="post">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                            <input type="hidden" name="action" value="invite_link">
+                                            <button class="menu-item" type="submit"><i class="bi bi-link-45deg"></i>Get an invite link</button>
+                                        </form>
                                     <?php endif; ?>
                                     <?php if (!$u['user_disabled_at']): ?>
-                                        <li>
-                                            <form method="post">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
-                                                <input type="hidden" name="action" value="invite">
-                                                <button class="dropdown-item" type="submit"><i class="bi bi-envelope me-2"></i><?= $u['user_password_hash'] === null ? 'Send the invite again' : 'Email a password reset link' ?></button>
-                                            </form>
-                                        </li>
+                                        <form method="post">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                            <input type="hidden" name="action" value="invite">
+                                            <button class="menu-item" type="submit"><i class="bi bi-envelope"></i><?= $u['user_password_hash'] === null ? 'Send the invite again' : 'Email a password reset link' ?></button>
+                                        </form>
                                     <?php endif; ?>
                                     <?php if ((int) $u['user_id'] !== (int) $me['user_id']): ?>
-                                        <li>
-                                            <form method="post">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
-                                                <input type="hidden" name="action" value="<?= $u['user_disabled_at'] ? 'enable' : 'disable' ?>">
-                                                <button class="dropdown-item" type="submit"><i class="bi bi-<?= $u['user_disabled_at'] ? 'person-check' : 'person-slash' ?> me-2"></i><?= $u['user_disabled_at'] ? 'Turn on' : 'Turn off' ?></button>
-                                            </form>
-                                        </li>
-                                        <li><hr class="dropdown-divider"></li>
-                                        <li>
-                                            <form method="post" data-confirm="Delete <?= e($u['user_name']) ?>? Faxes they sent stay. Turning the account off keeps their name on them.">
-                                                <?= csrfField() ?>
-                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
-                                                <input type="hidden" name="action" value="delete">
-                                                <button class="dropdown-item text-danger" type="submit"><i class="bi bi-trash me-2"></i>Delete</button>
-                                            </form>
-                                        </li>
+                                        <form method="post">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                            <input type="hidden" name="action" value="<?= $u['user_disabled_at'] ? 'enable' : 'disable' ?>">
+                                            <button class="menu-item" type="submit"><i class="bi bi-<?= $u['user_disabled_at'] ? 'person-check' : 'person-slash' ?>"></i><?= $u['user_disabled_at'] ? 'Turn on' : 'Turn off' ?></button>
+                                        </form>
+                                        <hr class="menu-divider">
+                                        <form method="post" data-confirm="Delete <?= e($u['user_name']) ?>? Faxes they sent stay. Turning the account off keeps their name on them.">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                            <input type="hidden" name="action" value="delete">
+                                            <button class="menu-item fg-danger" type="submit"><i class="bi bi-trash"></i>Delete</button>
+                                        </form>
                                     <?php endif; ?>
-                                </ul>
+                                </div>
                             </div>
                         </td>
                     </tr>
@@ -575,152 +561,148 @@ pageHeader('Users', $global ? 'admin' : 'users');
 </div>
 <?= paginationNav($total, $perPage, $page) ?>
 
-<div class="modal fade" id="userModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <form class="modal-content" method="post">
-            <?= csrfField() ?>
-            <input type="hidden" name="action" value="save">
-            <input type="hidden" name="user_id" value="">
-            <div class="modal-header">
-                <h2 class="modal-title h5">User</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label">Name</label>
+<dialog class="dialog dialog-lg dialog-scrollable" id="userModal" aria-labelledby="userModalTitle">
+    <form method="post">
+        <?= csrfField() ?>
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="user_id" value="">
+        <div class="dialog-header">
+            <h2 id="userModalTitle" class="dialog-title h5">User</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+        </div>
+        <div class="dialog-body">
+            <div class="row g-5">
+                <div class="md:col-6">
+                    <label class="form-label">Name</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-person"></i></span>
+                        <input class="form-control" name="user_name" maxlength="200" required>
+                    </div>
+                </div>
+                <div class="md:col-6">
+                    <label class="form-label">Email</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                        <input class="form-control" type="email" name="user_email" maxlength="254" required>
+                    </div>
+                </div>
+                <div class="md:col-6">
+                    <label class="form-label">Type</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-shield"></i></span>
+                        <select class="form-control" name="user_role" id="userRole">
+                            <option value="user">User</option>
+                            <option value="client_admin">Client admin</option>
+                            <?php if ($global): ?><option value="admin">Global admin</option><?php endif; ?>
+                        </select>
+                    </div>
+                    <div class="form-text role-help" data-role="client_admin">Sees every fax <?= $global ? 'at their client' : 'in the office' ?>, and adds, changes and turns off its users.</div>
+                    <?php if ($global): ?><div class="form-text role-help" data-role="admin">Sees and changes everything, for every client.</div><?php endif; ?>
+                </div>
+                <div class="md:col-6 user-only<?= $global ? '' : ' d-none-always' ?>">
+                    <label class="form-label">Client</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-building"></i></span>
+                        <select class="form-control" name="client_id" id="userClient">
+                            <?php if ($global): ?><option value="">Choose a client</option><?php endif; ?>
+                            <?php foreach ($clients as $c): ?>
+                                <option value="<?= (int) $c['client_id'] ?>"<?= attachmentsAllowed($c) ? '' : ' data-no-attachments' ?>><?= e($c['client_name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-12 plain-user-only">
+                    <div class="form-field">
+                        <div class="switch"><input type="checkbox" role="switch" switch name="limit_numbers" value="1" id="limitNumbers"></div>
+                        <label for="limitNumbers">Only some of the <?= $global ? 'client\'s' : 'office\'s' ?> numbers</label>
+                    </div>
+                    <div class="form-text mt-0 mb-3">Off: they see faxes on all of the <?= $global ? 'client\'s' : 'office\'s' ?> numbers, including ones added later.</div>
+                    <div id="numberChoices" class="border rounded p-3 d-none"></div>
+                </div>
+                <div class="col-12">
+                    <div class="fw-semibold mb-3 border-top pt-5">Email alerts</div>
+                    <div class="form-field mb-3 user-only">
+                        <div class="switch"><input type="checkbox" role="switch" switch name="user_notify_received" value="1" id="alertReceived"></div>
+                        <label for="alertReceived">When a fax comes in</label>
+                    </div>
+                    <?php if (config('allow_pdf_attachments')): ?>
+                        <div class="form-field mb-3 ms-7 user-only" id="alertAttachWrap">
+                            <div class="switch"><input type="checkbox" role="switch" switch name="user_attach_pdf" value="1" id="alertAttach"></div>
+                            <label for="alertAttach">Attach the fax to the email</label>
+                            <div class="form-text mt-0" id="alertAttachText">Leave off if their faxes may hold medical or other private information. They get a link instead.</div>
+                        </div>
+                    <?php endif; ?>
+                    <div class="form-field mb-3">
+                        <div class="switch"><input type="checkbox" role="switch" switch name="user_notify_sent" value="1" id="alertSent"></div>
+                        <label for="alertSent">When a fax they sent is delivered or fails</label>
+                    </div>
+                    <div class="form-field">
+                        <div class="switch"><input type="checkbox" role="switch" switch name="user_notify_problems" value="1" id="alertProblems"></div>
+                        <label for="alertProblems">When something goes wrong</label>
+                        <div class="form-text mt-0 user-only">A fax to the office didn't come through, a fax from their fax machine failed, or the fax machine stopped printing.</div>
+                        <div class="form-text mt-0 admin-only">A client's fax machine stopped printing, or it's printing again.</div>
+                    </div>
+                    <div class="form-text">They can also change these themselves under My account.</div>
+                </div>
+                <div class="col-12 new-only">
+                    <div class="fw-semibold mb-3 border-top pt-5">How they get in</div>
+                    <div class="form-field mb-3">
+                        <input class="radio" type="radio" name="access" value="email" id="sendInvite" checked>
+                        <label for="sendInvite">Email them an invite to choose a password</label>
+                    </div>
+                    <div class="form-field mb-3">
+                        <input class="radio" type="radio" name="access" value="link" id="getInviteLink">
+                        <label for="getInviteLink">Give me an invite link to send them myself</label>
+                    </div>
+                    <div class="form-field mb-3">
+                        <input class="radio" type="radio" name="access" value="password" id="setPassword">
+                        <label for="setPassword">Set their password now</label>
+                    </div>
+                    <div id="newPasswordWrap" class="d-none ms-7">
                         <div class="input-group">
-                            <span class="input-group-text"><i class="bi bi-person"></i></span>
-                            <input class="form-control" name="user_name" maxlength="200" required>
+                            <span class="input-group-text"><i class="bi bi-key"></i></span>
+                            <input class="form-control" type="password" name="new_password" id="newPassword" minlength="10" autocomplete="new-password" data-password>
+                            <?= showPasswordButton('#newPassword') ?>
+                            <button class="btn btn-outline theme-secondary" type="button" data-generate-password="#newPassword">Generate</button>
                         </div>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Email</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                            <input class="form-control" type="email" name="user_email" maxlength="254" required>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Type</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="bi bi-shield"></i></span>
-                            <select class="form-select" name="user_role" id="userRole">
-                                <option value="user">User</option>
-                                <option value="client_admin">Client admin</option>
-                                <?php if ($global): ?><option value="admin">Global admin</option><?php endif; ?>
-                            </select>
-                        </div>
-                        <div class="form-text role-help" data-role="client_admin">Sees every fax <?= $global ? 'at their client' : 'in the office' ?>, and adds, changes and turns off its users.</div>
-                        <?php if ($global): ?><div class="form-text role-help" data-role="admin">Sees and changes everything, for every client.</div><?php endif; ?>
-                    </div>
-                    <div class="col-md-6 user-only<?= $global ? '' : ' d-none-always' ?>">
-                        <label class="form-label">Client</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="bi bi-building"></i></span>
-                            <select class="form-select" name="client_id" id="userClient">
-                                <?php if ($global): ?><option value="">Choose a client</option><?php endif; ?>
-                                <?php foreach ($clients as $c): ?>
-                                    <option value="<?= (int) $c['client_id'] ?>"<?= attachmentsAllowed($c) ? '' : ' data-no-attachments' ?>><?= e($c['client_name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="col-12 plain-user-only">
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" role="switch" name="limit_numbers" value="1" id="limitNumbers">
-                            <label class="form-check-label" for="limitNumbers">Only some of the <?= $global ? 'client\'s' : 'office\'s' ?> numbers</label>
-                        </div>
-                        <div class="form-text mt-0 mb-2">Off: they see faxes on all of the <?= $global ? 'client\'s' : 'office\'s' ?> numbers, including ones added later.</div>
-                        <div id="numberChoices" class="border rounded p-2 d-none"></div>
-                    </div>
-                    <div class="col-12">
-                        <div class="fw-semibold mb-2 border-top pt-3">Email alerts</div>
-                        <div class="form-check form-switch mb-2 user-only">
-                            <input class="form-check-input" type="checkbox" role="switch" name="user_notify_received" value="1" id="alertReceived">
-                            <label class="form-check-label" for="alertReceived">When a fax comes in</label>
-                        </div>
-                        <?php if (config('allow_pdf_attachments')): ?>
-                            <div class="form-check form-switch mb-2 ms-4 user-only" id="alertAttachWrap">
-                                <input class="form-check-input" type="checkbox" role="switch" name="user_attach_pdf" value="1" id="alertAttach">
-                                <label class="form-check-label" for="alertAttach">Attach the fax to the email</label>
-                                <div class="form-text mt-0" id="alertAttachText">Leave off if their faxes may hold medical or other private information. They get a link instead.</div>
-                            </div>
-                        <?php endif; ?>
-                        <div class="form-check form-switch mb-2">
-                            <input class="form-check-input" type="checkbox" role="switch" name="user_notify_sent" value="1" id="alertSent">
-                            <label class="form-check-label" for="alertSent">When a fax they sent is delivered or fails</label>
-                        </div>
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" role="switch" name="user_notify_problems" value="1" id="alertProblems">
-                            <label class="form-check-label" for="alertProblems">When something goes wrong</label>
-                            <div class="form-text mt-0 user-only">A fax to the office didn't come through, a fax from their fax machine failed, or the fax machine stopped printing.</div>
-                            <div class="form-text mt-0 admin-only">A client's fax machine stopped printing, or it's printing again.</div>
-                        </div>
-                        <div class="form-text">They can also change these themselves under My account.</div>
-                    </div>
-                    <div class="col-12 new-only">
-                        <div class="fw-semibold mb-2 border-top pt-3">How they get in</div>
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="access" value="email" id="sendInvite" checked>
-                            <label class="form-check-label" for="sendInvite">Email them an invite to choose a password</label>
-                        </div>
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="access" value="link" id="getInviteLink">
-                            <label class="form-check-label" for="getInviteLink">Give me an invite link to send them myself</label>
-                        </div>
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="access" value="password" id="setPassword">
-                            <label class="form-check-label" for="setPassword">Set their password now</label>
-                        </div>
-                        <div id="newPasswordWrap" class="d-none ms-4">
-                            <div class="input-group">
-                                <span class="input-group-text"><i class="bi bi-key"></i></span>
-                                <input class="form-control" type="password" name="new_password" id="newPassword" minlength="10" autocomplete="new-password" data-password>
-                                <?= showPasswordButton('#newPassword') ?>
-                                <button class="btn btn-outline-secondary" type="button" data-generate-password="#newPassword">Generate</button>
-                            </div>
-                            <div class="form-text">At least 10 characters. It isn't emailed, so give it to them yourself. They can change it under My account.</div>
-                        </div>
+                        <div class="form-text">At least 10 characters. It isn't emailed, so give it to them yourself. They can change it under My account.</div>
                     </div>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save</button>
-            </div>
-        </form>
-    </div>
-</div>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Cancel</button>
+            <button type="submit" class="btn btn-solid theme-primary">Save</button>
+        </div>
+    </form>
+</dialog>
 
-<div class="modal fade" id="passwordModal" tabindex="-1">
-    <div class="modal-dialog">
-        <form class="modal-content" method="post">
-            <?= csrfField() ?>
-            <input type="hidden" name="action" value="set_password">
-            <input type="hidden" name="user_id" value="">
-            <div class="modal-header">
-                <h2 class="modal-title h5">Set password</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+<dialog class="dialog dialog-scrollable" id="passwordModal" aria-labelledby="passwordModalTitle">
+    <form method="post">
+        <?= csrfField() ?>
+        <input type="hidden" name="action" value="set_password">
+        <input type="hidden" name="user_id" value="">
+        <div class="dialog-header">
+            <h2 id="passwordModalTitle" class="dialog-title h5">Set password</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+        </div>
+        <div class="dialog-body">
+            <label class="form-label" for="setPasswordInput">New password</label>
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-key"></i></span>
+                <input class="form-control" type="password" name="new_password" id="setPasswordInput" minlength="10" autocomplete="new-password" required data-password>
+                <?= showPasswordButton('#setPasswordInput') ?>
+                <button class="btn btn-outline theme-secondary" type="button" data-generate-password="#setPasswordInput">Generate</button>
             </div>
-            <div class="modal-body">
-                <label class="form-label" for="setPasswordInput">New password</label>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-key"></i></span>
-                    <input class="form-control" type="password" name="new_password" id="setPasswordInput" minlength="10" autocomplete="new-password" required data-password>
-                    <?= showPasswordButton('#setPasswordInput') ?>
-                    <button class="btn btn-outline-secondary" type="button" data-generate-password="#setPasswordInput">Generate</button>
-                </div>
-                <div class="form-text">At least 10 characters. It replaces their current password, cancels any invite or reset link they haven't used, and signs them out on every device.
-                    It isn't emailed, so give it to them yourself. Their passkeys keep working: use <strong>Remove passkeys</strong> too if someone else may have got in.</div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary">Set password</button>
-            </div>
-        </form>
-    </div>
-</div>
+            <div class="form-text">At least 10 characters. It replaces their current password, cancels any invite or reset link they haven't used, and signs them out on every device.
+                It isn't emailed, so give it to them yourself. Their passkeys keep working: use <strong>Remove passkeys</strong> too if someone else may have got in.</div>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Cancel</button>
+            <button type="submit" class="btn btn-solid theme-primary">Set password</button>
+        </div>
+    </form>
+</dialog>
 <script>window.NUMBERS_BY_CLIENT = <?= json_encode($numbersByClient, JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <?php
 pageFooter();

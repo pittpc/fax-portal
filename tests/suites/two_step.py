@@ -17,10 +17,11 @@ def code(page, c):
     else: page.fill('#code', c); page.click('form:has(#code) button[type=submit]')
     page.wait_for_load_state()
 def signout(page):
-    page.click('.navbar .dropdown-toggle:has(.bi-person-circle)'); page.click('text=Sign out'); page.wait_for_load_state()
+    page.click('.navbar [data-bs-toggle=menu]:has(.bi-person-circle)'); page.click('text=Sign out'); page.wait_for_load_state()
 def qr(page):
     img = cv2.imdecode(np.frombuffer(page.locator('#qr').screenshot(), np.uint8), 1)
-    # OpenCV misses the odd code at one size and reads it at another
+    # OpenCV misses the odd code at one size and reads it at another, and does better with white around it
+    img = cv2.copyMakeBorder(img, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=(255, 255, 255))
     for scale in (3, 1, 2, 1.5, 4):
         for how in (cv2.INTER_NEAREST, cv2.INTER_CUBIC):
             text = cv2.QRCodeDetector().detectAndDecode(cv2.resize(img, None, fx=scale, fy=scale, interpolation=how))[0]
@@ -114,8 +115,8 @@ with sync_playwright() as p:
     admin = login(b, *ADMIN); admin.on('dialog', lambda d: d.accept())
     admin.goto(BASE + '/admin/users.php')
     def menu(who, item):
-        r = admin.locator('tr', has_text=who); r.locator('button[aria-label=Actions]').click(); r.locator('.dropdown-menu button', has_text=item).first.click()
-    menu('dana@', 'Set password'); admin.wait_for_selector('#passwordModal.show'); admin.fill('#setPasswordInput', DANA[1]); admin.click('#passwordModal button[type=submit]'); admin.wait_for_load_state()
+        r = admin.locator('tr', has_text=who); r.locator('button[aria-label=Actions]').click(); r.locator('.menu button', has_text=item).first.click()
+    menu('dana@', 'Set password'); admin.wait_for_selector('#passwordModal[open]'); admin.fill('#setPasswordInput', DANA[1]); admin.click('#passwordModal button[type=submit]'); admin.wait_for_load_state()
     check('new password: trusted computers forgotten', sql('select count(*) from trusted_devices') == '0')
     r = admin.locator('tr', has_text='dana@')
     check('users list: Two-step on', 'Two-step on' in r.inner_text())
@@ -146,13 +147,13 @@ with sync_playwright() as p:
 
     # ---- Turning it off, new codes
     dana = login(b, *DANA); unstep(DANA[0]); code(dana, totp.now()); dana.goto(BASE + '/account.php')
-    dana.click('#two-step button:has-text("Turn off")'); dana.wait_for_selector('#twoStepModal.show'); dana.fill('#twoStepPassword', 'nope'); dana.click('#twoStepModal button[type=submit]'); dana.wait_for_load_state()
+    dana.click('#two-step button:has-text("Turn off")'); dana.wait_for_selector('#twoStepModal[open]'); dana.fill('#twoStepPassword', 'nope'); dana.click('#twoStepModal button[type=submit]'); dana.wait_for_load_state()
     check('turn off: wrong password refused', "password isn't right" in dana.inner_text('main') and sql(f"select user_totp_enabled_at is not null from users where user_email='{DANA[0]}'") == '1')
-    dana.click('#two-step button:has-text("New codes")'); dana.wait_for_selector('#twoStepModal.show'); dana.fill('#twoStepPassword', DANA[1]); dana.click('#twoStepModal button[type=submit]'); dana.wait_for_load_state()
+    dana.click('#two-step button:has-text("New codes")'); dana.wait_for_selector('#twoStepModal[open]'); dana.fill('#twoStepPassword', DANA[1]); dana.click('#twoStepModal button[type=submit]'); dana.wait_for_load_state()
     fresh = dana.inner_text('#recoveryCodes').split()
     check('new recovery codes replace the old', len(fresh) == 8 and not set(fresh) & set(codes) and sql('select count(*) from recovery_codes') == '8')
     dana.click("text=I've saved them"); dana.wait_for_load_state()
-    dana.click('#two-step button:has-text("Turn off")'); dana.wait_for_selector('#twoStepModal.show'); dana.fill('#twoStepPassword', DANA[1]); dana.click('#twoStepModal button[type=submit]'); dana.wait_for_load_state()
+    dana.click('#two-step button:has-text("Turn off")'); dana.wait_for_selector('#twoStepModal[open]'); dana.fill('#twoStepPassword', DANA[1]); dana.click('#twoStepModal button[type=submit]'); dana.wait_for_load_state()
     check('turned off', 'Off' in dana.inner_text('#two-step') and sql('select count(*) from recovery_codes') == '0')
     dana2 = login(b, *DANA)
     check('then the password is enough again', 'two_step' not in dana2.url and 'login' not in dana2.url)
@@ -160,7 +161,7 @@ with sync_playwright() as p:
     # ---- Required by the client
     bill = login(b, 'bill@smithdental.test', DANA[1])
     admin.goto(BASE + '/admin/clients.php')
-    r = admin.locator('tr', has_text='Smith Dental'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#clientModal.show')
+    r = admin.locator('tr', has_text='Smith Dental'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#clientModal[open]')
     check('client window: not required, attachments allowed', not admin.is_checked('#clientTwoStep') and admin.is_checked('#clientAttachments'))
     admin.check('#clientTwoStep'); admin.uncheck('#clientAttachments'); admin.screenshot(path='shots/94_client_modal.png')
     admin.click('#clientModal button[type=submit]'); admin.wait_for_load_state()
@@ -202,9 +203,9 @@ with sync_playwright() as p:
     check('their choice is kept for later', sql(f"select user_attach_pdf from users where user_email='{DANA[0]}'") == '1')
     admin.goto(BASE + '/admin/users.php')
     check('users list: no PDF attached', 'PDF attached' not in admin.locator('tr', has_text='dana@').inner_text())
-    menu('dana@', 'Edit'); admin.wait_for_selector('#userModal.show')
+    menu('dana@', 'Edit'); admin.wait_for_selector('#userModal[open]')
     check('user window says it\'s off for this client', admin.is_disabled('#alertAttach') and 'Turned off for this client' in admin.inner_text('#alertAttachText'))
-    admin.click('#userModal .modal-footer button[type=submit]'); admin.wait_for_load_state()
+    admin.click('#userModal .dialog-footer button[type=submit]'); admin.wait_for_load_state()
     check('saving keeps it', sql(f"select user_attach_pdf from users where user_email='{DANA[0]}'") == '1')
     sql(f"UPDATE clients SET client_allow_attachments=1 WHERE client_id={SMITH}")
     inbound('4125556002'); poll()

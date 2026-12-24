@@ -176,12 +176,12 @@ $faxes = all(
 $people = function (array $f): string {
     $html = '';
     if (!empty($f['fax_handled_at'])) {
-        $html .= '<span class="me-2"><i class="bi bi-person-check me-1"></i>' . e($f['handled_by_name'] ?? 'Handled') . '</span>';
+        $html .= '<span class="me-3"><i class="bi bi-person-check me-1"></i>' . e($f['handled_by_name'] ?? 'Handled') . '</span>';
     }
     if (!empty($f['fax_note'])) {
         $html .= '<span tabindex="0" data-bs-toggle="tooltip" data-bs-title="' . e(mb_strimwidth($f['fax_note'], 0, 160, '...')) . '"><i class="bi bi-sticky"></i> Note</span>';
     }
-    return $html !== '' ? '<div class="small text-body-secondary fw-normal fax-people">' . $html . '</div>' : '';
+    return $html !== '' ? '<div class="small fg-secondary fw-normal fax-people">' . $html . '</div>' : '';
 };
 
 $titles = ['received' => 'Received faxes', 'sent' => 'Sent faxes', 'all' => 'All faxes', 'junk' => 'Junk faxes', 'unassigned' => 'Unassigned faxes'];
@@ -205,58 +205,58 @@ $keepNotice = !$admin ? retentionNotice($user['user_client_id'])
 pageHeader($titles[$box], $box === 'junk' ? 'received' : $box);
 $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
 ?>
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-<?= $keepNotice !== '' ? '1' : '3' ?>">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-<?= $keepNotice !== '' ? '1' : '5' ?>">
     <h1 class="h3 mb-0"><?= e($titles[$box]) ?></h1>
-    <div class="d-flex flex-wrap gap-2">
+    <div class="d-flex flex-wrap gap-3">
     <?php if ($junkTotal): ?>
-        <a class="btn btn-sm btn-outline-secondary" href="/inbox.php?box=junk"><i class="bi bi-slash-circle me-1"></i>Junk (<?= number_format($junkTotal) ?>)</a>
+        <a class="btn btn-sm btn-outline theme-secondary" href="/inbox.php?box=junk"><i class="bi bi-slash-circle"></i>Junk (<?= number_format($junkTotal) ?>)</a>
     <?php elseif ($box === 'junk'): ?>
-        <a class="btn btn-sm btn-outline-secondary" href="/inbox.php"><i class="bi bi-arrow-left me-1"></i>Received faxes</a>
+        <a class="btn btn-sm btn-outline theme-secondary" href="/inbox.php"><i class="bi bi-arrow-left"></i>Received faxes</a>
     <?php endif; ?>
     <?php if ($unreadTotal): ?>
         <form method="post" action="<?= e(queryWith([])) ?>" data-confirm="Mark all <?= $unreadTotal ?> new fax<?= $unreadTotal === 1 ? '' : 'es' ?> as read?">
             <?= csrfField() ?>
             <input type="hidden" name="action" value="mark_all_read">
-            <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-envelope-open me-1"></i>Mark all as read (<?= $unreadTotal ?>)</button>
+            <button class="btn btn-sm btn-outline theme-secondary" type="submit"><i class="bi bi-envelope-open"></i>Mark all as read (<?= $unreadTotal ?>)</button>
         </form>
     <?php endif; ?>
     </div>
 </div>
 <?php if ($keepNotice !== ''): ?>
-    <p class="small text-body-secondary mb-3"><i class="bi bi-clock-history me-1"></i><?= e($keepNotice) ?></p>
+    <p class="small fg-secondary mb-5"><i class="bi bi-clock-history me-1"></i><?= e($keepNotice) ?></p>
 <?php endif; ?>
 
 <?php if ($box === 'unassigned'): ?>
-    <div class="alert alert-info small">These came in on (or went out from) <?= e(faxProviderNames('or')) ?> numbers that aren't set up here yet. Add the number under
+    <div class="alert theme-info small">These came in on (or went out from) <?= e(faxProviderNames('or')) ?> numbers that aren't set up here yet. Add the number under
         <a href="/admin/numbers.php">Fax numbers</a> and its faxes move to that client.</div>
 <?php endif; ?>
 
 <?php if ($box === 'junk'): ?>
-    <p class="small text-body-secondary mb-3">Faxes from blocked senders. Nobody's emailed about them, and they're removed when other faxes are<?= $admin ? '' : ', but a fax machine on your number still prints them' ?>.
+    <p class="small fg-secondary mb-5">Faxes from blocked senders. Nobody's emailed about them, and they're removed when other faxes are<?= $admin ? '' : ', but a fax machine on your number still prints them' ?>.
         Something here by mistake? Open it and choose <strong>Not junk</strong>.</p>
 <?php endif; ?>
 
-<form class="card card-body mb-3 py-3" method="get" action="/inbox.php">
+<form class="card card-body mb-5 py-5" method="get" action="/inbox.php">
     <input type="hidden" name="box" value="<?= e($box) ?>">
     <?php if ($numberFilter): ?>
         <input type="hidden" name="number" value="<?= (int) $numberFilter['number_id'] ?>">
-        <div class="small mb-2">Only faxes on <strong><?= e(numberText($numberFilter)) ?></strong>.
+        <div class="small mb-3">Only faxes on <strong><?= e(numberText($numberFilter)) ?></strong>.
             <a href="<?= e(queryWith(['number' => null, 'page' => null])) ?>">Show all numbers</a></div>
     <?php endif; ?>
     <?php if ($batch !== ''): ?>
         <input type="hidden" name="batch" value="<?= e($batch) ?>">
-        <div class="small mb-2">Only faxes sent together<?= $total && $faxes[0]['fax_subject'] ? ': <strong>' . e($faxes[0]['fax_subject']) . '</strong>' : '' ?>. <a href="/inbox.php?box=sent">Show all sent faxes</a></div>
+        <div class="small mb-3">Only faxes sent together<?= $total && $faxes[0]['fax_subject'] ? ': <strong>' . e($faxes[0]['fax_subject']) . '</strong>' : '' ?>. <a href="/inbox.php?box=sent">Show all sent faxes</a></div>
     <?php endif; ?>
-    <div class="row g-2 align-items-center">
-        <div class="col-12 col-lg">
+    <div class="row g-3 align-items-center">
+        <div class="col-12 lg:col">
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-search"></i></span>
                 <input class="form-control" type="search" name="q" value="<?= e($search) ?>" placeholder="Search by fax number, name, subject or note">
             </div>
         </div>
         <?php if ($showClient && $clients): ?>
-            <div class="col-6 col-lg-auto">
-                <select class="form-select" name="client" onchange="this.form.submit()">
+            <div class="col-6 lg:col-auto">
+                <select class="form-control" name="client" onchange="this.form.submit()">
                     <option value="">All clients</option>
                     <?php foreach ($clients as $c): ?>
                         <option value="<?= (int) $c['client_id'] ?>" <?= $clientFilter === (int) $c['client_id'] ? 'selected' : '' ?>><?= e($c['client_name']) ?></option>
@@ -265,8 +265,8 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
             </div>
         <?php endif; ?>
         <?php if ($box !== 'unassigned'): ?>
-            <div class="col-6 col-lg-auto">
-                <select class="form-select" name="status" onchange="this.form.submit()">
+            <div class="col-6 lg:col-auto">
+                <select class="form-control" name="status" onchange="this.form.submit()">
                     <option value="">Any status</option>
                     <?php foreach ($statusOptions as $k => $label): ?>
                         <option value="<?= e($k) ?>" <?= $statusFilter === $k ? 'selected' : '' ?>><?= e($label) ?></option>
@@ -274,15 +274,15 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
                 </select>
             </div>
         <?php endif; ?>
-        <div class="col-6 col-lg-auto">
-            <select class="form-select" name="date" id="dateRange" aria-label="Date">
+        <div class="col-6 lg:col-auto">
+            <select class="form-control" name="date" id="dateRange" aria-label="Date">
                 <option value="">Any time</option>
                 <?php foreach (LIST_DATE_RANGES as $k => $label): ?>
                     <option value="<?= e($k) ?>" <?= $datePreset === $k ? 'selected' : '' ?>><?= e($label) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
-        <div class="col-12 col-lg-auto<?= $datePreset === 'custom' ? '' : ' d-none' ?>" id="customDates">
+        <div class="col-12 lg:col-auto<?= $datePreset === 'custom' ? '' : ' d-none' ?>" id="customDates">
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
                 <input class="form-control" type="date" name="from" id="dateFrom" value="<?= e($datePreset === 'custom' ? $dateFrom : '') ?>" max="<?= date('Y-m-d') ?>" aria-label="From">
@@ -290,8 +290,8 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
                 <input class="form-control" type="date" name="to" id="dateTo" value="<?= e($datePreset === 'custom' ? $dateTo : '') ?>" max="<?= date('Y-m-d') ?>" aria-label="To">
             </div>
         </div>
-        <div class="col-auto d-flex gap-2">
-            <button class="btn btn-outline-secondary" type="submit">Search</button>
+        <div class="col-auto d-flex gap-3">
+            <button class="btn btn-outline theme-secondary" type="submit">Search</button>
             <?php if ($filtering): ?>
                 <a class="btn btn-link px-1" href="/inbox.php?box=<?= e($box) ?>">Clear</a>
             <?php endif; ?>
@@ -304,24 +304,24 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
         <?= csrfField() ?>
         <input type="hidden" name="back" value="<?= e(queryWith([])) ?>">
         <span class="fw-semibold" id="bulkCount"></span>
-        <span class="small text-body-secondary" id="bulkNote"></span>
-        <div class="d-flex flex-wrap gap-2 ms-auto">
-            <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="print" formtarget="_blank" data-needs-file><i class="bi bi-printer me-1"></i>Open to print</button>
-            <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="download" data-needs-file><i class="bi bi-download me-1"></i>Download</button>
+        <span class="small fg-secondary" id="bulkNote"></span>
+        <div class="d-flex flex-wrap gap-3 ms-auto">
+            <button class="btn btn-sm btn-outline theme-secondary" type="submit" name="action" value="print" formtarget="_blank" data-needs-file><i class="bi bi-printer"></i>Open to print</button>
+            <button class="btn btn-sm btn-outline theme-secondary" type="submit" name="action" value="download" data-needs-file><i class="bi bi-download"></i>Download</button>
             <?php if ($box === 'sent'): ?>
-                <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="confirm" formtarget="_blank"><i class="bi bi-patch-check me-1"></i>Confirmations</button>
+                <button class="btn btn-sm btn-outline theme-secondary" type="submit" name="action" value="confirm" formtarget="_blank"><i class="bi bi-patch-check"></i>Confirmations</button>
             <?php endif; ?>
             <?php if ($canMarkRead): ?>
-                <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="read"><i class="bi bi-envelope-open me-1"></i>Mark as read</button>
+                <button class="btn btn-sm btn-outline theme-secondary" type="submit" name="action" value="read"><i class="bi bi-envelope-open"></i>Mark as read</button>
             <?php endif; ?>
-            <button class="btn btn-sm btn-outline-danger" type="submit" name="action" value="delete" id="bulkDelete"><i class="bi bi-trash me-1"></i>Delete</button>
+            <button class="btn btn-sm btn-outline theme-danger" type="submit" name="action" value="delete" id="bulkDelete"><i class="bi bi-trash"></i>Delete</button>
         </div>
     </form>
 <?php endif; ?>
 <div class="card">
     <?php if (!$faxes): ?>
-        <div class="card-body text-center text-body-secondary py-5">
-            <i class="bi bi-<?= $box === 'sent' ? 'send' : ($box === 'all' ? 'files' : 'inbox') ?> display-6 d-block mb-2"></i>
+        <div class="card-body text-center fg-secondary py-12">
+            <i class="bi bi-<?= $box === 'sent' ? 'send' : ($box === 'all' ? 'files' : 'inbox') ?> fs-3xl d-block mb-3"></i>
             <?php if ($filtering): ?>
                 No faxes match your filters.
             <?php elseif ($box === 'junk'): ?>
@@ -341,9 +341,9 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
     <?php else: ?>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 fax-table">
-                <thead class="table-light">
+                <thead class="table-head">
                 <tr>
-                    <th class="pick"><label><input class="form-check-input" type="checkbox" id="pickAll" aria-label="Select all on this page"></label></th>
+                    <th class="pick"><label><input class="check" type="checkbox" id="pickAll" aria-label="Select all on this page"></label></th>
                     <?php if ($receivedLike): ?>
                         <th><?= sortLink('From', 'from', $sortKey, $sortDir) ?></th>
                         <?php if ($showLine): ?><th><?= sortLink('To', 'line', $sortKey, $sortDir) ?></th><?php endif; ?>
@@ -384,11 +384,11 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
                     $href = '/fax.php?id=' . (int) $f['fax_id'];
                     ?>
                     <tr class="<?= $unread ? 'fw-semibold' : '' ?>" data-href="<?= e($href) ?>">
-                        <td class="pick"><label><input class="form-check-input" type="checkbox" name="ids[]" value="<?= (int) $f['fax_id'] ?>" form="bulkForm" <?= $f['fax_file'] ? 'data-file' : '' ?>
+                        <td class="pick"><label><input class="check" type="checkbox" name="ids[]" value="<?= (int) $f['fax_id'] ?>" form="bulkForm" <?= $f['fax_file'] ? 'data-file' : '' ?>
                             aria-label="Select the fax <?= $f['fax_direction'] === 'in' ? 'from ' . e(formatPhone($f['fax_from'])) : 'to ' . e(formatPhone($f['fax_to'])) ?>"></label></td>
                         <?php if ($receivedLike): ?>
-                            <td><?= $unread ? '<span class="unread-dot me-2"></span>' : '' ?><a class="text-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($f['fax_from'])) ?></a>
-                                <?php if ($f['contact_name']): ?><div class="small text-body-secondary text-truncate fax-sub fw-normal"><?= e($f['contact_name']) ?></div><?php endif; ?></td>
+                            <td><?= $unread ? '<span class="unread-dot me-3"></span>' : '' ?><a class="fg-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($f['fax_from'])) ?></a>
+                                <?php if ($f['contact_name']): ?><div class="small fg-secondary text-truncate fax-sub fw-normal"><?= e($f['contact_name']) ?></div><?php endif; ?></td>
                             <?php if ($showLine): ?><td><?= e($lineText($f)) ?></td><?php endif; ?>
                             <?php if ($showClient): ?><td><?= e($f['client_name']) ?></td><?php endif; ?>
                             <td class="text-end"><?= $f['fax_pages'] ? (int) $f['fax_pages'] : '' ?></td>
@@ -396,9 +396,9 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
                             <td class="text-nowrap" title="<?= e(fmtDate($f['fax_time'])) ?>"><?= e(fmtDateShort($f['fax_time'])) ?></td>
                         <?php elseif ($box === 'sent'): ?>
                             <td>
-                                <a class="text-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($f['fax_to'])) ?></a>
+                                <a class="fg-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($f['fax_to'])) ?></a>
                                 <?php if (faxOtherName($f) || $f['fax_subject']): ?>
-                                    <div class="small text-body-secondary text-truncate fax-sub"><?= e(implode(' · ', array_filter([faxOtherName($f), $f['fax_subject']]))) ?></div>
+                                    <div class="small fg-secondary text-truncate fax-sub"><?= e(implode(' · ', array_filter([faxOtherName($f), $f['fax_subject']]))) ?></div>
                                 <?php endif; ?>
                             </td>
                             <?php if ($showLine): ?><td><?= e($lineText($f)) ?></td><?php endif; ?>
@@ -412,13 +412,13 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
                             $sub = array_filter([faxOtherName($f), $f['fax_subject']]);
                             ?>
                             <td class="text-nowrap small">
-                                <?= $unread ? '<span class="unread-dot me-2"></span>' : '' ?>
-                                <i class="bi bi-<?= $in ? 'box-arrow-in-down text-primary' : 'box-arrow-up text-success' ?> me-1"></i><?= $in ? 'Received' : 'Sent' ?>
+                                <?= $unread ? '<span class="unread-dot me-3"></span>' : '' ?>
+                                <i class="bi bi-<?= $in ? 'box-arrow-in-down fg-primary' : 'box-arrow-up fg-success' ?> me-1"></i><?= $in ? 'Received' : 'Sent' ?>
                             </td>
                             <td>
-                                <a class="text-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($in ? $f['fax_from'] : $f['fax_to'])) ?></a>
+                                <a class="fg-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($in ? $f['fax_from'] : $f['fax_to'])) ?></a>
                                 <?php if ($sub): ?>
-                                    <div class="small text-body-secondary text-truncate fax-sub fw-normal"><?= e(implode(' · ', $sub)) ?></div>
+                                    <div class="small fg-secondary text-truncate fax-sub fw-normal"><?= e(implode(' · ', $sub)) ?></div>
                                 <?php endif; ?>
                             </td>
                             <?php if ($showLine): ?><td><?= e($lineText($f)) ?></td><?php endif; ?>
@@ -428,7 +428,7 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
                             <td class="text-nowrap" title="<?= e(fmtDate($f['fax_time'])) ?>"><?= e(fmtDateShort($f['fax_time'])) ?></td>
                         <?php else: ?>
                             <td><?= $f['fax_direction'] === 'in' ? '<i class="bi bi-box-arrow-in-down"></i> In' : '<i class="bi bi-box-arrow-up"></i> Out' ?></td>
-                            <td><a class="text-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($f['fax_from'])) ?></a></td>
+                            <td><a class="fg-reset text-decoration-none" href="<?= e($href) ?>"><?= e(formatPhone($f['fax_from'])) ?></a></td>
                             <td><?= e(formatPhone($f['fax_to'])) ?></td>
                             <td class="text-end"><?= $f['fax_pages'] ? (int) $f['fax_pages'] : '' ?></td>
                             <td><?= faxStatusBadge($f) ?></td>
@@ -440,7 +440,7 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
                                     <?= csrfField() ?>
                                     <input type="hidden" name="id" value="<?= (int) $f['fax_id'] ?>">
                                     <input type="hidden" name="action" value="resend">
-                                    <button class="btn btn-sm btn-outline-primary" type="submit" title="Send again"><i class="bi bi-arrow-repeat"></i></button>
+                                    <button class="btn btn-sm btn-outline theme-primary" type="submit" title="Send again"><i class="bi bi-arrow-repeat"></i></button>
                                 </form>
                             <?php endif; ?>
                             <?php if ($box === 'junk'): ?>
@@ -448,17 +448,17 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
                                     <?= csrfField() ?>
                                     <input type="hidden" name="id" value="<?= (int) $f['fax_id'] ?>">
                                     <input type="hidden" name="action" value="not_junk">
-                                    <button class="btn btn-sm btn-outline-secondary" type="submit">Not junk</button>
+                                    <button class="btn btn-sm btn-outline theme-secondary" type="submit">Not junk</button>
                                 </form>
                             <?php endif; ?>
                             <?php if ($f['fax_file']): ?>
                                 <?php if (faxRemovalSoon($f)): ?>
-                                    <span class="text-warning me-2" tabindex="0" data-bs-toggle="tooltip"
+                                    <span class="fg-warning me-3" tabindex="0" data-bs-toggle="tooltip"
                                           data-bs-title="The document is removed <?= e(faxRemovalDateText($f) === 'today' ? 'today' : 'after ' . faxRemovalDateText($f)) ?>. Download it to keep it."><i class="bi bi-hourglass-split"></i></span>
                                 <?php endif; ?>
-                                <a class="btn btn-sm btn-outline-secondary" href="/file.php?id=<?= (int) $f['fax_id'] ?>&dl=1" title="Download"><i class="bi bi-download"></i></a>
+                                <a class="btn btn-sm btn-outline theme-secondary" href="/file.php?id=<?= (int) $f['fax_id'] ?>&dl=1" title="Download"><i class="bi bi-download"></i></a>
                             <?php elseif ($f['fax_purged_at']): ?>
-                                <span class="text-body-secondary" tabindex="0" data-bs-toggle="tooltip"
+                                <span class="fg-secondary" tabindex="0" data-bs-toggle="tooltip"
                                       data-bs-title="Document removed on <?= e(date('M j, Y', strtotime($f['fax_purged_at']))) ?><?= retentionDays($f['fax_client_id']) ? ' (faxes are kept ' . retentionDays($f['fax_client_id']) . ' days)' : '' ?>"><i class="bi bi-file-earmark-x"></i></span>
                             <?php endif; ?>
                         </td>
@@ -471,16 +471,16 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
 </div>
 <?= paginationNav($total, $perPage, $page) ?>
 <?php if ($blocked): ?>
-    <div class="card mt-3" id="blocked">
-        <div class="card-header fw-semibold"><i class="bi bi-slash-circle me-2"></i>Blocked senders</div>
+    <div class="card mt-5" id="blocked">
+        <div class="card-header fw-semibold"><i class="bi bi-slash-circle me-3"></i>Blocked senders</div>
         <div class="table-responsive">
             <table class="table align-middle mb-0">
-                <thead class="table-light"><tr><th>Number</th><?php if ($admin): ?><th>Client</th><?php endif; ?><th>Blocked</th><th class="text-end">Faxes here</th><th></th></tr></thead>
+                <thead class="table-head"><tr><th>Number</th><?php if ($admin): ?><th>Client</th><?php endif; ?><th>Blocked</th><th class="text-end">Faxes here</th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($blocked as $b): ?>
                     <tr>
-                        <td><?= e(formatPhone($b['block_digits'])) ?><?php if ($b['contact_name']): ?><div class="small text-body-secondary"><?= e($b['contact_name']) ?></div><?php endif; ?></td>
-                        <?php if ($admin): ?><td><?= $b['block_client_id'] === null ? '<span class="badge text-bg-dark">Every client</span>' : e($b['client_name']) ?></td><?php endif; ?>
+                        <td><?= e(formatPhone($b['block_digits'])) ?><?php if ($b['contact_name']): ?><div class="small fg-secondary"><?= e($b['contact_name']) ?></div><?php endif; ?></td>
+                        <?php if ($admin): ?><td><?= $b['block_client_id'] === null ? '<span class="badge theme-inverse">Every client</span>' : e($b['client_name']) ?></td><?php endif; ?>
                         <td class="small"><?= e(($b['user_name'] ?? 'Someone') . ', ' . fmtDateShort($b['block_created_at'])) ?></td>
                         <td class="text-end"><?= (int) $b['faxes'] ?></td>
                         <td class="text-end">
@@ -488,7 +488,7 @@ $receivedLike = in_array($box, ['received', 'junk'], true); // the same columns
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="unblock">
                                 <input type="hidden" name="block_id" value="<?= (int) $b['block_id'] ?>">
-                                <button class="btn btn-sm btn-outline-secondary" type="submit">Unblock</button>
+                                <button class="btn btn-sm btn-outline theme-secondary" type="submit">Unblock</button>
                             </form>
                         </td>
                     </tr>

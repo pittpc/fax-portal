@@ -22,7 +22,7 @@ $fax = one(
 if (!$fax) {
     http_response_code(404);
     pageHeader('Fax not found', 'admin');
-    echo '<div class="alert alert-warning">There\'s no fax #' . $id . '.</div>';
+    echo '<div class="alert theme-warning">There\'s no fax #' . $id . '.</div>';
     pageFooter();
     exit;
 }
@@ -208,24 +208,24 @@ $liveJson = $live ? json_encode($live, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHE
 
 pageHeader('Debug: fax #' . $id, 'admin');
 ?>
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-5">
     <div>
         <?php if (!$fax['fax_deleted_at']): ?>
             <a class="small text-decoration-none" href="/fax.php?id=<?= $id ?>"><i class="bi bi-arrow-left"></i> Back to the fax</a>
         <?php endif; ?>
         <h1 class="h3 mb-0">Debug: fax #<?= $id ?></h1>
-        <div class="text-body-secondary small">
+        <div class="fg-secondary small">
             <?= e(($fax['fax_direction'] === 'in' ? 'From ' . formatPhone($fax['fax_from']) . ' to ' : 'To ' . formatPhone($fax['fax_to']) . ' from ') . formatPhone($fax['fax_direction'] === 'in' ? $fax['fax_to'] : $fax['fax_from'])) ?>
             · <?= e($debugTime($fax['fax_time'])) ?><?= $fax['fax_remote_id'] ? ' · ' . e($by) . ' fax ' . e($fax['fax_remote_id']) : '' ?>
         </div>
     </div>
-    <div class="d-flex flex-wrap gap-2">
+    <div class="d-flex flex-wrap gap-3">
         <?php if ($fax['fax_remote_id']): ?>
             <form method="post" action="/admin/fax_debug.php">
                 <?= csrfField() ?>
                 <input type="hidden" name="id" value="<?= $id ?>">
                 <input type="hidden" name="action" value="recheck">
-                <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-arrow-clockwise me-1"></i>Check with <?= e($by) ?> now</button>
+                <button class="btn btn-outline theme-secondary" type="submit"><i class="bi bi-arrow-clockwise"></i>Check with <?= e($by) ?> now</button>
             </form>
         <?php endif; ?>
         <?php if ($fax['fax_remote_id'] && !$fax['fax_file'] && !$fax['fax_purged_at']): ?>
@@ -233,55 +233,55 @@ pageHeader('Debug: fax #' . $id, 'admin');
                 <?= csrfField() ?>
                 <input type="hidden" name="id" value="<?= $id ?>">
                 <input type="hidden" name="action" value="download">
-                <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-download me-1"></i>Download the PDF now</button>
+                <button class="btn btn-outline theme-secondary" type="submit"><i class="bi bi-download"></i>Download the PDF now</button>
             </form>
         <?php endif; ?>
     </div>
 </div>
 
 <?php if ($hiddenWhy): ?>
-    <div class="alert alert-secondary"><i class="bi bi-eye-slash me-2"></i><?= e($hiddenWhy) ?> Clients don't see this fax.</div>
+    <div class="alert theme-secondary"><i class="bi bi-eye-slash me-3"></i><?= e($hiddenWhy) ?> Clients don't see this fax.</div>
 <?php endif; ?>
 
-<div class="row g-3">
-    <div class="col-lg-6">
-        <div class="card mb-3">
-            <div class="card-header fw-semibold"><i class="bi bi-eye me-2"></i>How the portal reads it</div>
+<div class="row g-5">
+    <div class="lg:col-6">
+        <div class="card mb-5">
+            <div class="card-header fw-semibold"><i class="bi bi-eye me-3"></i>How the portal reads it</div>
             <div class="card-body">
                 <dl class="row mb-0 small debug-dl">
                     <?php foreach ($reading as $k => $v): ?>
-                        <dt class="col-sm-4"><?= e($k) ?></dt><dd class="col-sm-8"><?= e($v) ?></dd>
+                        <dt class="sm:col-4"><?= e($k) ?></dt><dd class="sm:col-8"><?= e($v) ?></dd>
                     <?php endforeach; ?>
                 </dl>
             </div>
         </div>
 
         <?php if ($related): ?>
-            <div class="card mb-3">
-                <div class="card-header fw-semibold"><i class="bi bi-diagram-2 me-2"></i>Related faxes</div>
+            <div class="card mb-5">
+                <div class="card-header fw-semibold"><i class="bi bi-diagram-2 me-3"></i>Related faxes</div>
                 <ul class="list-group list-group-flush small">
                     <?php foreach ($related as [$how, $o]): ?>
-                        <li class="list-group-item d-flex justify-content-between gap-2">
+                        <li class="list-group-item d-flex justify-content-between gap-3">
                             <span><?= e($how) ?>: <a href="/admin/fax_debug.php?id=<?= (int) $o['fax_id'] ?>">fax #<?= (int) $o['fax_id'] ?></a>
-                                <span class="text-body-secondary">(<?= e($by) ?> <?= e($o['fax_remote_id'] ?? 'none') ?>, <?= e($o['fax_status']) ?><?= $o['fax_deleted_at'] ? ', hidden' : '' ?>)</span></span>
-                            <span class="text-body-secondary text-nowrap"><?= e($debugTime($o['fax_time'])) ?></span>
+                                <span class="fg-secondary">(<?= e($by) ?> <?= e($o['fax_remote_id'] ?? 'none') ?>, <?= e($o['fax_status']) ?><?= $o['fax_deleted_at'] ? ', hidden' : '' ?>)</span></span>
+                            <span class="fg-secondary text-nowrap"><?= e($debugTime($o['fax_time'])) ?></span>
                         </li>
                     <?php endforeach; ?>
                 </ul>
             </div>
         <?php endif; ?>
 
-        <div class="card mb-3">
-            <div class="card-header fw-semibold"><i class="bi bi-clock-history me-2"></i>Timeline</div>
+        <div class="card mb-5">
+            <div class="card-header fw-semibold"><i class="bi bi-clock-history me-3"></i>Timeline</div>
             <ul class="list-group list-group-flush small">
                 <?php foreach ($events as $ev): ?>
                     <li class="list-group-item">
-                        <div class="d-flex justify-content-between gap-2">
+                        <div class="d-flex justify-content-between gap-3">
                             <span><?= e($ev['what']) ?></span>
-                            <span class="text-body-secondary text-nowrap"><?= e($debugTime($ev['at'])) ?></span>
+                            <span class="fg-secondary text-nowrap"><?= e($debugTime($ev['at'])) ?></span>
                         </div>
                         <?php if ($ev['who'] !== '' || $ev['where'] !== ''): ?>
-                            <div class="text-body-secondary"><?= e(trim($ev['who'] . ($ev['where'] !== '' ? ' · ' . $ev['where'] : ''), ' ·')) ?></div>
+                            <div class="fg-secondary"><?= e(trim($ev['who'] . ($ev['where'] !== '' ? ' · ' . $ev['where'] : ''), ' ·')) ?></div>
                         <?php endif; ?>
                     </li>
                 <?php endforeach; ?>
@@ -289,49 +289,49 @@ pageHeader('Debug: fax #' . $id, 'admin');
         </div>
     </div>
 
-    <div class="col-lg-6">
-        <div class="card mb-3">
+    <div class="lg:col-6">
+        <div class="card mb-5">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span class="fw-semibold"><i class="bi bi-cloud me-2"></i><?= e($by) ?>'s record, live</span>
+                <span class="fw-semibold"><i class="bi bi-cloud me-3"></i><?= e($by) ?>'s record, live</span>
                 <?php if ($live): ?>
-                    <button class="btn btn-sm btn-outline-secondary" type="button" data-copy="#liveJson"><i class="bi bi-clipboard me-1"></i>Copy</button>
+                    <button class="btn btn-sm btn-outline theme-secondary" type="button" data-copy="#liveJson"><i class="bi bi-clipboard"></i>Copy</button>
                 <?php endif; ?>
             </div>
             <div class="card-body">
                 <?php if (!$fax['fax_remote_id']): ?>
-                    <div class="text-body-secondary small">This fax has no <?= e($by) ?> record yet<?= $fax['fax_direction'] === 'out' ? ' (' . e($by) . ' hasn\'t reported on it)' : '' ?>.</div>
+                    <div class="fg-secondary small">This fax has no <?= e($by) ?> record yet<?= $fax['fax_direction'] === 'out' ? ' (' . e($by) . ' hasn\'t reported on it)' : '' ?>.</div>
                 <?php elseif (!$provider): ?>
-                    <div class="text-body-secondary small">There's no code for <?= e($by) ?> in src/providers any more.</div>
+                    <div class="fg-secondary small">There's no code for <?= e($by) ?> in src/providers any more.</div>
                 <?php elseif (!$provider->configured()): ?>
-                    <div class="text-body-secondary small"><?= e($by) ?> API keys aren't set.</div>
+                    <div class="fg-secondary small"><?= e($by) ?> API keys aren't set.</div>
                 <?php elseif ($liveError): ?>
-                    <div class="alert alert-warning small mb-0">Couldn't get it: <?= e($liveError) ?></div>
+                    <div class="alert theme-warning small mb-0">Couldn't get it: <?= e($liveError) ?></div>
                 <?php else: ?>
                     <?php if ($diffs): ?>
                         <div class="small fw-semibold mb-1">Different from what's stored here</div>
-                        <table class="table table-sm small mb-3">
+                        <table class="table table-sm small mb-5">
                             <thead><tr><th></th><th>Stored</th><th><?= e($by) ?> now</th></tr></thead>
                             <tbody>
                             <?php foreach ($diffs as $k => $d): ?>
                                 <tr>
                                     <td><?= e($k) ?></td><td><?= e($d[0] ?? 'null') ?></td><td><?= e($d[1] ?? 'null') ?>
-                                        <?php if (isset($d[2])): ?><div class="text-body-secondary"><?= e($d[2]) ?></div><?php endif; ?></td>
+                                        <?php if (isset($d[2])): ?><div class="fg-secondary"><?= e($d[2]) ?></div><?php endif; ?></td>
                                 </tr>
                             <?php endforeach; ?>
                             </tbody>
                         </table>
                     <?php else: ?>
-                        <div class="small text-success mb-2"><i class="bi bi-check-circle me-1"></i>Matches what's stored here.</div>
+                        <div class="small fg-success mb-3"><i class="bi bi-check-circle me-1"></i>Matches what's stored here.</div>
                     <?php endif; ?>
                     <pre class="debug-json mb-0" id="liveJson"><?= e($liveJson) ?></pre>
                 <?php endif; ?>
             </div>
         </div>
 
-        <div class="card mb-3">
+        <div class="card mb-5">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span class="fw-semibold"><i class="bi bi-database me-2"></i>Stored here</span>
-                <button class="btn btn-sm btn-outline-secondary" type="button" data-copy="#rowJson"><i class="bi bi-clipboard me-1"></i>Copy</button>
+                <span class="fw-semibold"><i class="bi bi-database me-3"></i>Stored here</span>
+                <button class="btn btn-sm btn-outline theme-secondary" type="button" data-copy="#rowJson"><i class="bi bi-clipboard"></i>Copy</button>
             </div>
             <div class="card-body">
                 <pre class="debug-json mb-0" id="rowJson"><?= e($rowJson) ?></pre>

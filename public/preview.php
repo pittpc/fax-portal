@@ -32,7 +32,7 @@ if (postTooLarge()) {
 
 pageHeader('Preview');
 ?>
-<div class="alert alert-danger"><?= e($error) ?></div>
+<div class="alert theme-danger"><?= e($error) ?></div>
 <p>Close this tab and fix it on the Send a fax page.</p>
 <?php
 pageFooter();

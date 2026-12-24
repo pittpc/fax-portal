@@ -67,25 +67,25 @@ $listDates = ['date' => 'custom', 'from' => $start->format('Y-m-d'), 'to' => $en
 
 pageHeader('Usage', 'admin');
 ?>
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-5">
     <h1 class="h3 mb-0">Usage</h1>
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex align-items-center gap-3">
         <div class="btn-group">
-            <a class="btn btn-outline-secondary<?= $month <= $firstMonth ? ' disabled' : '' ?>" href="<?= e(queryWith(['month' => $start->modify('-1 month')->format('Y-m')])) ?>" aria-label="Month before"><i class="bi bi-chevron-left"></i></a>
-            <span class="btn btn-outline-secondary usage-month"><?= e($start->format('F Y')) ?></span>
-            <a class="btn btn-outline-secondary<?= $month >= $thisMonth ? ' disabled' : '' ?>" href="<?= e(queryWith(['month' => $end->format('Y-m')])) ?>" aria-label="Month after"><i class="bi bi-chevron-right"></i></a>
+            <a class="btn btn-outline theme-secondary<?= $month <= $firstMonth ? ' disabled' : '' ?>" href="<?= e(queryWith(['month' => $start->modify('-1 month')->format('Y-m')])) ?>" aria-label="Month before"><i class="bi bi-chevron-left"></i></a>
+            <span class="btn btn-outline theme-secondary usage-month"><?= e($start->format('F Y')) ?></span>
+            <a class="btn btn-outline theme-secondary<?= $month >= $thisMonth ? ' disabled' : '' ?>" href="<?= e(queryWith(['month' => $end->format('Y-m')])) ?>" aria-label="Month after"><i class="bi bi-chevron-right"></i></a>
         </div>
-        <a class="btn btn-outline-secondary<?= $rows ? '' : ' disabled' ?>" href="<?= e(queryWith(['csv' => 1])) ?>"><i class="bi bi-download me-1"></i>CSV</a>
+        <a class="btn btn-outline theme-secondary<?= $rows ? '' : ' disabled' ?>" href="<?= e(queryWith(['csv' => 1])) ?>"><i class="bi bi-download"></i>CSV</a>
     </div>
 </div>
 
 <div class="card">
     <?php if (!$rows): ?>
-        <div class="card-body text-center text-body-secondary py-5">No faxes in <?= e($start->format('F Y')) ?>.</div>
+        <div class="card-body text-center fg-secondary py-12">No faxes in <?= e($start->format('F Y')) ?>.</div>
     <?php else: ?>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 usage-table">
-                <thead class="table-light">
+                <thead class="table-head">
                 <tr>
                     <th><?= sortLink('Client', 'client', $sortKey, $sortDir) ?></th>
                     <?php foreach ($cols as $k => $label): ?><th class="text-end"><?= sortLink($label, $k, $sortKey, $sortDir) ?></th><?php endforeach; ?>
@@ -97,9 +97,9 @@ pageHeader('Usage', 'admin');
                     <tr>
                         <td class="fw-semibold">
                             <?php if ($r['client_id'] === null): ?>
-                                <a class="text-reset text-decoration-none" href="<?= e(url('inbox.php', ['box' => 'unassigned'] + $listDates)) ?>">No client <span class="fw-normal text-body-secondary">(unassigned numbers)</span></a>
+                                <a class="fg-reset text-decoration-none" href="<?= e(url('inbox.php', ['box' => 'unassigned'] + $listDates)) ?>">No client <span class="fw-normal fg-secondary">(unassigned numbers)</span></a>
                             <?php else: ?>
-                                <a class="text-reset text-decoration-none" href="<?= e(url('inbox.php', ['box' => 'all', 'client' => $r['client_id']] + $listDates)) ?>"><?= e($r['client_name']) ?></a><?= $r['client_archived_at'] ? ' <span class="badge text-bg-secondary">Archived</span>' : '' ?>
+                                <a class="fg-reset text-decoration-none" href="<?= e(url('inbox.php', ['box' => 'all', 'client' => $r['client_id']] + $listDates)) ?>"><?= e($r['client_name']) ?></a><?= $r['client_archived_at'] ? ' <span class="badge theme-secondary">Archived</span>' : '' ?>
                             <?php endif; ?>
                         </td>
                         <?php foreach (array_keys($cols) as $k): ?><td class="text-end"><?= e($cell($k, $r[$k])) ?></td><?php endforeach; ?>
@@ -107,7 +107,7 @@ pageHeader('Usage', 'admin');
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
-                <tfoot class="table-light">
+                <tfoot class="table-head">
                 <tr>
                     <th>Total</th>
                     <?php foreach (array_keys($cols) as $k): ?><th class="text-end"><?= e($cell($k, $totals[$k])) ?></th><?php endforeach; ?>
@@ -118,7 +118,7 @@ pageHeader('Usage', 'admin');
         </div>
     <?php endif; ?>
 </div>
-<p class="small text-body-secondary mt-3 mb-0">
+<p class="small fg-secondary mt-5 mb-0">
     Sent counts delivered faxes. Failed counts both directions. Faxes deleted from the portal are included.
     Cost is what <?= e(faxProviderNames('or')) ?> reports for each fax, so number rental and its other charges aren't in it. Junk faxes are counted, since they're charged like any other.
     <?php if ($month <= $firstMonth): ?><strong>The portal's records start on <?= e(date('M j, Y', strtotime($first))) ?>,</strong> so this month may be missing earlier faxes.<?php endif; ?>

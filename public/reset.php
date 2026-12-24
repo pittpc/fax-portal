@@ -36,11 +36,11 @@ if (isPost()) {
 
 authCardStart($isInvite ? 'Set your password' : 'Choose a new password');
 ?>
-<p class="small text-body-secondary mb-3">Signing in as <strong><?= e($row['user_email']) ?></strong>. Use at least 10 characters.</p>
+<p class="small fg-secondary mb-5">Signing in as <strong><?= e($row['user_email']) ?></strong>. Use at least 10 characters.</p>
 <form method="post" action="/reset.php">
     <?= csrfField() ?>
     <input type="hidden" name="token" value="<?= e($token) ?>">
-    <div class="mb-3">
+    <div class="mb-5">
         <label class="form-label" for="password">New password</label>
         <div class="input-group">
             <span class="input-group-text"><i class="bi bi-lock"></i></span>
@@ -48,7 +48,7 @@ authCardStart($isInvite ? 'Set your password' : 'Choose a new password');
             <?= showPasswordButton('#password') ?>
         </div>
     </div>
-    <div class="mb-3">
+    <div class="mb-5">
         <label class="form-label" for="password_confirm">Type it again</label>
         <div class="input-group">
             <span class="input-group-text"><i class="bi bi-lock"></i></span>
@@ -56,7 +56,7 @@ authCardStart($isInvite ? 'Set your password' : 'Choose a new password');
             <?= showPasswordButton('#password_confirm') ?>
         </div>
     </div>
-    <button class="btn btn-primary w-100" type="submit">Save password</button>
+    <button class="btn btn-solid theme-primary w-100" type="submit">Save password</button>
 </form>
 <?php
 authCardEnd();

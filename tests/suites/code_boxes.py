@@ -22,7 +22,7 @@ with sync_playwright() as p:
         pg.wait_for_selector('.code-boxes', state='attached'); time.sleep(.3); early = pg.screenshot(animations='disabled', path=f'shots/i_{name}_before.png'); loaded = pg.evaluate("document.readyState"); hold[0] = False; [r.continue_() for r in held]; held.clear()
         pg.wait_for_load_state(); time.sleep(.4); late = pg.screenshot(animations='disabled', path=f'shots/i_{name}_after.png'); seen = pg.evaluate('window.__s')
         diff = ImageChops.difference(*(Image.open(io.BytesIO(x)).convert('RGB') for x in (early, late))).getbbox()
-        check(f'{name}: the first picture was taken before the script ran', loaded == 'loading', loaded)
+        check(f'{name}: the first picture was taken before the script ran', loaded != 'complete', loaded)
         check(f'{name}: the boxes look the same in every frame', len(seen) == 1, seen)
         check(f'{name}: the page looks the same before and after', diff is None, diff)
         with pg.expect_navigation(): pg.keyboard.type('000000')

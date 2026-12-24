@@ -202,20 +202,20 @@ function contactModal(array $clients, string $back): string
         foreach ($clients as $id => $name) {
             $options .= '<option value="' . (int) $id . '">' . e($name) . '</option>';
         }
-        $clientField = '<div class="mb-3 new-only"><label class="form-label" for="contactClient">Client</label><div class="input-group">'
-            . '<span class="input-group-text"><i class="bi bi-building"></i></span><select class="form-select" id="contactClient" name="client_id">' . $options . '</select></div></div>';
+        $clientField = '<div class="mb-5 new-only"><label class="form-label" for="contactClient">Client</label><div class="input-group">'
+            . '<span class="input-group-text"><i class="bi bi-building"></i></span><select class="form-control" id="contactClient" name="client_id">' . $options . '</select></div></div>';
     }
-    return '<div class="modal fade" id="contactModal" tabindex="-1"><div class="modal-dialog"><form class="modal-content" method="post" action="/contacts.php">'
+    return '<dialog class="dialog dialog-scrollable" id="contactModal" aria-labelledby="contactModalTitle"><form method="post" action="/contacts.php">'
         . csrfField()
         . '<input type="hidden" name="action" value="save"><input type="hidden" name="contact_id" value=""><input type="hidden" name="back" value="' . e($back) . '" data-keep>'
-        . '<div class="modal-header"><h2 class="modal-title h5">Contact</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>'
-        . '<div class="modal-body">' . $clientField
-        . '<div class="mb-3"><label class="form-label" for="contactName">Name</label><div class="input-group"><span class="input-group-text"><i class="bi bi-person"></i></span>'
+        . '<div class="dialog-header"><h2 class="dialog-title h5" id="contactModalTitle">Contact</h2><button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button></div>'
+        . '<div class="dialog-body">' . $clientField
+        . '<div class="mb-5"><label class="form-label" for="contactName">Name</label><div class="input-group"><span class="input-group-text"><i class="bi bi-person"></i></span>'
         . '<input class="form-control" id="contactName" name="contact_name" maxlength="200" placeholder="Dr. Smith\'s office" required></div></div>'
-        . '<div class="mb-3"><label class="form-label" for="contactFax">Fax number</label><div class="input-group"><span class="input-group-text"><i class="bi bi-telephone"></i></span>'
+        . '<div class="mb-5"><label class="form-label" for="contactFax">Fax number</label><div class="input-group"><span class="input-group-text"><i class="bi bi-telephone"></i></span>'
         . '<input class="form-control" type="tel" id="contactFax" name="contact_fax" placeholder="(412) 555-1234" required></div></div>'
-        . '<div><label class="form-label" for="contactNote">Note <span class="text-body-secondary small">(optional)</span></label><div class="input-group"><span class="input-group-text"><i class="bi bi-sticky"></i></span>'
+        . '<div><label class="form-label" for="contactNote">Note <span class="fg-secondary small">(optional)</span></label><div class="input-group"><span class="input-group-text"><i class="bi bi-sticky"></i></span>'
         . '<input class="form-control" id="contactNote" name="contact_note" maxlength="200" placeholder="Attn: medical records"></div></div>'
-        . '</div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>'
-        . '</form></div></div>';
+        . '</div><div class="dialog-footer"><button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Cancel</button><button type="submit" class="btn btn-solid theme-primary">Save</button></div>'
+        . '</form></dialog>';
 }

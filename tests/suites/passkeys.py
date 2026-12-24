@@ -26,7 +26,7 @@ class Browser:
         s.page.goto(BASE + path); s.page.fill('#email', user); s.page.fill('#password', pw); s.page.click('button[type=submit]:has-text("Sign in")'); s.page.wait_for_load_state()
     def out(s): s.ctx.clear_cookies()
 def add(p, password, name=''):
-    p.goto(BASE + '/account.php'); p.click('#passkeys button:has-text("Add a passkey")'); p.wait_for_selector('#passkeyModal.show')
+    p.goto(BASE + '/account.php'); p.click('#passkeys button:has-text("Add a passkey")'); p.wait_for_selector('#passkeyModal[open]')
     p.fill('#passkeyName', name); p.fill('#passkeyPassword', password); p.click('#passkeyModal button[type=submit]')
 def go(br, text='Sign in with a passkey'):
     """Press the button with a finger ready, and wait to be let in (the stand-in may pick a suggestion first)"""
@@ -62,7 +62,7 @@ with sync_playwright() as pw_:
     check('audit', sql("select log_details from audit_log where log_action='passkey_added'") == 'Front <desk> PC')
     add(d, DANA[1])
     check('same device twice: says so', 'already a passkey' in msg(d, '#passkeyModal'))
-    d.goto(BASE + '/account.php'); d.click('[aria-label^="Rename"]'); d.wait_for_selector('#passkeyRenameModal.show'); d.fill('#passkeyNewName', '  Front   desk '); d.click('#passkeyRenameModal button[type=submit]'); d.wait_for_load_state()
+    d.goto(BASE + '/account.php'); d.click('[aria-label^="Rename"]'); d.wait_for_selector('#passkeyRenameModal[open]'); d.fill('#passkeyNewName', '  Front   desk '); d.click('#passkeyRenameModal button[type=submit]'); d.wait_for_load_state()
     check('renamed', sql('select passkey_name from passkeys') == 'Front desk')
 
     # ================ Signing in

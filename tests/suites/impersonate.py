@@ -71,7 +71,7 @@ with sync_playwright() as p:
     act('dana@'); admin.goto(BASE + f'/fax.php?id={a}')
     check('opening a fax leaves it New for the office', sql(f"select fax_read_at is null from faxes where fax_id={a}") == '1' and admin.locator('.fax-viewer').count() == 1)
     check('audit has both names', sql(f"select concat(log_user_id,'/',log_admin_user_id) from audit_log where log_action='fax_viewed' and log_fax_id={a} order by log_id desc limit 1") == f'{dana_id}/{admin_id}')
-    admin.goto(BASE + '/contacts.php'); admin.click('button:has-text("New contact")'); admin.wait_for_selector('#contactModal.show'); admin.fill('#contactName', 'Added while helping'); admin.fill('#contactFax', '4125554099'); admin.click('#contactModal button[type=submit]'); admin.wait_for_load_state()
+    admin.goto(BASE + '/contacts.php'); admin.click('button:has-text("New contact")'); admin.wait_for_selector('#contactModal[open]'); admin.fill('#contactName', 'Added while helping'); admin.fill('#contactFax', '4125554099'); admin.click('#contactModal button[type=submit]'); admin.wait_for_load_state()
     check('and can do things for her', sql("select count(*) from contacts where contact_fax='4125554099'") == '1')
     check('everything done meanwhile has both names', sql(f"select count(*) from audit_log where log_id > (select max(log_id) from audit_log where log_action='impersonation_started') and log_admin_user_id is null") == '0' and sql("select log_admin_user_id from audit_log where log_action='contact_added' order by log_id desc limit 1") == admin_id)
     other = login(b, *ADMIN); other.goto(BASE + '/admin/audit.php')
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     sql(f"UPDATE users SET user_password_hash='{h}' WHERE user_email='admin@msp.test'")
     admin = login(b, *ADMIN); admin.on('dialog', lambda d: d.accept()); act('dana@')
     sql("UPDATE users SET user_disabled_at=NOW() WHERE user_email='dana@smithdental.test'"); admin.goto(BASE + '/'); check('user turned off: over', 'login.php' in admin.url); sql("UPDATE users SET user_disabled_at=NULL WHERE user_email='dana@smithdental.test'")
-    admin = login(b, *ADMIN); act('dana@'); admin.click('.navbar .dropdown-toggle:has(.bi-person-circle)'); admin.click('text=Sign out'); admin.wait_for_load_state(); admin.goto(BASE + '/')
+    admin = login(b, *ADMIN); act('dana@'); admin.click('.navbar [data-bs-toggle=menu]:has(.bi-person-circle)'); admin.click('text=Sign out'); admin.wait_for_load_state(); admin.goto(BASE + '/')
     check('sign out signs the admin out as well', 'login.php' in admin.url)
     # Who can't
     admin = login(b, *ADMIN); admin.goto(BASE + '/admin/users.php'); tk = admin.get_attribute('[name=csrf]', 'value')

@@ -62,9 +62,9 @@ function stopImpersonating(): string
 /** The bar across the top of every page meanwhile */
 function impersonationBar(array $user): string
 {
-    return '<div class="act-as-bar"><div class="container-xl d-flex flex-wrap align-items-center gap-2 py-2">'
+    return '<div class="act-as-bar"><div class="xl:container d-flex flex-wrap align-items-center gap-3 py-3">'
         . '<i class="bi bi-person-badge"></i><span>You\'re using the portal as <strong>' . e($user['user_name']) . '</strong>'
         . ($user['client_name'] ? ' at ' . e($user['client_name']) : '') . '. What you do is recorded under both names.</span>'
         . '<form method="post" action="/impersonate.php" class="ms-auto">' . csrfField() . '<input type="hidden" name="action" value="stop">'
-        . '<button class="btn btn-sm btn-dark" type="submit"><i class="bi bi-x-lg me-1"></i>Stop</button></form></div></div>';
+        . '<button class="btn btn-sm btn-solid theme-inverse" type="submit"><i class="bi bi-x-lg"></i>Stop</button></form></div></div>';
 }

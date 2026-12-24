@@ -132,44 +132,44 @@ $notPrinting = faxMachinesNotPrinting();
 
 pageHeader('Fax numbers', 'admin');
 ?>
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-5">
     <h1 class="h3 mb-0">Fax numbers</h1>
-    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#addNumberModal" <?= $clients ? '' : 'disabled' ?>>
-        <i class="bi bi-plus-lg me-1"></i>Add a number
+    <button class="btn btn-solid theme-primary" type="button" data-bs-toggle="dialog" data-bs-target="#addNumberModal" <?= $clients ? '' : 'disabled' ?>>
+        <i class="bi bi-plus-lg"></i>Add a number
     </button>
 </div>
 
 <?php if (!$clients): ?>
-    <div class="alert alert-info">Add a <a href="/admin/clients.php">client</a> first, then give them a number.</div>
+    <div class="alert theme-info">Add a <a href="/admin/clients.php">client</a> first, then give them a number.</div>
 <?php endif; ?>
 
-<form class="card card-body mb-3 py-3" method="get">
-    <div class="row g-2 align-items-center">
-        <div class="col-12 col-lg">
+<form class="card card-body mb-5 py-5" method="get">
+    <div class="row g-3 align-items-center">
+        <div class="col-12 lg:col">
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-search"></i></span>
                 <input class="form-control" type="search" name="q" value="<?= e($search) ?>" placeholder="Search by number, label or client">
             </div>
         </div>
         <div class="col-auto">
-            <select class="form-select" name="client" onchange="this.form.submit()">
+            <select class="form-control" name="client" onchange="this.form.submit()">
                 <option value="">All clients</option>
                 <?php foreach ($clients as $c): ?>
                     <option value="<?= (int) $c['client_id'] ?>" <?= $clientFilter === (int) $c['client_id'] ? 'selected' : '' ?>><?= e($c['client_name']) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
-        <div class="col-auto"><button class="btn btn-outline-secondary" type="submit">Search</button></div>
+        <div class="col-auto"><button class="btn btn-outline theme-secondary" type="submit">Search</button></div>
     </div>
 </form>
 
 <div class="card">
     <?php if (!$numbers): ?>
-        <div class="card-body text-center text-body-secondary py-5"><?= ($search !== '' || $clientFilter) ? 'No numbers match.' : 'No fax numbers yet.' ?></div>
+        <div class="card-body text-center fg-secondary py-12"><?= ($search !== '' || $clientFilter) ? 'No numbers match.' : 'No fax numbers yet.' ?></div>
     <?php else: ?>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+                <thead class="table-head">
                 <tr>
                     <th><?= sortLink('Number', 'number', $sortKey, $sortDir) ?></th>
                     <th><?= sortLink('Label', 'label', $sortKey, $sortDir) ?></th>
@@ -183,37 +183,35 @@ pageHeader('Fax numbers', 'admin');
                 <tbody>
                 <?php foreach ($numbers as $n): $down = isset($notPrinting[(int) $n['number_id']]); ?>
                     <tr>
-                        <td class="text-nowrap"><span class="fw-semibold"><?= e(formatPhone($n['number_digits'])) ?></span><?php if (severalFaxProviders() || $n['number_provider'] !== defaultFaxProvider()): ?><div class="small text-body-secondary"><?= e(faxProviderName($n['number_provider'])) ?></div><?php endif; ?></td>
+                        <td class="text-nowrap"><span class="fw-semibold"><?= e(formatPhone($n['number_digits'])) ?></span><?php if (severalFaxProviders() || $n['number_provider'] !== defaultFaxProvider()): ?><div class="small fg-secondary"><?= e(faxProviderName($n['number_provider'])) ?></div><?php endif; ?></td>
                         <td><?= e($n['number_label'] ?? '') ?></td>
-                        <td><?= e($n['client_name']) ?><?= $n['client_archived_at'] ? ' <span class="badge text-bg-secondary">Archived</span>' : '' ?></td>
+                        <td><?= e($n['client_name']) ?><?= $n['client_archived_at'] ? ' <span class="badge theme-secondary">Archived</span>' : '' ?></td>
                         <td class="text-nowrap small">
                             <?php if ($down): ?>
-                                <span class="badge text-bg-warning"><i class="bi bi-printer me-1"></i>Not printing</span>
+                                <span class="badge theme-warning"><i class="bi bi-printer me-1"></i>Not printing</span>
                             <?php elseif ($n['number_has_machine']): ?>
                                 <i class="bi bi-printer me-1"></i>Yes
                             <?php else: ?>
-                                <span class="text-body-secondary">Portal only</span>
+                                <span class="fg-secondary">Portal only</span>
                             <?php endif; ?>
                         </td>
                         <td class="text-end"><?= (int) $n['faxes_30'] ?></td>
-                        <td class="text-nowrap"><?= $n['last_fax'] ? e(fmtDateShort($n['last_fax'])) : '<span class="text-body-secondary">None</span>' ?></td>
+                        <td class="text-nowrap"><?= $n['last_fax'] ? e(fmtDateShort($n['last_fax'])) : '<span class="fg-secondary">None</span>' ?></td>
                         <td class="text-end">
-                            <div class="dropdown">
-                                <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Actions"><i class="bi bi-three-dots"></i></button>
-                                <ul class="dropdown-menu dropdown-menu-end">
-                                    <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#editNumberModal" data-title="Edit <?= e(formatPhone($n['number_digits'])) ?>"
-                                                data-fill="<?= e(json_encode(['number_id' => $n['number_id'], 'client_id' => $n['number_client_id'], 'number_label' => $n['number_label'] ?? '', 'number_has_machine' => (bool) $n['number_has_machine'], 'provider' => $n['number_provider']])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
-                                    <li><a class="dropdown-item" href="/inbox.php?number=<?= (int) $n['number_id'] ?>"><i class="bi bi-inbox me-2"></i>Faxes</a></li>
-                                    <li><hr class="dropdown-divider"></li>
-                                    <li>
-                                        <form method="post" data-confirm="Remove <?= e(formatPhone($n['number_digits'])) ?> from <?= e($n['client_name']) ?>? Past faxes stay with them. This doesn't change anything at <?= e(faxProviderName($n['number_provider'])) ?>.">
-                                            <?= csrfField() ?>
-                                            <input type="hidden" name="action" value="delete">
-                                            <input type="hidden" name="number_id" value="<?= (int) $n['number_id'] ?>">
-                                            <button class="dropdown-item text-danger" type="submit"><i class="bi bi-trash me-2"></i>Remove</button>
-                                        </form>
-                                    </li>
-                                </ul>
+                            <div>
+                                <button class="btn btn-sm btn-outline theme-secondary" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-label="Actions"><i class="bi bi-three-dots"></i></button>
+                                <div class="menu">
+                                    <li><button class="menu-item" type="button" data-bs-toggle="dialog" data-bs-target="#editNumberModal" data-title="Edit <?= e(formatPhone($n['number_digits'])) ?>"
+                                                data-fill="<?= e(json_encode(['number_id' => $n['number_id'], 'client_id' => $n['number_client_id'], 'number_label' => $n['number_label'] ?? '', 'number_has_machine' => (bool) $n['number_has_machine'], 'provider' => $n['number_provider']])) ?>"><i class="bi bi-pencil"></i>Edit</button></li>
+                                    <a class="menu-item" href="/inbox.php?number=<?= (int) $n['number_id'] ?>"><i class="bi bi-inbox"></i>Faxes</a>
+                                    <hr class="menu-divider">
+                                    <form method="post" data-confirm="Remove <?= e(formatPhone($n['number_digits'])) ?> from <?= e($n['client_name']) ?>? Past faxes stay with them. This doesn't change anything at <?= e(faxProviderName($n['number_provider'])) ?>.">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="number_id" value="<?= (int) $n['number_id'] ?>">
+                                        <button class="menu-item fg-danger" type="submit"><i class="bi bi-trash"></i>Remove</button>
+                                    </form>
+                                </div>
                             </div>
                         </td>
                     </tr>
@@ -239,134 +237,130 @@ $providerOptions = fn (): string => implode('', array_map(
     array_keys(activeFaxProviders())
 ));
 ?>
-<div class="modal fade" id="addNumberModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <form class="modal-content" method="post" id="addNumberForm">
-            <?= csrfField() ?>
-            <input type="hidden" name="action" value="save">
-            <input type="hidden" name="remote_id" value="">
-            <div class="modal-header">
-                <h2 class="modal-title h5">Add a fax number</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <?php if (severalFaxProviders()): ?>
-                    <div class="mb-3">
-                        <label class="form-label" for="numberProvider">Fax provider</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="bi bi-cloud"></i></span>
-                            <select class="form-select" name="provider" id="numberProvider"><?= $providerOptions() ?></select>
-                        </div>
-                    </div>
-                <?php endif; ?>
-                <div class="mb-3">
-                    <label class="form-label"><span data-provider-name><?= e($providerName) ?></span> number</label>
+<dialog class="dialog dialog-lg dialog-scrollable" id="addNumberModal" aria-labelledby="addNumberModalTitle">
+    <form method="post" id="addNumberForm">
+        <?= csrfField() ?>
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="remote_id" value="">
+        <div class="dialog-header">
+            <h2 id="addNumberModalTitle" class="dialog-title h5">Add a fax number</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+        </div>
+        <div class="dialog-body">
+            <?php if (severalFaxProviders()): ?>
+                <div class="mb-5">
+                    <label class="form-label" for="numberProvider">Fax provider</label>
                     <div class="input-group">
-                        <span class="input-group-text"><i class="bi bi-telephone"></i></span>
-                        <select class="form-select" id="providerNumber">
-                            <option value="">Loading numbers from <?= e($providerName) ?>...</option>
-                        </select>
-                    </div>
-                    <div class="form-text" id="providerNumberHelp">Numbers already routed to <span data-provider-name><?= e($providerName) ?></span> fax are listed first.</div>
-                </div>
-                <div class="mb-3 d-none" id="manualNumberWrap">
-                    <label class="form-label">Or type the number</label>
-                    <div class="input-group">
-                        <span class="input-group-text"><i class="bi bi-123"></i></span>
-                        <input class="form-control" type="tel" name="digits" placeholder="(412) 555-1234">
+                        <span class="input-group-text"><i class="bi bi-cloud"></i></span>
+                        <select class="form-control" name="provider" id="numberProvider"><?= $providerOptions() ?></select>
                     </div>
                 </div>
-                <div class="alert alert-warning small d-none" id="enableFaxWrap">
-                    <div class="form-check mb-1">
-                        <input class="form-check-input" type="checkbox" name="enable_fax" value="1" id="enable_fax" checked>
-                        <label class="form-check-label fw-semibold" for="enable_fax">Turn on <span data-provider-name><?= e($providerName) ?></span> fax for this number</label>
-                    </div>
-                    This number isn't routed to <span data-provider-name><?= e($providerName) ?></span>'s fax server yet, so faxes to it won't show up here. Turning it on sends <strong>all</strong> calls on it to the fax server, so only do this for a dedicated fax line.
+            <?php endif; ?>
+            <div class="mb-5">
+                <label class="form-label"><span data-provider-name><?= e($providerName) ?></span> number</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                    <select class="form-control" id="providerNumber">
+                        <option value="">Loading numbers from <?= e($providerName) ?>...</option>
+                    </select>
                 </div>
-                <div class="alert alert-danger small d-none" id="elsewhereWarning">
-                    This number is routed to <span id="elsewhereName"></span>. Faxes to it go there, not here, until it's switched to <span data-provider-name><?= e($providerName) ?></span> fax in the <span data-provider-name><?= e($providerName) ?></span> portal.
-                </div>
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label">Client</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="bi bi-building"></i></span>
-                            <select class="form-select" name="client_id" required><?= $clientOptions() ?></select>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Label <span class="text-body-secondary small">(optional)</span></label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="bi bi-tag"></i></span>
-                            <input class="form-control" name="number_label" maxlength="100" placeholder="Front office">
-                        </div>
-                    </div>
-                </div>
-                <div class="form-check form-switch mt-3">
-                    <input class="form-check-input" type="checkbox" role="switch" name="number_has_machine" value="1" id="addHasMachine">
-                    <label class="form-check-label" for="addHasMachine">A fax machine is connected to this number</label>
-                    <div class="form-text mt-0">Through a fax ATA. On: you and the office are told when it stops printing, and they see fax machine help.
-                        Off: they only use the portal.</div>
+                <div class="form-text" id="providerNumberHelp">Numbers already routed to <span data-provider-name><?= e($providerName) ?></span> fax are listed first.</div>
+            </div>
+            <div class="mb-5 d-none" id="manualNumberWrap">
+                <label class="form-label">Or type the number</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-123"></i></span>
+                    <input class="form-control" type="tel" name="digits" placeholder="(412) 555-1234">
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary">Add number</button>
+            <div class="alert theme-warning small d-none" id="enableFaxWrap">
+                <div class="form-field mb-1">
+                    <input class="check" type="checkbox" name="enable_fax" value="1" id="enable_fax" checked>
+                    <label class="fw-semibold" for="enable_fax">Turn on <span data-provider-name><?= e($providerName) ?></span> fax for this number</label>
+                </div>
+                This number isn't routed to <span data-provider-name><?= e($providerName) ?></span>'s fax server yet, so faxes to it won't show up here. Turning it on sends <strong>all</strong> calls on it to the fax server, so only do this for a dedicated fax line.
             </div>
-        </form>
-    </div>
-</div>
-
-<div class="modal fade" id="editNumberModal" tabindex="-1">
-    <div class="modal-dialog">
-        <form class="modal-content" method="post">
-            <?= csrfField() ?>
-            <input type="hidden" name="action" value="save">
-            <input type="hidden" name="number_id" value="">
-            <div class="modal-header">
-                <h2 class="modal-title h5">Edit number</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            <div class="alert theme-danger small d-none" id="elsewhereWarning">
+                This number is routed to <span id="elsewhereName"></span>. Faxes to it go there, not here, until it's switched to <span data-provider-name><?= e($providerName) ?></span> fax in the <span data-provider-name><?= e($providerName) ?></span> portal.
             </div>
-            <div class="modal-body">
-                <div class="mb-3">
+            <div class="row g-5">
+                <div class="md:col-6">
                     <label class="form-label">Client</label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-building"></i></span>
-                        <select class="form-select" name="client_id" required><?= $clientOptions() ?></select>
+                        <select class="form-control" name="client_id" required><?= $clientOptions() ?></select>
                     </div>
-                    <div class="form-text">Moving a number to another client doesn't move its past faxes.</div>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label">Label <span class="text-body-secondary small">(optional)</span></label>
+                <div class="md:col-6">
+                    <label class="form-label">Label <span class="fg-secondary small">(optional)</span></label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-tag"></i></span>
-                        <input class="form-control" name="number_label" maxlength="100">
+                        <input class="form-control" name="number_label" maxlength="100" placeholder="Front office">
                     </div>
                 </div>
-                <?php if (severalFaxProviders()): ?>
-                    <div class="mb-3">
-                        <label class="form-label" for="editProvider">Fax provider</label>
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="bi bi-cloud"></i></span>
-                            <select class="form-select" name="provider" id="editProvider"><?= $providerOptions() ?></select>
-                        </div>
-                        <div class="form-text">Change it once the number has moved there. New faxes are sent through it; past ones stay as they are.</div>
-                    </div>
-                <?php endif; ?>
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" role="switch" name="number_has_machine" value="1" id="editHasMachine">
-                    <label class="form-check-label" for="editHasMachine">A fax machine is connected to this number</label>
-                    <div class="form-text mt-0">Through a fax ATA. On: you and the office are told when it stops printing, and they see fax machine help.
-                        Off: they only use the portal.</div>
+            </div>
+            <div class="form-field mt-5">
+                <div class="switch"><input type="checkbox" role="switch" switch name="number_has_machine" value="1" id="addHasMachine"></div>
+                <label for="addHasMachine">A fax machine is connected to this number</label>
+                <div class="form-text mt-0">Through a fax ATA. On: you and the office are told when it stops printing, and they see fax machine help.
+                    Off: they only use the portal.</div>
+            </div>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Cancel</button>
+            <button type="submit" class="btn btn-solid theme-primary">Add number</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="dialog dialog-scrollable" id="editNumberModal" aria-labelledby="editNumberModalTitle">
+    <form method="post">
+        <?= csrfField() ?>
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="number_id" value="">
+        <div class="dialog-header">
+            <h2 id="editNumberModalTitle" class="dialog-title h5">Edit number</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+        </div>
+        <div class="dialog-body">
+            <div class="mb-5">
+                <label class="form-label">Client</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-building"></i></span>
+                    <select class="form-control" name="client_id" required><?= $clientOptions() ?></select>
+                </div>
+                <div class="form-text">Moving a number to another client doesn't move its past faxes.</div>
+            </div>
+            <div class="mb-5">
+                <label class="form-label">Label <span class="fg-secondary small">(optional)</span></label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-tag"></i></span>
+                    <input class="form-control" name="number_label" maxlength="100">
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save</button>
+            <?php if (severalFaxProviders()): ?>
+                <div class="mb-5">
+                    <label class="form-label" for="editProvider">Fax provider</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-cloud"></i></span>
+                        <select class="form-control" name="provider" id="editProvider"><?= $providerOptions() ?></select>
+                    </div>
+                    <div class="form-text">Change it once the number has moved there. New faxes are sent through it; past ones stay as they are.</div>
+                </div>
+            <?php endif; ?>
+            <div class="form-field">
+                <div class="switch"><input type="checkbox" role="switch" switch name="number_has_machine" value="1" id="editHasMachine"></div>
+                <label for="editHasMachine">A fax machine is connected to this number</label>
+                <div class="form-text mt-0">Through a fax ATA. On: you and the office are told when it stops printing, and they see fax machine help.
+                    Off: they only use the portal.</div>
             </div>
-        </form>
-    </div>
-</div>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-outline theme-secondary" data-bs-dismiss="dialog">Cancel</button>
+            <button type="submit" class="btn btn-solid theme-primary">Save</button>
+        </div>
+    </form>
+</dialog>
 <?php // Admin only, so it lives here rather than in the shared app.js that anyone can load ?>
 <script>
 (function () {
@@ -413,7 +407,7 @@ $providerOptions = fn (): string => implode('', array_map(
             loaded = key;
             byValue = {};
             help.innerHTML = helpHtml;
-            help.classList.remove('text-danger');
+            help.classList.remove('fg-danger');
             form.querySelectorAll('[data-provider-name]').forEach(function (el) {
                 el.textContent = name;
             });
@@ -454,11 +448,11 @@ $providerOptions = fn (): string => implode('', array_map(
                     select.innerHTML = '<option value="manual"></option>';
                     select.options[0].textContent = 'Couldn\'t load numbers from ' + name;
                     help.textContent = err.message + ' You can still type the number.';
-                    help.classList.add('text-danger');
+                    help.classList.add('fg-danger');
                     showManual(true);
                 });
         };
-        addNumberModal.addEventListener('show.bs.modal', load);
+        addNumberModal.addEventListener('show.bs.dialog', load);
         if (provider) {
             provider.addEventListener('change', load);
         }

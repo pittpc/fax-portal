@@ -70,7 +70,7 @@ with sync_playwright() as p:
     # The hidden hand-off
     page.click(f'a[href="/admin/fax_debug.php?id={handoff}"]')
     page.wait_for_load_state()
-    check('hidden hand-off opens, and says why it is hidden', 'a fax machine hand-off, shown through its delivery record' in page.inner_text('.alert-secondary'))
+    check('hidden hand-off opens, and says why it is hidden', 'a fax machine hand-off, shown through its delivery record' in page.inner_text('.alert.theme-secondary'))
     check('no Back to the fax link for a hidden fax', page.locator('a:has-text("Back to the fax")').count() == 0)
     check('points to its delivery', f'delivery record: fax #{delivery}' in card(page, 'Related faxes').inner_text())
     check('raw hand-off detail visible', 'Submitted by Faxback ATA' in card(page, "Skyetel's record, live").inner_text())
@@ -89,7 +89,7 @@ with sync_playwright() as p:
     check('shows Skyetel moved on', 'Different from what' in live and 'delivered' in live, live[:300])
     page.click('button:has-text("Check with Skyetel now")')
     page.wait_for_load_state()
-    check('Check with Skyetel now updates it', 'Checked with Skyetel: updated' in page.inner_text('.alert-success') and sql(f"select fax_status from faxes where fax_id={portal}") == 'delivered')
+    check('Check with Skyetel now updates it', 'Checked with Skyetel: updated' in page.inner_text('.alert.theme-success') and sql(f"select fax_status from faxes where fax_id={portal}") == 'delivered')
     check('now matches', "Matches what's stored here" in card(page, "Skyetel's record, live").inner_text())
     check('check recorded in the timeline', 'fax_debug_recheck' in card(page, 'Timeline').inner_text())
 

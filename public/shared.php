@@ -86,24 +86,24 @@ if (!$part) {
 }
 ?>
 <div class="card shadow-sm share-card<?= $screen === 'open' ? ' is-open' : '' ?>" data-screen="<?= $screen ?>"<?= $until ? ' data-close-in="' . max(1, $until - time()) . '"' : '' ?>>
-    <div class="card-body p-4">
+    <div class="card-body p-7">
     <?php if ($screen === 'start' || $screen === 'unknown'): ?>
-        <h1 class="h4 mb-3"><i class="bi bi-link-45deg me-2"></i>Open a secure link</h1>
+        <h1 class="h4 mb-5"><i class="bi bi-link-45deg me-3"></i>Open a secure link</h1>
         <?php if ($screen === 'unknown'): ?>
-            <div class="alert alert-warning">This link isn't complete, or it was never right. Open it from the email again, or paste the whole link here. If that doesn't help, call the office that sent it to you.</div>
+            <div class="alert theme-warning">This link isn't complete, or it was never right. Open it from the email again, or paste the whole link here. If that doesn't help, call the office that sent it to you.</div>
         <?php endif; ?>
         <form method="post" action="/shared.php">
             <label class="form-label" for="shareCode">Paste the link, or the code from the email</label>
-            <div class="input-group mb-3">
+            <div class="input-group mb-5">
                 <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
                 <input class="form-control" id="shareCode" name="token" autocomplete="off" required>
             </div>
-            <button class="btn btn-primary w-100" type="submit">Continue</button>
+            <button class="btn btn-solid theme-primary w-100" type="submit">Continue</button>
         </form>
     <?php elseif ($screen === 'ask'): ?>
         <h1 class="h4 mb-1"><?= $office ?> sent you a document</h1>
-        <p class="text-body-secondary mb-3">You can open it until <?= e(linkTime($link['link_expires_at'])) ?>. <?= ($left = $link['link_max_views'] - $link['link_views']) == 1 ? 'It opens once more, so do this when you\'re ready to read it.' : $left . ' views left.' ?></p>
-        <?php if ($error): ?><div class="alert alert-danger py-2" role="alert"><?= e($error) ?></div><?php endif; ?>
+        <p class="fg-secondary mb-5">You can open it until <?= e(linkTime($link['link_expires_at'])) ?>. <?= ($left = $link['link_max_views'] - $link['link_views']) == 1 ? 'It opens once more, so do this when you\'re ready to read it.' : $left . ' views left.' ?></p>
+        <?php if ($error): ?><div class="alert theme-danger py-3" role="alert"><?= e($error) ?></div><?php endif; ?>
         <form method="post" action="/shared.php">
             <?= $step('open') ?>
             <?php if ($link['link_password_hash'] !== null): ?>
@@ -113,44 +113,44 @@ if (!$part) {
                     <input class="form-control" type="password" id="sharePassword" name="password" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" required>
                     <?= showPasswordButton('#sharePassword') ?>
                 </div>
-                <div class="form-text mb-3">Don't have it? Call <?= $call ?>. They'll check who you are, then read it to you.</div>
+                <div class="form-text mb-5">Don't have it? Call <?= $call ?>. They'll check who you are, then read it to you.</div>
             <?php endif; ?>
-            <div class="form-check mb-3">
-                <input class="form-check-input" type="checkbox" name="mine" value="1" id="shareMine" required<?= post('mine') === '1' ? ' checked' : '' ?>>
-                <label class="form-check-label" for="shareMine">This document is meant for me or my office</label>
+            <div class="form-field mb-5">
+                <input class="check" type="checkbox" name="mine" value="1" id="shareMine" required<?= post('mine') === '1' ? ' checked' : '' ?>>
+                <label for="shareMine">This document is meant for me or my office</label>
             </div>
-            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-file-earmark-lock me-1"></i>Open the document</button>
+            <button class="btn btn-solid theme-primary w-100" type="submit"><i class="bi bi-file-earmark-lock"></i>Open the document</button>
         </form>
-        <div class="border-top mt-4 pt-3 small">
+        <div class="border-top mt-7 pt-5 small">
             <strong>Got this by mistake?</strong> Please don't open it. Call <?= $call ?>, or let them know here:
             <?= $notMine('btn-sm px-0') ?>
         </div>
     <?php elseif ($screen === 'open'): ?>
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-5">
             <div>
                 <h1 class="h4 mb-1">Document from <?= $office ?></h1>
-                <div class="small text-body-secondary">Open here until <?= e(date('g:i A T', $until)) ?>. <?= ($left = $link['link_max_views'] - $link['link_views']) > 0 ? 'After that you can open it ' . ($left == 1 ? 'once more.' : $left . ' more times.') : 'That was the last view, so save it if you need it later.' ?></div>
+                <div class="small fg-secondary">Open here until <?= e(date('g:i A T', $until)) ?>. <?= ($left = $link['link_max_views'] - $link['link_views']) > 0 ? 'After that you can open it ' . ($left == 1 ? 'once more.' : $left . ' more times.') : 'That was the last view, so save it if you need it later.' ?></div>
             </div>
-            <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-primary" href="/shared.php?doc=<?= (int) $link['link_id'] ?>&amp;dl=1"><i class="bi bi-download me-1"></i>Download</a>
-                <a class="btn btn-outline-secondary" href="/shared.php?doc=<?= (int) $link['link_id'] ?>" target="_blank"><i class="bi bi-box-arrow-up-right me-1"></i>Open to print</a>
+            <div class="d-flex flex-wrap gap-3">
+                <a class="btn btn-solid theme-primary" href="/shared.php?doc=<?= (int) $link['link_id'] ?>&amp;dl=1"><i class="bi bi-download"></i>Download</a>
+                <a class="btn btn-outline theme-secondary" href="/shared.php?doc=<?= (int) $link['link_id'] ?>" target="_blank"><i class="bi bi-box-arrow-up-right"></i>Open to print</a>
             </div>
         </div>
         <?php if ($link['link_password_hash'] === null && !$link['link_called_at']): ?>
-            <div class="alert alert-info mt-3 mb-0"><i class="bi bi-telephone me-2"></i>Please call <?= $call ?> to confirm you received it.</div>
+            <div class="alert theme-info mt-5 mb-0"><i class="bi bi-telephone me-3"></i>Please call <?= $call ?> to confirm you received it.</div>
         <?php endif; ?>
-        <iframe class="fax-viewer mt-3 d-none d-md-block border" src="/shared.php?doc=<?= (int) $link['link_id'] ?>#view=FitH" title="Document" loading="lazy"></iframe>
-        <div class="small mt-3 d-flex flex-wrap align-items-center gap-2">
+        <iframe class="fax-viewer mt-5 d-none md:d-block border" src="/shared.php?doc=<?= (int) $link['link_id'] ?>#view=FitH" title="Document" loading="lazy"></iframe>
+        <div class="small mt-5 d-flex flex-wrap align-items-center gap-3">
             <span><strong>Not meant for you?</strong> Please delete any copy you saved, and call <?= $call ?> or let them know here:</span> <?= $notMine('btn-sm p-0') ?>
         </div>
     <?php elseif ($screen === 'thanks'): ?>
-        <h1 class="h4 mb-2"><i class="bi bi-check-circle me-2 text-success"></i>Thank you for telling us</h1>
+        <h1 class="h4 mb-3"><i class="bi bi-check-circle me-3 fg-success"></i>Thank you for telling us</h1>
         <p class="mb-0">The link is turned off, and <?= $office ?> will hear about it. Please delete the email, and anything you saved or printed.</p>
     <?php elseif ($screen === 'broken'): ?>
-        <h1 class="h4 mb-2">The document can't be opened right now</h1>
+        <h1 class="h4 mb-3">The document can't be opened right now</h1>
         <p class="mb-0">Please try again later, or call <?= $call ?>. This didn't use up a view.</p>
     <?php else: ?>
-        <h1 class="h4 mb-2">This link doesn't work any more</h1>
+        <h1 class="h4 mb-3">This link doesn't work any more</h1>
         <p class="mb-0"><?= ['expired' => 'It worked until ' . e(linkTime($link['link_expires_at'])) . '.', 'used' => 'It was opened as many times as it allows.',
             'locked' => 'It was locked after too many wrong passwords.'][linkState($link)] ?? 'It was turned off, or the document was removed.' ?>
             If you still need the document, call <?= $call ?>.</p>
@@ -162,8 +162,8 @@ if ($part) {
     exit;
 }
 ?>
-<noscript><div class="text-center small mt-3 share-note">Copy the code from the email and paste it above.</div></noscript>
-<div class="text-center small mt-3 share-note"><?= e(config('app_name')) ?> by <?= e(config('company_name')) ?></div>
+<noscript><div class="text-center small mt-5 share-note">Copy the code from the email and paste it above.</div></noscript>
+<div class="text-center small mt-5 share-note"><?= e(config('app_name')) ?> by <?= e(config('company_name')) ?></div>
 </div>
 <script src="<?= e(asset('shared.js')) ?>"></script>
 <?php

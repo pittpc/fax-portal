@@ -41,6 +41,7 @@ It works with [Skyetel](https://skyetel.com) fax numbers today. Other carriers c
 - A Linux server with PHP 8.1 or newer, MariaDB 10.5+ or MySQL 8+, and a domain name with SSL. HestiaCP, plain nginx and plain Apache all work.
 - `qpdf`, to put cover pages and documents together. LibreOffice is optional, for Word and Excel files.
 - A Skyetel account with an API key, and a fax number.
+- For the people who use it, an up-to-date browser. The portal is tested in Chrome, back to version 109 from early 2023, and an iPhone needs iOS 16.4 or newer. Secure links open in somewhat older ones too.
 
 It's a small PHP app: no framework, no Composer, no build step.
 

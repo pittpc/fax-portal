@@ -61,36 +61,36 @@ unset($_SESSION['totp_wrong']);
 authCardStart($codes ? 'Save your recovery codes' : 'Set up two-step sign-in');
 ?>
 <?php if ($codes): ?>
-    <p class="mb-2"><i class="bi bi-check-circle-fill text-success me-1"></i>Two-step sign-in is on.</p>
-    <p class="small text-body-secondary">If you lose your phone, each of these codes signs you in once. Keep them somewhere other than your phone. They aren't shown again.</p>
+    <p class="mb-3"><i class="bi bi-check-circle-fill fg-success me-1"></i>Two-step sign-in is on.</p>
+    <p class="small fg-secondary">If you lose your phone, each of these codes signs you in once. Keep them somewhere other than your phone. They aren't shown again.</p>
     <pre class="recovery-codes" id="recoveryCodes"><?= e(implode("\n", $codes)) ?></pre>
-    <div class="d-flex gap-2 mb-3">
-        <button class="btn btn-outline-secondary btn-sm flex-fill" type="button" data-copy="#recoveryCodes"><i class="bi bi-clipboard me-1"></i>Copy</button>
-        <button class="btn btn-outline-secondary btn-sm flex-fill" type="button" data-print><i class="bi bi-printer me-1"></i>Print</button>
+    <div class="d-flex gap-3 mb-5">
+        <button class="btn btn-outline theme-secondary btn-sm flex-fill" type="button" data-copy="#recoveryCodes"><i class="bi bi-clipboard"></i>Copy</button>
+        <button class="btn btn-outline theme-secondary btn-sm flex-fill" type="button" data-print><i class="bi bi-printer"></i>Print</button>
     </div>
     <form method="post" action="/two_step_setup.php">
         <?= csrfField() ?>
         <input type="hidden" name="next" value="<?= e($next) ?>">
         <input type="hidden" name="action" value="saved">
-        <button class="btn btn-primary w-100" type="submit">I've saved them</button>
+        <button class="btn btn-solid theme-primary w-100" type="submit">I've saved them</button>
     </form>
 <?php else: $secret = $_SESSION['totp_setup']; ?>
     <?php if ($required): ?>
-        <div class="alert alert-info small"><?= e(isAdmin($user) ? 'Two-step sign-in is required for ' . config('company_name') . ' admins.' : 'Your office\'s fax account now requires two-step sign-in.') ?>
+        <div class="alert theme-info small"><?= e(isAdmin($user) ? 'Two-step sign-in is required for ' . config('company_name') . ' admins.' : 'Your office\'s fax account now requires two-step sign-in.') ?>
             It takes about a minute to set up.</div>
     <?php endif; ?>
     <?php if ($offerPasskey): ?>
         <h2 class="h6"><i class="bi bi-fingerprint me-1"></i>Quickest: a passkey</h2>
-        <p class="small text-body-secondary">Sign in with this device's fingerprint, face or PIN, or your password manager. No codes to type, and no password.</p>
+        <p class="small fg-secondary">Sign in with this device's fingerprint, face or PIN, or your password manager. No codes to type, and no password.</p>
         <form method="post" data-passkey-add data-csrf="<?= e(csrfToken()) ?>" data-next="<?= e($next) ?>" data-address="<?= e(passkeySite()['origin']) ?>">
             <?= passkeyAddFields(true) ?>
-            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-fingerprint me-2"></i>Set up a passkey</button>
+            <button class="btn btn-solid theme-primary w-100" type="submit"><i class="bi bi-fingerprint"></i>Set up a passkey</button>
         </form>
         <div class="or-line"><span>or</span></div>
         <h2 class="h6"><i class="bi bi-phone me-1"></i>An app on your phone</h2>
         <script src="<?= e(asset('passkeys.js')) ?>" defer></script>
     <?php endif; ?>
-    <ol class="ps-3 mb-3 two-step-steps">
+    <ol class="ps-5 mb-5 two-step-steps">
         <li><strong>Get an authenticator app</strong> on your phone, such as Google Authenticator or Microsoft Authenticator. A password manager that does codes works too.</li>
         <li><strong>Scan this</strong> with the app:
             <div class="qr" id="qr" data-qr="<?= e(totpUri($secret, $user['user_email'])) ?>" role="img" aria-label="QR code for your authenticator app"></div>
@@ -103,10 +103,10 @@ authCardStart($codes ? 'Save your recovery codes' : 'Set up two-step sign-in');
         <?= csrfField() ?>
         <input type="hidden" name="next" value="<?= e($next) ?>">
         <input type="hidden" name="action" value="verify">
-        <div class="mb-3"><?= codeBoxes(!$offerPasskey, $wrong) ?></div>
-        <button class="btn btn-<?= $offerPasskey ? 'outline-primary' : 'primary' ?> w-100" type="submit">Turn on</button>
+        <div class="mb-5"><?= codeBoxes(!$offerPasskey, $wrong) ?></div>
+        <button class="btn btn-<?= $offerPasskey ? 'outline' : 'solid' ?> theme-primary w-100" type="submit">Turn on</button>
     </form>
-    <div class="text-center mt-3 small">
+    <div class="text-center mt-5 small">
         <?php if ($required): ?>
             <form method="post" action="/logout.php"><?= csrfField() ?><button class="btn btn-link btn-sm p-0" type="submit">Sign out</button></form>
         <?php else: ?>

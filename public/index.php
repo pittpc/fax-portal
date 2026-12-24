@@ -171,7 +171,7 @@ function changeNote(int $now, int $prev): string
 /** A headline number that opens the list behind it. $tone: '', 'accent' or 'critical' */
 function statTile(string $label, string $icon, int $value, string $sub, string $href, string $tone = ''): string
 {
-    return '<div class="col-6 col-xl-3"><a class="card stat-tile h-100 text-reset text-decoration-none' . ($tone ? ' stat-' . $tone : '') . '" href="' . e($href) . '">'
+    return '<div class="col-6 lg:col-3"><a class="card stat-tile h-100 fg-reset text-decoration-none' . ($tone ? ' stat-' . $tone : '') . '" href="' . e($href) . '">'
         . '<div class="card-body">'
         . '<div class="stat-label"><i class="bi ' . $icon . ' me-1"></i>' . e($label) . '</div>'
         . '<div class="stat-value">' . number_format($value) . '</div>'
@@ -238,8 +238,8 @@ function activityChart(array $days): string
     foreach (array_reverse($days, true) as $date => $d) {
         $rows .= '<tr><td>' . e(date('D, M j', strtotime($date))) . '</td><td class="text-end">' . $d['in'] . '</td><td class="text-end">' . $d['out'] . '</td></tr>';
     }
-    $html .= '<details class="act-table mt-3"><summary>Show as a table</summary>'
-        . '<table class="table table-sm mt-2 mb-0"><thead><tr><th>Day</th><th class="text-end">Received</th><th class="text-end">Sent</th></tr></thead>'
+    $html .= '<details class="act-table mt-5"><summary>Show as a table</summary>'
+        . '<table class="table table-sm mt-3 mb-0"><thead><tr><th>Day</th><th class="text-end">Received</th><th class="text-end">Sent</th></tr></thead>'
         . '<tbody>' . $rows . '</tbody><tfoot><tr><th>Total</th><th class="text-end">' . $totalIn . '</th><th class="text-end">' . $totalOut . '</th></tr></tfoot></table></details>';
     return $html;
 }
@@ -257,25 +257,25 @@ function faxRow(array $f, bool $showClient = false, bool $showType = false): str
         $detail = implode(' · ', array_filter([$f['client_name'], $detail]));
     }
     $type = $showType
-        ? '<i class="bi bi-' . ($in ? 'box-arrow-in-down text-primary' : 'box-arrow-up text-success') . ' me-2" title="' . ($in ? 'Received' : 'Sent') . '"></i>'
+        ? '<i class="bi bi-' . ($in ? 'box-arrow-in-down fg-primary' : 'box-arrow-up fg-success') . ' me-3" title="' . ($in ? 'Received' : 'Sent') . '"></i>'
         : '';
     return '<tr class="' . ($unread ? 'fw-semibold' : '') . '" data-href="' . e($href) . '">'
-        . '<td class="ps-3">' . $type . ($unread ? '<span class="unread-dot me-2"></span>' : '')
-        . '<a class="text-reset text-decoration-none" href="' . e($href) . '">' . e(formatPhone($in ? $f['fax_from'] : $f['fax_to'])) . '</a>'
-        . ($detail !== '' ? '<div class="small text-body-secondary text-truncate fax-sub fw-normal">' . e($detail) . '</div>' : '')
+        . '<td class="ps-5">' . $type . ($unread ? '<span class="unread-dot me-3"></span>' : '')
+        . '<a class="fg-reset text-decoration-none" href="' . e($href) . '">' . e(formatPhone($in ? $f['fax_from'] : $f['fax_to'])) . '</a>'
+        . ($detail !== '' ? '<div class="small fg-secondary text-truncate fax-sub fw-normal">' . e($detail) . '</div>' : '')
         . '</td>'
         . '<td>' . faxStatusBadge($f, $unread) . '</td>'
-        . '<td class="text-end text-nowrap small text-body-secondary pe-3" title="' . e(fmtDate($f['fax_time'])) . '">' . e(fmtDateShort($f['fax_time'])) . '</td>'
+        . '<td class="text-end text-nowrap small fg-secondary pe-5" title="' . e(fmtDate($f['fax_time'])) . '">' . e(fmtDateShort($f['fax_time'])) . '</td>'
         . '</tr>';
 }
 
 function faxRowsCard(string $title, string $icon, array $faxes, string $allHref, string $empty, bool $showClient = false, bool $showType = false): string
 {
     $html = '<div class="card h-100"><div class="card-header d-flex justify-content-between align-items-center">'
-        . '<span class="fw-semibold"><i class="bi ' . $icon . ' me-2"></i>' . e($title) . '</span>'
+        . '<span class="fw-semibold"><i class="bi ' . $icon . ' me-3"></i>' . e($title) . '</span>'
         . '<a class="small" href="' . e($allHref) . '">View all</a></div>';
     if (!$faxes) {
-        return $html . '<div class="card-body text-center text-body-secondary py-4">' . e($empty) . '</div></div>';
+        return $html . '<div class="card-body text-center fg-secondary py-7">' . e($empty) . '</div></div>';
     }
     $html .= '<div class="table-responsive"><table class="table table-hover align-middle mb-0 fax-table dash-table"><tbody>';
     foreach ($faxes as $f) {
@@ -290,8 +290,8 @@ $hour = (int) date('G');
 $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
 $firstName = explode(' ', trim((string) $user['user_name']))[0];
 
-$chartCard = '<div class="card h-100"><div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">'
-    . '<span class="fw-semibold"><i class="bi bi-bar-chart me-2"></i>Faxes per day, last 30 days</span>'
+$chartCard = '<div class="card h-100"><div class="card-header d-flex flex-wrap gap-3 justify-content-between align-items-center">'
+    . '<span class="fw-semibold"><i class="bi bi-bar-chart me-3"></i>Faxes per day, last 30 days</span>'
     . '<span class="act-legend small"><span class="act-key"><i class="act-swatch act-in"></i>Received</span><span class="act-key"><i class="act-swatch act-out"></i>Sent</span></span>'
     . '</div><div class="card-body">' . activityChart($days) . '</div></div>';
 
@@ -305,20 +305,20 @@ $failedTile = statTile(
 
 pageHeader('Dashboard', 'dashboard');
 ?>
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-5">
     <div>
         <h1 class="h3 mb-1"><?= e($greeting . ', ' . $firstName) ?></h1>
-        <div class="text-body-secondary small">
+        <div class="fg-secondary small">
             <?= e(($admin ? config('company_name') . ' global admin' : $user['client_name']) . ' · ' . date('l, F j')) ?>
         </div>
     </div>
 </div>
 <?php if ((int) $waiting['n']): ?>
-    <p class="small mb-3"><i class="bi bi-clock me-1"></i><a href="/inbox.php?box=sent&amp;status=waiting"><?= plural((int) $waiting['n'], 'fax is', 'faxes are') ?> scheduled</a><?= (int) $waiting['n'] === 1 ? ' to go out ' : ', the next one ' ?><?= e(sendAtText($waiting['next'])) ?>.</p>
+    <p class="small mb-5"><i class="bi bi-clock me-1"></i><a href="/inbox.php?box=sent&amp;status=waiting"><?= plural((int) $waiting['n'], 'fax is', 'faxes are') ?> scheduled</a><?= (int) $waiting['n'] === 1 ? ' to go out ' : ', the next one ' ?><?= e(sendAtText($waiting['next'])) ?>.</p>
 <?php endif; ?>
 <?php foreach ($admin ? [] : $notPrinting as $np): ?>
-    <div class="alert alert-warning d-flex gap-3 align-items-start">
-        <i class="bi bi-printer fs-4 lh-1"></i>
+    <div class="alert theme-warning d-flex gap-5 align-items-start">
+        <i class="bi bi-printer fs-xl lh-1"></i>
         <div>
             <strong>Your fax machine<?= count($numbers) > 1 ? ' on ' . e(numberText($np)) : '' ?> isn't printing incoming faxes.</strong>
             <?= (int) $np['n'] === 1 ? 'A fax that came in' : (int) $np['n'] . ' faxes that came in' ?> <?= e(whenText($np['since'])) ?> or later couldn't be passed on to it.
@@ -329,8 +329,8 @@ pageHeader('Dashboard', 'dashboard');
     </div>
 <?php endforeach; ?>
 <?php if (!$admin && $unsent): ?>
-    <div class="alert alert-danger d-flex gap-3 align-items-start">
-        <i class="bi bi-printer fs-4 lh-1"></i>
+    <div class="alert theme-danger d-flex gap-5 align-items-start">
+        <i class="bi bi-printer fs-xl lh-1"></i>
         <div>
             <?php if (count($unsent) === 1): ?>
                 <strong>A fax from your fax machine wasn't sent.</strong>
@@ -346,8 +346,8 @@ pageHeader('Dashboard', 'dashboard');
     </div>
 <?php endif; ?>
 <?php if (!$admin && $quota && $quota['percent'] >= 80): ?>
-    <div class="alert alert-<?= $quota['percent'] >= 100 ? 'danger' : 'warning' ?> d-flex gap-3 align-items-start">
-        <i class="bi bi-speedometer2 fs-4 lh-1"></i>
+    <div class="alert theme-<?= $quota['percent'] >= 100 ? 'danger' : 'warning' ?> d-flex gap-5 align-items-start">
+        <i class="bi bi-speedometer2 fs-xl lh-1"></i>
         <div>
             <?php if ($quota['percent'] >= 100): ?>
                 <strong>Your office has used all <?= e(quotaAmount($quota, $quota['limit'])) ?> of its faxing for this month.</strong>
@@ -361,10 +361,10 @@ pageHeader('Dashboard', 'dashboard');
     </div>
 <?php endif; ?>
 <?php if (!$admin && retentionDays($user['user_client_id'])): ?>
-    <p class="small text-body-secondary mb-3"><i class="bi bi-clock-history me-1"></i><?= e(retentionNotice($user['user_client_id'])) ?></p>
+    <p class="small fg-secondary mb-5"><i class="bi bi-clock-history me-1"></i><?= e(retentionNotice($user['user_client_id'])) ?></p>
 <?php endif; ?>
 
-<div class="row g-3 mb-3">
+<div class="row g-5 mb-5">
     <?php if ($admin): ?>
         <?= statTile('Received', 'bi-inbox', $t['in_now'], 'Last 30 days · ' . $receivedSub, '/inbox.php?date=30d') ?>
         <?= statTile('Sent', 'bi-send', $t['out_now'], 'Last 30 days · ' . $sentSub, '/inbox.php?box=sent&date=30d') ?>
@@ -379,24 +379,24 @@ pageHeader('Dashboard', 'dashboard');
 </div>
 
 <?php if ($admin): ?>
-    <div class="row g-3 mb-3">
-        <div class="col-lg-8"><?= $chartCard ?></div>
-        <div class="col-lg-4">
+    <div class="row g-5 mb-5">
+        <div class="lg:col-8"><?= $chartCard ?></div>
+        <div class="lg:col-4">
             <div class="card h-100">
-                <div class="card-header fw-semibold"><i class="bi bi-bell me-2"></i>Needs attention</div>
+                <div class="card-header fw-semibold"><i class="bi bi-bell me-3"></i>Needs attention</div>
                 <?php if ($attention): ?>
                     <ul class="list-group list-group-flush">
                         <?php foreach ($attention as [$tone, $icon, $text, $href, $linkText]): ?>
-                            <li class="list-group-item d-flex gap-2 align-items-start">
-                                <i class="bi <?= e($icon) ?> text-<?= e($tone) ?> mt-1"></i>
+                            <li class="list-group-item d-flex gap-3 align-items-start">
+                                <i class="bi <?= e($icon) ?> fg-<?= e($tone) ?> mt-1"></i>
                                 <div class="flex-grow-1 small"><?= e($text) ?></div>
                                 <a class="small text-nowrap" href="<?= e($href) ?>"><?= e($linkText) ?></a>
                             </li>
                         <?php endforeach; ?>
                     </ul>
                 <?php else: ?>
-                    <div class="card-body d-flex gap-2 align-items-start">
-                        <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                    <div class="card-body d-flex gap-3 align-items-start">
+                        <i class="bi bi-check-circle-fill fg-success mt-1"></i>
                         <div class="small">Nothing needs attention. <?= e($providerNames) ?> was checked for faxes <?= e(timeAgo($lastRun)) ?>.</div>
                     </div>
                 <?php endif; ?>
@@ -404,13 +404,13 @@ pageHeader('Dashboard', 'dashboard');
         </div>
     </div>
 
-    <div class="row g-3">
-        <div class="col-lg-5">
+    <div class="row g-5">
+        <div class="lg:col-5">
             <div class="card h-100">
-                <div class="card-header fw-semibold"><i class="bi bi-trophy me-2"></i>Busiest clients, last 30 days</div>
+                <div class="card-header fw-semibold"><i class="bi bi-trophy me-3"></i>Busiest clients, last 30 days</div>
                 <div class="card-body">
                     <?php if (!$busiest): ?>
-                        <div class="text-center text-body-secondary py-3">No faxes in the last 30 days</div>
+                        <div class="text-center fg-secondary py-5">No faxes in the last 30 days</div>
                     <?php else:
                         $most = (int) $busiest[0]['n'];
                         foreach ($busiest as $b): ?>
@@ -426,18 +426,18 @@ pageHeader('Dashboard', 'dashboard');
                 </div>
             </div>
         </div>
-        <div class="col-lg-7">
+        <div class="lg:col-7">
             <?= faxRowsCard('Latest faxes', 'bi-clock', $recent, '/inbox.php?box=all', 'No faxes yet', true, true) ?>
         </div>
     </div>
 <?php else: ?>
-    <div class="row g-3 mb-3">
-        <div class="col-lg-8"><?= $chartCard ?></div>
-        <div class="col-lg-4">
+    <div class="row g-5 mb-5">
+        <div class="lg:col-8"><?= $chartCard ?></div>
+        <div class="lg:col-4">
             <div class="card h-100">
-                <div class="card-header fw-semibold"><i class="bi bi-printer me-2"></i>Your fax <?= count($numbers) === 1 ? 'number' : 'numbers' ?></div>
+                <div class="card-header fw-semibold"><i class="bi bi-printer me-3"></i>Your fax <?= count($numbers) === 1 ? 'number' : 'numbers' ?></div>
                 <?php if (!$numbers): ?>
-                    <div class="card-body small text-body-secondary">
+                    <div class="card-body small fg-secondary">
                         No fax numbers are set up for you yet.
                         <?php if (config('support_email')): ?>
                             Ask <a href="mailto:<?= e(config('support_email')) ?>"><?= e(config('support_email')) ?></a>.
@@ -447,12 +447,12 @@ pageHeader('Dashboard', 'dashboard');
                     <ul class="list-group list-group-flush">
                         <?php foreach ($numbers as $n): ?>
                             <li class="list-group-item">
-                                <div class="d-flex justify-content-between align-items-baseline gap-2">
+                                <div class="d-flex justify-content-between align-items-baseline gap-3">
                                     <span class="fw-semibold"><?= e(formatPhone($n['number_digits'])) ?></span>
-                                    <span class="small text-body-secondary text-nowrap"><?= e(plural($perNumber[(int) $n['number_id']] ?? 0, 'fax', 'faxes')) ?> in 30 days</span>
+                                    <span class="small fg-secondary text-nowrap"><?= e(plural($perNumber[(int) $n['number_id']] ?? 0, 'fax', 'faxes')) ?> in 30 days</span>
                                 </div>
                                 <?php if ($n['number_label']): ?>
-                                    <div class="small text-body-secondary"><?= e($n['number_label']) ?></div>
+                                    <div class="small fg-secondary"><?= e($n['number_label']) ?></div>
                                 <?php endif; ?>
                             </li>
                         <?php endforeach; ?>
@@ -464,16 +464,16 @@ pageHeader('Dashboard', 'dashboard');
                         </div>
                     <?php endif; ?>
                     <div class="card-footer bg-transparent">
-                        <a class="btn btn-primary btn-sm" href="/send.php"><i class="bi bi-plus-lg me-1"></i>Send a fax</a>
+                        <a class="btn btn-solid theme-primary btn-sm" href="/send.php"><i class="bi bi-plus-lg"></i>Send a fax</a>
                     </div>
                 <?php endif; ?>
             </div>
         </div>
     </div>
 
-    <div class="row g-3">
-        <div class="col-lg-6"><?= faxRowsCard('Latest received', 'bi-inbox', $recentIn, '/inbox.php', 'No faxes received yet') ?></div>
-        <div class="col-lg-6"><?= faxRowsCard('Latest sent', 'bi-send', $recentOut, '/inbox.php?box=sent', 'No faxes sent yet') ?></div>
+    <div class="row g-5">
+        <div class="lg:col-6"><?= faxRowsCard('Latest received', 'bi-inbox', $recentIn, '/inbox.php', 'No faxes received yet') ?></div>
+        <div class="lg:col-6"><?= faxRowsCard('Latest sent', 'bi-send', $recentOut, '/inbox.php?box=sent', 'No faxes sent yet') ?></div>
     </div>
 <?php endif; ?>
 <?php

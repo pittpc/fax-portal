@@ -112,10 +112,10 @@ function checkQuota(int $clientId, int $pages, int $faxes = 1, ?string $when = n
 function quotaBar(array $quota, bool $small = false): string
 {
     $tone = $quota['percent'] >= 100 ? 'danger' : ($quota['percent'] >= 80 ? 'warning' : 'primary');
-    return '<div class="quota' . ($small ? ' quota-small' : '') . '"><div class="d-flex justify-content-between gap-2 small"><span>'
-        . number_format($quota['used']) . ' of ' . e(quotaAmount($quota, $quota['limit'])) . '</span><span class="text-body-secondary">' . $quota['percent'] . '%</span></div>'
+    return '<div class="quota' . ($small ? ' quota-small' : '') . '"><div class="d-flex justify-content-between gap-3 small"><span>'
+        . number_format($quota['used']) . ' of ' . e(quotaAmount($quota, $quota['limit'])) . '</span><span class="fg-secondary">' . $quota['percent'] . '%</span></div>'
         . '<div class="progress" role="progressbar" aria-valuenow="' . min(100, $quota['percent']) . '" aria-valuemin="0" aria-valuemax="100" aria-label="Faxing used this month">'
-        . '<div class="progress-bar bg-' . $tone . '" style="width:' . min(100, $quota['percent']) . '%"></div></div></div>';
+        . '<div class="progress-bar theme-' . $tone . '" style="width:' . min(100, $quota['percent']) . '%"></div></div></div>';
 }
 
 /** Emails the global admins and the client's admins when a quota reaches 80% and 100%, once each a month. Returns what to log. */

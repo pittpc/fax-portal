@@ -34,7 +34,7 @@ $sections = [
     'failed' => [
         'bi-x-octagon', 'A fax says Failed',
         '<p>Open the fax: the box at the top says what happened and what to do. The most common reasons:</p>'
-        . '<div class="table-responsive"><table class="table table-sm mb-3"><tbody>'
+        . '<div class="table-responsive"><table class="table table-sm mb-5"><tbody>'
         . '<tr><th class="text-nowrap">The line was busy</th><td>Wait a few minutes and send it again.</td></tr>'
         . '<tr><th class="text-nowrap">No fax machine answered</th><td>The number may be their phone line, not their fax. Call it from a phone: a fax line answers with high-pitched tones.</td></tr>'
         . '<tr><th class="text-nowrap">Not in service</th><td>Check the fax number with the recipient, then use <strong>Forward</strong> to send the same pages to the right number.</td></tr>'
@@ -149,26 +149,26 @@ if (!$hasMachine) {
 pageHeader('Help with faxes', 'help');
 ?>
 <h1 class="h3 mb-1">Help with faxes</h1>
-<p class="text-body-secondary mb-4">What to do when a fax doesn't go as planned.</p>
+<p class="fg-secondary mb-7">What to do when a fax doesn't go as planned.</p>
 
-<div class="row g-4">
-    <div class="col-lg-3">
+<div class="row g-7">
+    <div class="lg:col-3">
         <nav class="list-group help-nav">
             <?php foreach ($sections as $id => [$icon, $title]): ?>
-                <a class="list-group-item list-group-item-action" href="#<?= e($id) ?>"><i class="bi <?= e($icon) ?> me-2"></i><?= e($title) ?></a>
+                <a class="list-group-item list-group-item-action" href="#<?= e($id) ?>"><i class="bi <?= e($icon) ?> me-3"></i><?= e($title) ?></a>
             <?php endforeach; ?>
         </nav>
     </div>
-    <div class="col-lg-9">
+    <div class="lg:col-9">
         <?php foreach ($sections as $id => [$icon, $title, $intro, $steps]): ?>
-            <section class="card mb-3 help-section" id="<?= e($id) ?>">
-                <div class="card-header fw-semibold"><i class="bi <?= e($icon) ?> me-2"></i><?= e($title) ?></div>
+            <section class="card mb-5 help-section" id="<?= e($id) ?>">
+                <div class="card-header fw-semibold"><i class="bi <?= e($icon) ?> me-3"></i><?= e($title) ?></div>
                 <div class="card-body">
                     <?= $intro ?>
                     <?php if ($steps): ?>
-                        <ol class="mb-0 ps-3">
+                        <ol class="mb-0 ps-5">
                             <?php foreach ($steps as $s): ?>
-                                <li class="mb-2"><?= str_contains($s, '<a ') ? preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $s) : helpText($s) ?></li>
+                                <li class="mb-3"><?= str_contains($s, '<a ') ? preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $s) : helpText($s) ?></li>
                             <?php endforeach; ?>
                         </ol>
                     <?php endif; ?>
@@ -176,8 +176,8 @@ pageHeader('Help with faxes', 'help');
             </section>
         <?php endforeach; ?>
         <div class="card">
-            <div class="card-body d-flex gap-3 align-items-start">
-                <i class="bi bi-life-preserver fs-4 lh-1 text-body-secondary"></i>
+            <div class="card-body d-flex gap-5 align-items-start">
+                <i class="bi bi-life-preserver fs-xl lh-1 fg-secondary"></i>
                 <div>
                     <div class="fw-semibold">Still stuck?</div>
                     <?= e(ucfirst(supportContact())) ?>. Have the fax number and the time of the fax handy.
@@ -185,7 +185,7 @@ pageHeader('Help with faxes', 'help');
             </div>
         </div>
         <?php if (config('source_url')): ?>
-            <p class="small text-body-secondary mt-3 mb-0">This portal is open source software. <a href="<?= e(config('source_url')) ?>" target="_blank" rel="noopener noreferrer">Get its source code</a>.</p>
+            <p class="small fg-secondary mt-5 mb-0">This portal is open source software. <a href="<?= e(config('source_url')) ?>" target="_blank" rel="noopener noreferrer">Get its source code</a>.</p>
         <?php endif; ?>
     </div>
 </div>

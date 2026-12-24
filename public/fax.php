@@ -11,7 +11,7 @@ $fax = findFaxForUser($user, (int) (get('id') ?: post('id')));
 if (!$fax) {
     http_response_code(404);
     pageHeader('Fax not found');
-    echo '<div class="alert alert-warning">That fax doesn\'t exist, was deleted, or isn\'t one you can see. <a href="/inbox.php">Back to your faxes</a></div>';
+    echo '<div class="alert theme-warning">That fax doesn\'t exist, was deleted, or isn\'t one you can see. <a href="/inbox.php">Back to your faxes</a></div>';
     pageFooter();
     exit;
 }
@@ -157,9 +157,9 @@ $noteBy = !empty($fax['fax_note_by_user_id']) ? val('SELECT user_name FROM users
 // Saving the other side as a contact, when it's a real number that isn't one yet
 $canSaveContact = $fax['fax_client_id'] && empty($fax['contact_id']) && isNanp($otherNumber) && schemaAtLeast(7);
 $saveContactLink = $canSaveContact
-    ? '<div><button class="btn btn-link btn-sm p-0" type="button" data-bs-toggle="modal" data-bs-target="#contactModal" data-title="Save to contacts" data-fill="'
+    ? '<div><button class="btn btn-link btn-sm p-0" type="button" data-bs-toggle="dialog" data-bs-target="#contactModal" data-title="Save to contacts" data-fill="'
         . e(json_encode(['contact_fax' => formatPhone($otherNumber), 'contact_name' => $incoming ? '' : (string) $fax['fax_recipient_name'], 'client_id' => $fax['fax_client_id']]))
-        . '"><i class="bi bi-person-plus me-1"></i>Save to contacts</button></div>'
+        . '"><i class="bi bi-person-plus"></i>Save to contacts</button></div>'
     : '';
 // Sharing it with a link: when there's a document, and the client allows it
 $client = $fax['fax_client_id'] ? one('SELECT * FROM clients WHERE client_id = ?', [$fax['fax_client_id']]) : null;
@@ -170,123 +170,115 @@ pageHeader($title, $box === 'junk' ? 'received' : $box);
 echo linkBoxes();
 ?>
 <?php if ($fax['fax_junk']): ?>
-    <div class="alert alert-secondary d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span><i class="bi bi-slash-circle me-2"></i>This is in Junk because <?= e(formatPhone($fax['fax_from'])) ?> is blocked.</span>
+    <div class="alert theme-secondary d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <span><i class="bi bi-slash-circle me-3"></i>This is in Junk because <?= e(formatPhone($fax['fax_from'])) ?> is blocked.</span>
         <form method="post" action="/fax.php">
             <?= csrfField() ?>
             <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
             <input type="hidden" name="action" value="not_junk">
-            <button class="btn btn-sm btn-secondary" type="submit">Not junk</button>
+            <button class="btn btn-sm btn-solid theme-secondary" type="submit">Not junk</button>
         </form>
     </div>
 <?php endif; ?>
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-5">
     <div>
         <a class="small text-decoration-none" href="<?= e($back) ?>"><i class="bi bi-arrow-left"></i> Back</a>
         <h1 class="h3 mb-0"><?= e($title) ?></h1>
-        <?php if (faxOtherName($fax)): ?><div class="text-body-secondary"><?= e(faxOtherName($fax)) ?></div><?php endif; ?>
+        <?php if (faxOtherName($fax)): ?><div class="fg-secondary"><?= e(faxOtherName($fax)) ?></div><?php endif; ?>
     </div>
-    <div class="d-flex flex-wrap gap-2">
+    <div class="d-flex flex-wrap gap-3">
         <?php if ($incoming && $fax['fax_client_id'] && isNanp(normalizeNumber($fax['fax_from']))): ?>
-            <a class="btn btn-outline-secondary" href="<?= e(url('send.php', array_filter(['to' => $fax['fax_from'], 'to_name' => $fax['contact_name'], 'from' => (int) $fax['fax_number_id']]))) ?>"><i class="bi bi-reply me-1"></i>Reply</a>
+            <a class="btn btn-outline theme-secondary" href="<?= e(url('send.php', array_filter(['to' => $fax['fax_from'], 'to_name' => $fax['contact_name'], 'from' => (int) $fax['fax_number_id']]))) ?>"><i class="bi bi-reply"></i>Reply</a>
         <?php endif; ?>
         <?php if ($path): ?>
-            <a class="btn btn-outline-secondary" href="/file.php?id=<?= (int) $fax['fax_id'] ?>&dl=1"><i class="bi bi-download me-1"></i>Download</a>
-            <a class="btn btn-outline-secondary" href="/file.php?id=<?= (int) $fax['fax_id'] ?>&amp;print=1" target="_blank"><i class="bi bi-printer me-1"></i>Open to print</a>
+            <a class="btn btn-outline theme-secondary" href="/file.php?id=<?= (int) $fax['fax_id'] ?>&dl=1"><i class="bi bi-download"></i>Download</a>
+            <a class="btn btn-outline theme-secondary" href="/file.php?id=<?= (int) $fax['fax_id'] ?>&amp;print=1" target="_blank"><i class="bi bi-printer"></i>Open to print</a>
             <?php if ($fax['fax_client_id']): ?>
-                <a class="btn btn-outline-secondary" href="/send.php?forward=<?= (int) $fax['fax_id'] ?>&amp;from=<?= (int) $fax['fax_number_id'] ?>"><i class="bi bi-forward me-1"></i>Forward</a>
+                <a class="btn btn-outline theme-secondary" href="/send.php?forward=<?= (int) $fax['fax_id'] ?>&amp;from=<?= (int) $fax['fax_number_id'] ?>"><i class="bi bi-forward"></i>Forward</a>
             <?php endif; ?>
         <?php endif; ?>
         <?php if ($canShare): ?>
-            <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#linkModal" data-fill="{}"><i class="bi bi-link-45deg me-1"></i>Secure link</button>
+            <button class="btn btn-outline theme-secondary" type="button" data-bs-toggle="dialog" data-bs-target="#linkModal" data-fill="{}"><i class="bi bi-link-45deg"></i>Secure link</button>
         <?php endif; ?>
         <?php if (canConfirmFax($fax)): ?>
-            <a class="btn btn-outline-secondary" href="/confirmation.php?id=<?= (int) $fax['fax_id'] ?>" target="_blank"><i class="bi bi-patch-<?= $fax['fax_status'] === 'delivered' ? 'check' : 'exclamation' ?> me-1"></i>Confirmation</a>
+            <a class="btn btn-outline theme-secondary" href="/confirmation.php?id=<?= (int) $fax['fax_id'] ?>" target="_blank"><i class="bi bi-patch-<?= $fax['fax_status'] === 'delivered' ? 'check' : 'exclamation' ?>"></i>Confirmation</a>
         <?php endif; ?>
         <?php if (!$incoming && $fax['fax_client_id'] && !$resendBlocker): ?>
             <form method="post" action="/fax.php" class="d-inline" data-confirm="Send this fax to <?= e(formatPhone($fax['fax_to'])) ?> again?">
                 <?= csrfField() ?>
                 <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
                 <input type="hidden" name="action" value="resend">
-                <button class="btn btn-<?= $fax['fax_status'] === 'failed' ? 'primary' : 'outline-secondary' ?>" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Send again</button>
+                <button class="btn btn-<?= $fax['fax_status'] === 'failed' ? 'solid theme-primary' : 'outline theme-secondary' ?>" type="submit"><i class="bi bi-arrow-repeat"></i>Send again</button>
             </form>
         <?php elseif (!$incoming && $fax['fax_client_id']): ?>
 <?php // Disabled buttons don't show tooltips, so the wrapper carries it ?>
             <span class="d-inline-block" tabindex="0" data-bs-toggle="tooltip" data-bs-title="<?= e($resendBlocker) ?>">
-                <button class="btn btn-outline-secondary" type="button" disabled><i class="bi bi-arrow-repeat me-1"></i>Send again</button>
+                <button class="btn btn-outline theme-secondary" type="button" disabled><i class="bi bi-arrow-repeat"></i>Send again</button>
             </span>
         <?php endif; ?>
-        <div class="dropdown">
-            <button class="btn btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-label="More"><i class="bi bi-three-dots"></i></button>
-            <ul class="dropdown-menu dropdown-menu-end">
+        <div>
+            <button class="btn btn-outline theme-secondary" type="button" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-label="More"><i class="bi bi-three-dots"></i></button>
+            <div class="menu">
                 <?php if ($incoming && $fax['fax_read_at'] && !$admin): ?>
-                    <li>
-                        <form method="post" action="/fax.php">
-                            <?= csrfField() ?>
-                            <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
-                            <input type="hidden" name="action" value="unread">
-                            <button class="dropdown-item" type="submit"><i class="bi bi-envelope me-2"></i>Mark as unread</button>
-                        </form>
-                    </li>
-                <?php endif; ?>
-                <?php if ($admin || isClientAdmin($user)): ?>
-                    <li><a class="dropdown-item" href="<?= $admin ? '/admin/audit.php' : '/activity.php' ?>?fax=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-journal-text me-2"></i>Who opened it</a></li>
-                <?php endif; ?>
-                <?php if ($admin): ?>
-                    <li><a class="dropdown-item" href="/admin/fax_debug.php?id=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-bug me-2"></i>Debug view</a></li>
-                <?php endif; ?>
-                <?php if (canBlockSender($fax) && !$fax['fax_junk']): ?>
-                    <li>
-                        <form method="post" action="/fax.php" data-confirm="Block <?= e(formatPhone($fax['fax_from'])) ?><?= $fax['contact_name'] ? ' (' . e($fax['contact_name']) . ', one of your contacts)' : '' ?> for <?= $admin ? e($fax['client_name']) : 'your whole office' ?>? All of its faxes move to Junk, and new ones go there without an email. You can undo this.">
-                            <?= csrfField() ?>
-                            <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
-                            <input type="hidden" name="action" value="junk">
-                            <button class="dropdown-item" type="submit"><i class="bi bi-slash-circle me-2"></i>Block sender</button>
-                        </form>
-                    </li>
-                    <?php if ($admin): ?>
-                        <li>
-                            <form method="post" action="/fax.php" data-confirm="Block <?= e(formatPhone($fax['fax_from'])) ?> for every client? Its faxes move to Junk everywhere. A client can still take it out of their own.">
-                                <?= csrfField() ?>
-                                <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
-                                <input type="hidden" name="action" value="junk_everywhere">
-                                <button class="dropdown-item" type="submit"><i class="bi bi-slash-circle-fill me-2"></i>Block for every client</button>
-                            </form>
-                        </li>
-                    <?php endif; ?>
-                <?php endif; ?>
-                <li>
-                    <form method="post" action="/fax.php" data-confirm="Delete this fax from the portal? This can't be undone.">
+                    <form method="post" action="/fax.php">
                         <?= csrfField() ?>
                         <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
-                        <input type="hidden" name="action" value="delete">
-                        <button class="dropdown-item text-danger" type="submit"><i class="bi bi-trash me-2"></i>Delete</button>
+                        <input type="hidden" name="action" value="unread">
+                        <button class="menu-item" type="submit"><i class="bi bi-envelope"></i>Mark as unread</button>
                     </form>
-                </li>
-            </ul>
+                <?php endif; ?>
+                <?php if ($admin || isClientAdmin($user)): ?>
+                    <a class="menu-item" href="<?= $admin ? '/admin/audit.php' : '/activity.php' ?>?fax=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-journal-text"></i>Who opened it</a>
+                <?php endif; ?>
+                <?php if ($admin): ?>
+                    <a class="menu-item" href="/admin/fax_debug.php?id=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-bug"></i>Debug view</a>
+                <?php endif; ?>
+                <?php if (canBlockSender($fax) && !$fax['fax_junk']): ?>
+                    <form method="post" action="/fax.php" data-confirm="Block <?= e(formatPhone($fax['fax_from'])) ?><?= $fax['contact_name'] ? ' (' . e($fax['contact_name']) . ', one of your contacts)' : '' ?> for <?= $admin ? e($fax['client_name']) : 'your whole office' ?>? All of its faxes move to Junk, and new ones go there without an email. You can undo this.">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
+                        <input type="hidden" name="action" value="junk">
+                        <button class="menu-item" type="submit"><i class="bi bi-slash-circle"></i>Block sender</button>
+                    </form>
+                    <?php if ($admin): ?>
+                        <form method="post" action="/fax.php" data-confirm="Block <?= e(formatPhone($fax['fax_from'])) ?> for every client? Its faxes move to Junk everywhere. A client can still take it out of their own.">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
+                            <input type="hidden" name="action" value="junk_everywhere">
+                            <button class="menu-item" type="submit"><i class="bi bi-slash-circle-fill"></i>Block for every client</button>
+                        </form>
+                    <?php endif; ?>
+                <?php endif; ?>
+                <form method="post" action="/fax.php" data-confirm="Delete this fax from the portal? This can't be undone.">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
+                    <input type="hidden" name="action" value="delete">
+                    <button class="menu-item fg-danger" type="submit"><i class="bi bi-trash"></i>Delete</button>
+                </form>
+            </div>
         </div>
     </div>
 </div>
 
 <?php if ($fax['fax_status'] === 'waiting'): ?>
-    <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-3" id="waiting">
-        <span><i class="bi bi-clock me-2"></i><?= strtotime($fax['fax_time']) > time() ? 'This fax goes out <strong>' . e(sendAtText($fax['fax_time'])) . '</strong>.' : 'This fax goes out within a minute or two.' ?></span>
-        <div class="d-flex flex-wrap gap-2">
-            <form method="post" action="/fax.php" class="d-flex gap-2">
+    <div class="alert theme-info d-flex flex-wrap justify-content-between align-items-center gap-5" id="waiting">
+        <span><i class="bi bi-clock me-3"></i><?= strtotime($fax['fax_time']) > time() ? 'This fax goes out <strong>' . e(sendAtText($fax['fax_time'])) . '</strong>.' : 'This fax goes out within a minute or two.' ?></span>
+        <div class="d-flex flex-wrap gap-3">
+            <form method="post" action="/fax.php" class="d-flex gap-3">
                 <?= csrfField() ?>
                 <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
                 <input type="hidden" name="action" value="send_when">
                 <div class="input-group input-group-sm">
                     <span class="input-group-text"><i class="bi bi-clock"></i></span>
                     <input class="form-control" type="datetime-local" name="send_at" value="<?= e(date('Y-m-d\TH:i', max(time(), strtotime($fax['fax_time'])))) ?>" aria-label="Goes out at" required>
-                    <button class="btn btn-outline-secondary" type="submit">Change time</button>
+                    <button class="btn btn-outline theme-secondary" type="submit">Change time</button>
                 </div>
             </form>
             <form method="post" action="/fax.php">
                 <?= csrfField() ?>
                 <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
-                <button class="btn btn-sm btn-primary" type="submit" name="action" value="send_now"><i class="bi bi-send me-1"></i>Send now</button>
-                <button class="btn btn-sm btn-outline-danger" type="submit" name="action" value="cancel">Cancel fax</button>
+                <button class="btn btn-sm btn-solid theme-primary" type="submit" name="action" value="send_now"><i class="bi bi-send"></i>Send now</button>
+                <button class="btn btn-sm btn-outline theme-danger" type="submit" name="action" value="cancel">Cancel fax</button>
             </form>
         </div>
     </div>
@@ -295,23 +287,23 @@ echo linkBoxes();
     <?= faxHelpBox($help, $admin) ?>
 <?php endif; ?>
 
-<div class="row g-3">
-    <div class="col-lg-8 order-2 order-lg-1">
+<div class="row g-5">
+    <div class="lg:col-8 order-2 lg:order-1">
         <div class="card">
             <?php if ($path): ?>
                 <iframe class="fax-viewer" src="/file.php?id=<?= (int) $fax['fax_id'] ?>#view=FitH" title="Fax"></iframe>
             <?php else: ?>
-                <div class="card-body text-center text-body-secondary py-5">
-                    <i class="bi bi-file-earmark-x display-6 d-block mb-2"></i>
+                <div class="card-body text-center fg-secondary py-12">
+                    <i class="bi bi-file-earmark-x fs-3xl d-block mb-3"></i>
                     <?php if ($fax['fax_purged_at']): ?>
                         The document was removed on <?= e(date('M j, Y', strtotime($fax['fax_purged_at']))) ?>.
                         <?php if ($keep = retentionDays($fax['fax_client_id'])): ?>
-                            <div class="small mt-2">Faxes are kept here for <?= $keep ?> days. The details stay, but the document itself is removed.</div>
+                            <div class="small mt-3">Faxes are kept here for <?= $keep ?> days. The details stay, but the document itself is removed.</div>
                         <?php endif; ?>
                     <?php elseif ($incoming && $fax['fax_status'] === 'received'): ?>
                         The fax is still downloading from the carrier. Check back in a minute.
                         <?php if ($admin && $fax['fax_download_error']): ?>
-                            <div class="small mt-2">Last error: <?= e($fax['fax_download_error']) ?> (<?= (int) $fax['fax_download_attempts'] ?> tries)</div>
+                            <div class="small mt-3">Last error: <?= e($fax['fax_download_error']) ?> (<?= (int) $fax['fax_download_attempts'] ?> tries)</div>
                         <?php endif; ?>
                     <?php elseif ($incoming && $fax['fax_status'] === 'failed'): ?>
                         Someone tried to send a fax but it didn't come through completely. Ask the sender to try again.
@@ -326,29 +318,29 @@ echo linkBoxes();
                     <?php else: ?>
                         No copy of this fax is stored here, so it can't be opened or sent again.
                         <?php if ($admin && $fax['fax_download_error']): ?>
-                            <div class="small mt-2">Last error: <?= e($fax['fax_download_error']) ?> (<?= (int) $fax['fax_download_attempts'] ?> tries)</div>
+                            <div class="small mt-3">Last error: <?= e($fax['fax_download_error']) ?> (<?= (int) $fax['fax_download_attempts'] ?> tries)</div>
                         <?php endif; ?>
                     <?php endif; ?>
                 </div>
             <?php endif; ?>
         </div>
     </div>
-    <div class="col-lg-4 order-1 order-lg-2">
+    <div class="lg:col-4 order-1 lg:order-2">
         <?php
         $handled = !empty($fax['fax_handled_at']);
         $showHandled = $incoming && $fax['fax_client_id'] && $fax['fax_status'] === 'received' && (!$admin || $handled);
         $showNote = $fax['fax_client_id'] && (!$admin || !empty($fax['fax_note']));
         ?>
         <?php if (($showHandled || $showNote) && schemaAtLeast(7)): ?>
-            <div class="card mb-3" id="office">
+            <div class="card mb-5" id="office">
                 <?php if ($showHandled): ?>
-                    <div class="card-body d-flex justify-content-between align-items-center gap-2">
+                    <div class="card-body d-flex justify-content-between align-items-center gap-3">
                         <div>
                             <?php if ($handled): ?>
-                                <i class="bi bi-person-check-fill text-success me-1"></i><strong><?= e($fax['handled_by_name'] ?? 'Someone') ?></strong> is handling this
-                                <div class="small text-body-secondary">since <?= e(fmtDate($fax['fax_handled_at'])) ?></div>
+                                <i class="bi bi-person-check-fill fg-success me-1"></i><strong><?= e($fax['handled_by_name'] ?? 'Someone') ?></strong> is handling this
+                                <div class="small fg-secondary">since <?= e(fmtDate($fax['fax_handled_at'])) ?></div>
                             <?php else: ?>
-                                <span class="text-body-secondary">Nobody's handling this yet</span>
+                                <span class="fg-secondary">Nobody's handling this yet</span>
                             <?php endif; ?>
                         </div>
                         <?php if (!$admin): ?>
@@ -356,7 +348,7 @@ echo linkBoxes();
                                 <?= csrfField() ?>
                                 <input type="hidden" name="id" value="<?= (int) $fax['fax_id'] ?>">
                                 <input type="hidden" name="action" value="<?= $handled ? 'unhandle' : 'handle' ?>">
-                                <button class="btn btn-sm btn-<?= $handled ? 'link' : 'outline-primary' ?> text-nowrap" type="submit"><?= $handled ? 'Undo' : 'I\'ll handle this' ?></button>
+                                <button class="btn btn-sm btn-<?= $handled ? 'link' : 'outline theme-primary' ?> text-nowrap" type="submit"><?= $handled ? 'Undo' : 'I\'ll handle this' ?></button>
                             </form>
                         <?php endif; ?>
                     </div>
@@ -373,9 +365,9 @@ echo linkBoxes();
                                 <input type="hidden" name="action" value="note">
                                 <label class="form-label small fw-semibold" for="note"><i class="bi bi-sticky me-1"></i>Note for your office</label>
                                 <textarea class="form-control form-control-sm" id="note" name="note" rows="2" maxlength="500" placeholder="Filed in the chart, waiting on Dr. Lee..."><?= e($fax['fax_note'] ?? '') ?></textarea>
-                                <div class="d-flex justify-content-between align-items-center mt-2">
-                                    <span class="small text-body-secondary"><?= $noteBy !== null || !empty($fax['fax_note_at']) ? e(($noteBy ?? 'Someone') . ', ' . fmtDateShort($fax['fax_note_at'])) : '' ?></span>
-                                    <button class="btn btn-sm btn-outline-secondary" type="submit">Save note</button>
+                                <div class="d-flex justify-content-between align-items-center mt-3">
+                                    <span class="small fg-secondary"><?= $noteBy !== null || !empty($fax['fax_note_at']) ? e(($noteBy ?? 'Someone') . ', ' . fmtDateShort($fax['fax_note_at'])) : '' ?></span>
+                                    <button class="btn btn-sm btn-outline theme-secondary" type="submit">Save note</button>
                                 </div>
                             </form>
                         <?php endif; ?>
@@ -390,13 +382,13 @@ echo linkBoxes();
                     <dt>Status</dt>
                     <dd><?= faxStatusBadge($fax) ?></dd>
                     <dt>From</dt>
-                    <dd><?= e(formatPhone($fax['fax_from'])) ?><?= !$incoming && $fax['number_label'] ? ' <span class="text-body-secondary">(' . e($fax['number_label']) . ')</span>' : '' ?>
+                    <dd><?= e(formatPhone($fax['fax_from'])) ?><?= !$incoming && $fax['number_label'] ? ' <span class="fg-secondary">(' . e($fax['number_label']) . ')</span>' : '' ?>
                         <?php if ($incoming && $fax['contact_name']): ?><div><?= e($fax['contact_name']) ?></div><?php endif; ?>
                         <?= $incoming ? $saveContactLink : '' ?></dd>
                     <dt>To</dt>
                     <dd>
                         <?= e(formatPhone($fax['fax_to'])) ?>
-                        <?php if ($incoming && $fax['number_label']): ?><span class="text-body-secondary">(<?= e($fax['number_label']) ?>)</span><?php endif; ?>
+                        <?php if ($incoming && $fax['number_label']): ?><span class="fg-secondary">(<?= e($fax['number_label']) ?>)</span><?php endif; ?>
                         <?php if (!$incoming && faxOtherName($fax)): ?><div><?= e(faxOtherName($fax)) ?></div><?php endif; ?>
                         <?= !$incoming ? $saveContactLink : '' ?>
                     </dd>
@@ -418,9 +410,9 @@ echo linkBoxes();
                     <?php endif; ?>
                     <?php if (faxRemovalTime($fax) !== null): ?>
                         <dt>Kept until</dt>
-                        <dd class="<?= faxRemovalSoon($fax) ? 'text-warning-emphasis' : '' ?>">
+                        <dd class="<?= faxRemovalSoon($fax) ? 'fg-emphasis-warning' : '' ?>">
                             <?php if (faxRemovalSoon($fax)): ?><i class="bi bi-hourglass-split me-1"></i><?php endif; ?><?= e(ucfirst(faxRemovalDateText($fax))) ?>
-                            <div class="small text-body-secondary">Then the document is removed. Download it to keep it longer.</div>
+                            <div class="small fg-secondary">Then the document is removed. Download it to keep it longer.</div>
                         </dd>
                     <?php endif; ?>
                     <?php if (!$incoming): ?>
@@ -439,10 +431,10 @@ echo linkBoxes();
             </div>
         </div>
         <?php if ($admin): ?>
-            <div class="card mt-3">
+            <div class="card mt-5">
                 <div class="card-header small d-flex justify-content-between align-items-center">
                     <span class="fw-semibold"><?= e(faxProviderName($fax['fax_provider'])) ?></span>
-                    <a class="small" href="/admin/fax_debug.php?id=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-bug me-1"></i>Debug view</a>
+                    <a class="small" href="/admin/fax_debug.php?id=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-bug"></i>Debug view</a>
                 </div>
                 <div class="card-body small">
                     <dl class="fax-details mb-0">

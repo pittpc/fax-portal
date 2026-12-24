@@ -120,7 +120,7 @@ with sync_playwright() as p:
     page = login('dana@smithdental.test', 'ClientPass123!')
 
     # Dashboard banner for the machine fax that wasn't sent
-    check('dashboard warns the fax from the machine wasn\'t sent', "A fax from your fax machine wasn't sent." in page.content() and '(412) 555-8001' in page.inner_text('.alert-danger'), page.inner_text('main')[:300])
+    check('dashboard warns the fax from the machine wasn\'t sent', "A fax from your fax machine wasn't sent." in page.content() and '(412) 555-8001' in page.inner_text('.alert.theme-danger'), page.inner_text('main')[:300])
     page.screenshot(path='shots/50_dashboard_unsent.png')
 
     # Sent list: label, sender and hover text
@@ -184,7 +184,7 @@ with sync_playwright() as p:
     check('help page: fax machine troubleshooting', 'Restart the fax box' in text and '14,400' in text and 'splitter' in text, text[:200])
     check('help page: lists her fax numbers', '(412) 555-0101' in text and '(412) 555-0102' in text)
     check('help page: support contact', '412-555-0000' in text)
-    check('help in the user menu', page.locator('.dropdown-menu a[href="/help.php"]').count() == 1)
+    check('help in the user menu', page.locator('.menu a[href="/help.php"]').count() == 1)
     page.screenshot(path='shots/54_help.png', full_page=True)
 
     # Admin: raw Skyetel text, and the dashboard item

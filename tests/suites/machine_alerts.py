@@ -42,7 +42,7 @@ with sync_playwright() as p:
     row = admin.locator('tr', has_text='(412) 555-0101')
     check('numbers list says Portal only', 'Portal only' in row.inner_text(), row.inner_text())
     row.locator('button[aria-label=Actions]').click(); row.locator('button', has_text='Edit').click()
-    admin.wait_for_selector('#editNumberModal.show')
+    admin.wait_for_selector('#editNumberModal[open]')
     check('edit: switch starts off', not admin.is_checked('#editHasMachine'))
     admin.check('#editHasMachine')
     admin.screenshot(path='shots/80_number_edit.png')
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     admin.goto(BASE + link)
     check('admin item opens that number\'s faxes', 'Only faxes on (412) 555-0101' in admin.inner_text('main'), link)
     dana.goto(BASE + '/')
-    check('client banner names the number when they have several', 'on (412) 555-0101' in dana.locator('.alert-warning').first.inner_text())
+    check('client banner names the number when they have several', 'on (412) 555-0101' in dana.locator('.alert.theme-warning').first.inner_text())
     dana.screenshot(path='shots/82_client_banner.png')
 
     # ---- The other number working doesn't hide it
@@ -172,13 +172,13 @@ with sync_playwright() as p:
     admin.goto(BASE + '/admin/users.php')
     r = admin.locator('tr', has_text='dana@smithdental.test')
     check('users list shows Problems', 'Problems' in r.inner_text())
-    r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#userModal.show')
+    r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#userModal[open]')
     check('edit user: problems on, client wording', admin.is_checked('#alertProblems') and admin.is_visible('text=the fax machine stopped printing') and not admin.is_visible("text=or it's printing again"))
     admin.screenshot(path='shots/84_user_modal.png')
     admin.select_option('#userRole', 'admin')
     check('admin type: admin wording', admin.is_visible("text=or it's printing again"))
     admin.select_option('#userRole', 'user'); admin.uncheck('#alertProblems')
-    admin.click('#userModal .modal-footer button[type=submit]'); admin.wait_for_load_state()
+    admin.click('#userModal .dialog-footer button[type=submit]'); admin.wait_for_load_state()
     check('saved off', sql("select user_notify_problems from users where user_email='dana@smithdental.test'") == '0')
     sql("UPDATE users SET user_notify_problems=1")
 

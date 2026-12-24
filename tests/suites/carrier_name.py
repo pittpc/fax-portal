@@ -57,7 +57,7 @@ with sync_playwright() as p:
         dana.evaluate('window.confirm = () => true')  # answering the real one now and then fails while the document's viewer loads
         with dana.expect_navigation():
             dana.click('button:has-text("Send again")')
-        flash = dana.inner_text('.alert-danger') if dana.locator('.alert-danger').count() else ''
+        flash = dana.inner_text('.alert.theme-danger') if dana.locator('.alert.theme-danger').count() else ''
         check('turned-down send: error shown', "couldn't be sent" in flash, flash)
         check('turned-down send: carrier not named', not mentions(dana.content()), mentions(dana.content()))
         check('turned-down send: still says why', 'fax service inventory' in flash, flash)

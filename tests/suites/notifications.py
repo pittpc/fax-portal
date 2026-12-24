@@ -233,7 +233,7 @@ with sync_playwright() as pw_:
     sql(f"UPDATE users SET user_password_hash='{pw}' WHERE user_id={DANA_ID}")
     d.goto(BASE + '/'); check('signed out by that: still on', 'login' in d.url and devices(DANA_ID) == 1)
     signin(d, DANA); check('signing in again as the same person: still on', devices(DANA_ID) == 1 and [c for c in d.context.cookies() if c['name'] == 'fax_notify'])
-    d.click('a.dropdown-toggle:has-text("Dana")'); d.click('button:has-text("Sign out")'); d.wait_for_load_state()
+    d.click('a[data-bs-toggle=menu]:has-text("Dana")'); d.click('button:has-text("Sign out")'); d.wait_for_load_state()
     check('signing out turns it off', devices(DANA_ID) == 0 and not [c for c in d.context.cookies() if c['name'] == 'fax_notify'])
     signin(d, DANA); check('and the page says so next time', 'Turn on for this device' in card(d)); turn_on(d)
     d.context.clear_cookies(name='pittpcfax')

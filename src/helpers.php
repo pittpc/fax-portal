@@ -525,14 +525,14 @@ function paginationNav(int $total, int $perPage, int $page): string
     $from = min($total, ($page - 1) * $perPage + 1);
     $to = min($total, $page * $perPage);
 
-    $select = '<select class="form-select form-select-sm w-auto" aria-label="Rows per page" onchange="window.location = this.value">';
+    $select = '<select class="form-control form-control-sm w-auto" aria-label="Rows per page" onchange="window.location = this.value">';
     foreach (ROWS_PER_PAGE_OPTIONS as $n) {
         $select .= '<option value="' . e(queryWith(['per_page' => $n, 'page' => null])) . '"' . ($n === $perPage ? ' selected' : '') . '>' . $n . '</option>';
     }
     $select .= '</select>';
 
-    $html = '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 small text-body-secondary">';
-    $html .= '<div class="d-flex align-items-center gap-2"><span>Rows per page</span>' . $select . '<span class="ms-2">' . $from . '-' . $to . ' of ' . $total . '</span></div>';
+    $html = '<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-5 small fg-secondary">';
+    $html .= '<div class="d-flex align-items-center gap-3"><span>Rows per page</span>' . $select . '<span class="ms-3">' . $from . '-' . $to . ' of ' . $total . '</span></div>';
 
     if ($pages > 1) {
         $html .= '<ul class="pagination pagination-sm mb-0">';
@@ -569,7 +569,7 @@ function sortLink(string $label, string $key, string $currentKey, string $curren
     if ($key === $currentKey) {
         $icon = ' <i class="bi bi-caret-' . ($currentDir === 'ASC' ? 'up' : 'down') . '-fill small"></i>';
     }
-    return '<a class="text-reset text-decoration-none" href="' . e(queryWith(['sort' => $key, 'dir' => $dir, 'page' => null])) . '">' . e($label) . $icon . '</a>';
+    return '<a class="fg-reset text-decoration-none" href="' . e(queryWith(['sort' => $key, 'dir' => $dir, 'page' => null])) . '">' . e($label) . $icon . '</a>';
 }
 
 // ---------------------------------------------------------------- misc

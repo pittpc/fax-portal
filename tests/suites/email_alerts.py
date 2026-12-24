@@ -41,10 +41,10 @@ def open_edit(page, who):
     row = page.locator('tr', has_text=who)
     row.locator('button[aria-label=Actions]').click()
     row.locator('button', has_text='Edit').click()
-    page.wait_for_selector('#userModal.show')
+    page.wait_for_selector('#userModal[open]')
 
 def save(page):
-    page.click('#userModal .modal-footer button[type=submit]')
+    page.click('#userModal .dialog-footer button[type=submit]')
     page.wait_for_load_state()
 
 with sync_playwright() as p:
@@ -57,13 +57,13 @@ with sync_playwright() as p:
     # New user window defaults
     page.goto(BASE + '/admin/users.php')
     page.click('button:has-text("Invite user")')
-    page.wait_for_selector('#userModal.show')
+    page.wait_for_selector('#userModal[open]')
     check('new user: fax-in alert on', page.is_checked('#alertReceived'))
     check('new user: sent alert on', page.is_checked('#alertSent'))
     check('new user: attach off', not page.is_checked('#alertAttach'))
     page.select_option('#userRole', 'admin')
     check('admin type hides fax-in and attach', not page.is_visible('#alertReceived') and not page.is_visible('#alertAttach') and page.is_visible('#alertSent'))
-    page.click('#userModal .modal-footer button[data-bs-dismiss=modal]')
+    page.click('#userModal .dialog-footer button[data-bs-dismiss=dialog]')
     page.wait_for_selector('#userModal', state='hidden')
 
     # Edit shows Dana's current values
@@ -118,7 +118,7 @@ with sync_playwright() as p:
     # New user with alerts chosen up front
     page.goto(BASE + '/admin/users.php')
     page.click('button:has-text("Invite user")')
-    page.wait_for_selector('#userModal.show')
+    page.wait_for_selector('#userModal[open]')
     page.fill('#userModal [name=user_name]', 'Quiet Quinn')
     page.fill('#userModal [name=user_email]', 'quinn@smithdental.test')
     page.select_option('#userClient', label='Smith Dental')

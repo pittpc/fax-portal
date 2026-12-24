@@ -115,37 +115,37 @@ $self = $global ? '/admin/audit.php' : '/activity.php';
 
 pageHeader($title, $global ? 'admin' : 'activity');
 ?>
-<div class="d-flex flex-wrap flex-lg-nowrap align-items-center justify-content-between gap-2 mb-3">
+<div class="d-flex flex-wrap lg:flex-nowrap align-items-center justify-content-between gap-3 mb-5">
     <div>
         <h1 class="h3 mb-0"><?= e($title) ?></h1>
         <?php if (!$global): ?>
-            <div class="small text-body-secondary"><?= $office
+            <div class="small fg-secondary"><?= $office
                 ? 'What everyone in your office did here, and what ' . e(config('company_name')) . ' did with your faxes.'
                 : 'What you did here, and any sign-ins to your account. Something you don\'t recognize? Change your password and ' . e(supportContact()) . '.' ?></div>
         <?php endif; ?>
     </div>
-    <a class="btn btn-outline-secondary text-nowrap<?= $total ? '' : ' disabled' ?>" href="<?= e(queryWith(['csv' => 1, 'page' => null])) ?>"><i class="bi bi-download me-1"></i>CSV (<?= number_format($total) ?>)</a>
+    <a class="btn btn-outline theme-secondary text-nowrap<?= $total ? '' : ' disabled' ?>" href="<?= e(queryWith(['csv' => 1, 'page' => null])) ?>"><i class="bi bi-download"></i>CSV (<?= number_format($total) ?>)</a>
 </div>
 
-<form class="card card-body mb-3 py-3" method="get">
+<form class="card card-body mb-5 py-5" method="get">
     <?php if ($faxFilter): ?>
         <input type="hidden" name="fax" value="<?= $faxFilter ?>">
-        <div class="small mb-2">Only <a href="/fax.php?id=<?= $faxFilter ?>">fax #<?= $faxFilter ?></a>: who opened, downloaded or changed it. <a href="<?= $self ?>">Show everything</a></div>
+        <div class="small mb-3">Only <a href="/fax.php?id=<?= $faxFilter ?>">fax #<?= $faxFilter ?></a>: who opened, downloaded or changed it. <a href="<?= $self ?>">Show everything</a></div>
     <?php endif; ?>
     <?php if ($global && $person): ?>
         <input type="hidden" name="user" value="<?= $userFilter ?>">
-        <div class="small mb-2">Only what <?= e($person['user_name']) ?> did. <a href="<?= $self ?>">Show everything</a></div>
+        <div class="small mb-3">Only what <?= e($person['user_name']) ?> did. <a href="<?= $self ?>">Show everything</a></div>
     <?php endif; ?>
-    <div class="row g-2 align-items-center">
-        <div class="col-12 col-lg">
+    <div class="row g-3 align-items-center">
+        <div class="col-12 lg:col">
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-search"></i></span>
                 <input class="form-control" type="search" name="q" value="<?= e($search) ?>" placeholder="<?= $global || $office ? 'Search details, user or IP address' : 'Search details or IP address' ?>">
             </div>
         </div>
         <?php if ($global): ?>
-        <div class="col-6 col-lg-auto">
-            <select class="form-select" name="client" onchange="this.form.submit()">
+        <div class="col-6 lg:col-auto">
+            <select class="form-control" name="client" onchange="this.form.submit()">
                 <option value="">All clients</option>
                 <?php foreach ($clients as $c): ?>
                     <option value="<?= (int) $c['client_id'] ?>" <?= $clientFilter === (int) $c['client_id'] ? 'selected' : '' ?>><?= e($c['client_name']) ?></option>
@@ -153,8 +153,8 @@ pageHeader($title, $global ? 'admin' : 'activity');
             </select>
         </div>
         <?php elseif ($office): ?>
-        <div class="col-6 col-lg-auto">
-            <select class="form-select" name="user" onchange="this.form.submit()" aria-label="Who">
+        <div class="col-6 lg:col-auto">
+            <select class="form-control" name="user" onchange="this.form.submit()" aria-label="Who">
                 <option value="">Everyone</option>
                 <?php foreach ($people as $p): ?>
                     <option value="<?= (int) $p['user_id'] ?>" <?= $userFilter === (int) $p['user_id'] ? 'selected' : '' ?>><?= e($p['user_name']) ?><?= (int) $p['user_id'] === (int) $me['user_id'] ? ' (you)' : '' ?></option>
@@ -162,23 +162,23 @@ pageHeader($title, $global ? 'admin' : 'activity');
             </select>
         </div>
         <?php endif; ?>
-        <div class="col-6 col-lg-auto">
-            <select class="form-select" name="action" onchange="this.form.submit()">
+        <div class="col-6 lg:col-auto">
+            <select class="form-control" name="action" onchange="this.form.submit()">
                 <option value="">All actions</option>
                 <?php foreach ($actions as $a => $label): ?>
                     <option value="<?= e($a) ?>" <?= $actionFilter === $a ? 'selected' : '' ?>><?= e($label) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
-        <div class="col-6 col-lg-auto">
-            <select class="form-select" name="date" id="dateRange" aria-label="Date">
+        <div class="col-6 lg:col-auto">
+            <select class="form-control" name="date" id="dateRange" aria-label="Date">
                 <option value="">Any time</option>
                 <?php foreach (LIST_DATE_RANGES as $k => $label): ?>
                     <option value="<?= e($k) ?>" <?= $datePreset === $k ? 'selected' : '' ?>><?= e($label) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
-        <div class="col-12 col-lg-auto<?= $datePreset === 'custom' ? '' : ' d-none' ?>" id="customDates">
+        <div class="col-12 lg:col-auto<?= $datePreset === 'custom' ? '' : ' d-none' ?>" id="customDates">
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
                 <input class="form-control" type="date" name="from" id="dateFrom" value="<?= e($datePreset === 'custom' ? get('from') : '') ?>" max="<?= date('Y-m-d') ?>" aria-label="From">
@@ -186,17 +186,17 @@ pageHeader($title, $global ? 'admin' : 'activity');
                 <input class="form-control" type="date" name="to" id="dateTo" value="<?= e($datePreset === 'custom' ? get('to') : '') ?>" max="<?= date('Y-m-d') ?>" aria-label="To">
             </div>
         </div>
-        <div class="col-auto"><button class="btn btn-outline-secondary" type="submit">Search</button></div>
+        <div class="col-auto"><button class="btn btn-outline theme-secondary" type="submit">Search</button></div>
     </div>
 </form>
 
 <div class="card">
     <?php if (!$rows): ?>
-        <div class="card-body text-center text-body-secondary py-5">Nothing logged yet.</div>
+        <div class="card-body text-center fg-secondary py-12">Nothing logged yet.</div>
     <?php else: ?>
         <div class="table-responsive">
             <table class="table table-sm table-hover align-middle mb-0">
-                <thead class="table-light">
+                <thead class="table-head">
                 <tr>
                     <th><?= sortLink('Time', 'time', $sortKey, $sortDir) ?></th>
                     <?php if ($global || $office): ?><th><?= sortLink('User', 'user', $sortKey, $sortDir) ?></th><?php endif; ?>
@@ -211,16 +211,16 @@ pageHeader($title, $global ? 'admin' : 'activity');
                     <tr>
                         <td class="text-nowrap small"><?= e(fmtDate($r['log_created_at'])) ?></td>
                         <?php [$who, $really] = activityWho($r, $me); ?>
-                        <?php if ($global || $office): ?><td class="small"><?= e($who) ?><?php if ($really): ?><div class="text-body-secondary"><?= e($really) ?></div><?php endif; ?></td><?php endif; ?>
+                        <?php if ($global || $office): ?><td class="small"><?= e($who) ?><?php if ($really): ?><div class="fg-secondary"><?= e($really) ?></div><?php endif; ?></td><?php endif; ?>
                         <td class="small"><?= e(activityName($r['log_action'])) ?>
-                            <?php if ($really && !$global && !$office): ?><div class="text-body-secondary"><?= e($really) ?></div><?php endif; ?></td>
+                            <?php if ($really && !$global && !$office): ?><div class="fg-secondary"><?= e($really) ?></div><?php endif; ?></td>
                         <?php if ($global): ?><td class="small"><?= e($r['client_name'] ?? '') ?></td><?php endif; ?>
                         <td class="small">
                             <?= e(activityDetails($r, $me)) ?>
                             <?php if ($r['log_fax_id']): ?><a href="/fax.php?id=<?= (int) $r['log_fax_id'] ?>">fax #<?= (int) $r['log_fax_id'] ?></a>
-                                <?php if ($global): ?><a class="text-body-secondary ms-1" href="/admin/fax_debug.php?id=<?= (int) $r['log_fax_id'] ?>" title="Debug view"><i class="bi bi-bug"></i></a><?php endif; ?><?php endif; ?>
+                                <?php if ($global): ?><a class="fg-secondary ms-1" href="/admin/fax_debug.php?id=<?= (int) $r['log_fax_id'] ?>" title="Debug view"><i class="bi bi-bug"></i></a><?php endif; ?><?php endif; ?>
                         </td>
-                        <td class="small text-body-secondary"><?= e($r['log_ip'] ?? '') ?></td>
+                        <td class="small fg-secondary"><?= e($r['log_ip'] ?? '') ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

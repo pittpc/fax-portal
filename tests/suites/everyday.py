@@ -29,7 +29,7 @@ with sync_playwright() as p:
     dana.click('.navbar >> text=Contacts'); dana.wait_for_load_state()
     check('contacts: empty to start, says who shares them', 'Everyone at Smith Dental shares them' in dana.inner_text('main'))
     def add(page, name, fax, note=''):
-        page.click('button:has-text("New contact")'); page.wait_for_selector('#contactModal.show')
+        page.click('button:has-text("New contact")'); page.wait_for_selector('#contactModal[open]')
         page.fill('#contactName', name); page.fill('#contactFax', fax); page.fill('#contactNote', note)
         page.click('#contactModal button[type=submit]'); page.wait_for_load_state()
     add(dana, "Dr. O'Brien <Cardiology>", '1 (412) 555-3001', 'Attn: records')
@@ -43,7 +43,7 @@ with sync_playwright() as p:
     dana.screenshot(path='shots/a0_contacts.png')
     pat.goto(BASE + '/contacts.php')
     check('shared with the office', 'Valley Lab' in pat.inner_text('main'))
-    r = pat.locator('tr', has_text='Valley Lab'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); pat.wait_for_selector('#contactModal.show')
+    r = pat.locator('tr', has_text='Valley Lab'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); pat.wait_for_selector('#contactModal[open]')
     check('edit is filled in', pat.input_value('#contactName') == 'Valley Lab' and pat.input_value('#contactFax') == '(412) 555-3050')
     pat.fill('#contactName', 'Valley Lab West'); pat.click('#contactModal button[type=submit]'); pat.wait_for_load_state()
     check('edited', sql("select contact_name from contacts where contact_fax='4125553050'") == 'Valley Lab West' and sql('select count(*) from contacts') == '2')
@@ -62,7 +62,7 @@ with sync_playwright() as p:
     # Import
     def imp(page, data, client=None):
         open('tmp/imp.csv', 'wb').write(data)
-        page.goto(BASE + '/contacts.php'); page.click('button:has-text("Import")'); page.wait_for_selector('#importModal.show')
+        page.goto(BASE + '/contacts.php'); page.click('button:has-text("Import")'); page.wait_for_selector('#importModal[open]')
         if client: page.select_option('#importClient', client)
         page.set_input_files('#importFile', 'tmp/imp.csv'); page.click('#importModal button[type=submit]'); page.wait_for_load_state()
         return page.inner_text('main .alert')
@@ -95,19 +95,19 @@ with sync_playwright() as p:
     check('fax page shows the name, no save link', "Dr. O'Brien <Cardiology>" in dana.inner_text('main') and dana.locator('text=Save to contacts').count() == 0)
     check('Reply carries the name', 'to_name=Dr.' in dana.locator('a:has-text("Reply")').get_attribute('href'))
     dana.goto(BASE + f'/fax.php?id={bb}')
-    dana.click('text=Save to contacts'); dana.wait_for_selector('#contactModal.show')
+    dana.click('text=Save to contacts'); dana.wait_for_selector('#contactModal[open]')
     check('save from a fax: number filled in', dana.input_value('#contactFax') == '(412) 555-3002')
     dana.fill('#contactName', 'Tri-State Ortho'); dana.click('#contactModal button[type=submit]'); dana.wait_for_load_state()
     check('saved, back on the fax', f'fax.php?id={bb}' in dana.url and 'Tri-State Ortho' in dana.inner_text('dl.fax-details'), dana.url)
     D = inbound('4125553002'); poll(); poll()
     m = [x for x in mails('dana@', 'New fax from (412) 555-3002') if 'Tri-State Ortho' in x['text']]
     check('new-fax email has the name', len(m) == 1)
-    admin.goto(BASE + f'/fax.php?id={c}'); admin.click('text=Save to contacts'); admin.wait_for_selector('#contactModal.show'); admin.fill('#contactName', 'From Admin'); admin.click('#contactModal button[type=submit]'); admin.wait_for_load_state()
+    admin.goto(BASE + f'/fax.php?id={c}'); admin.click('text=Save to contacts'); admin.wait_for_selector('#contactModal[open]'); admin.fill('#contactName', 'From Admin'); admin.click('#contactModal button[type=submit]'); admin.wait_for_load_state()
     check('admin saves one for the fax\'s client', sql("select contact_client_id from contacts where contact_name='From Admin'") == SMITH, admin.inner_text('main')[:200])
 
     # Sending
     dana.goto(BASE + '/send.php')
-    dana.click('button:has-text("Contacts")'); dana.wait_for_selector('#pickContact.show')
+    dana.click('button:has-text("Contacts")'); dana.wait_for_selector('#pickContact[open]')
     check('picker lists this client\'s contacts only', dana.locator('#contactList .contact-pick').count() == int(sql(f'select count(*) from contacts where contact_client_id={SMITH}')) and 'Secret Clinic' not in dana.content())
     dana.fill('#contactSearch', 'valley'); dana.screenshot(path='shots/a1_picker.png')
     dana.press('#contactSearch', 'Enter'); dana.wait_for_selector('#pickContact', state='hidden')

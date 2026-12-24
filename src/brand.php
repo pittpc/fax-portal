@@ -121,7 +121,7 @@ function brandMark(): string
     $logo = brandLogoUrl();
     return $logo !== null
         ? '<img class="brand-logo" src="' . e($logo) . '" alt="' . e(config('app_name')) . '">'
-        : '<i class="bi bi-printer me-2"></i>' . e(config('app_name'));
+        : '<i class="bi bi-printer me-3"></i>' . e(config('app_name'));
 }
 
 /** Opens an uploaded picture. Throws with what's wrong with it. */

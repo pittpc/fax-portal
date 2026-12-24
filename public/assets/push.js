@@ -15,8 +15,8 @@
     var say = function (text, good) {
         message.textContent = text;
         message.classList.toggle('d-none', !text);
-        message.classList.toggle('text-danger', !good);
-        message.classList.toggle('text-success', !!good);
+        message.classList.toggle('fg-danger', !good);
+        message.classList.toggle('fg-success', !!good);
     };
     var cannot = function (text) {
         part('cannot').textContent = text;

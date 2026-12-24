@@ -42,4 +42,4 @@ A suite is a Python file in `suites/`, named in the list at the top of `run.sh`.
 
 `tables.sh` checks that `sql/updates/` and `sql/schema.sql` end up with the same tables.
 
-What they can't tell you: whether the real Skyetel still answers the way `mock_skyetel.php` does, and whether notifications reach real phones.
+What they can't tell you: whether the real Skyetel still answers the way `mock_skyetel.php` does, whether notifications reach real phones, and how things look in Safari and Firefox, since they only use Chrome.

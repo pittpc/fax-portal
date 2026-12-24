@@ -126,11 +126,11 @@ function waitForDatabaseUpdate(): void
     header('Retry-After: 60');
     header('Cache-Control: no-store');
     $user = currentUser();
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="20">'
-        . '<title>Back in a minute</title><link rel="stylesheet" href="' . e(asset('vendor/bootstrap/bootstrap.min.css')) . '"></head><body class="bg-body-tertiary"><main class="container py-5 text-center" style="max-width:34rem">'
+    echo '<!doctype html><html lang="en" data-bs-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="20">'
+        . '<title>Back in a minute</title><link rel="stylesheet" href="' . e(asset('vendor/bootstrap-6.0.0-alpha.2/bootstrap.min.css')) . '"></head><body class="bg-1"><main class="container py-12 text-center" style="max-width:34rem">'
         . '<h1 class="h3">Back in a minute</h1><p>' . e(config('app_name')) . ' is being updated. This page tries again by itself. Faxes to you are safe and show up afterwards.</p>'
-        . ($user && $user['user_role'] === 'admin' ? '<p class="mb-1">The database needs an update. On the server, run:</p><pre class="border rounded bg-body p-2 text-start user-select-all">' . e($command) . '</pre>'
-            : '<p class="text-body-secondary small">If it goes on for more than a few minutes, ' . e(supportContact()) . '.</p>')
+        . ($user && $user['user_role'] === 'admin' ? '<p class="mb-1">The database needs an update. On the server, run:</p><pre class="border rounded bg-body p-3 text-start user-select-all">' . e($command) . '</pre>'
+            : '<p class="fg-secondary small">If it goes on for more than a few minutes, ' . e(supportContact()) . '.</p>')
         . '</main></body></html>';
     exit;
 }

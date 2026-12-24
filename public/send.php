@@ -112,29 +112,29 @@ $recent = all(
 
 pageHeader('Send a fax', 'send');
 ?>
-<h1 class="h3 mb-3">Send a fax</h1>
+<h1 class="h3 mb-5">Send a fax</h1>
 
 <?php if (!$numbers): ?>
-    <div class="alert alert-warning">Your account doesn't have a fax number to send from yet. Contact <?= e(config('company_name')) ?>.</div>
+    <div class="alert theme-warning">Your account doesn't have a fax number to send from yet. Contact <?= e(config('company_name')) ?>.</div>
 <?php else: ?>
 <?php if ($quotaFull): ?>
-    <div class="alert alert-warning"><strong><?= e($user['client_name']) ?> has used all <?= e(quotaAmount($quota, $quota['limit'])) ?> of its faxing for this month.</strong>
+    <div class="alert theme-warning"><strong><?= e($user['client_name']) ?> has used all <?= e(quotaAmount($quota, $quota['limit'])) ?> of its faxing for this month.</strong>
         You can send again on <?= e(quotaResets()) ?>. To send sooner, <?= e(supportContact()) ?>.</div>
 <?php endif; ?>
 <form method="post" action="/send.php" enctype="multipart/form-data" id="sendForm">
     <?= csrfField() ?>
     <?php if ($forward): ?><input type="hidden" name="forward_id" value="<?= (int) $forward['fax_id'] ?>"><?php endif; ?>
-    <div class="row g-3">
-        <div class="col-lg-8">
+    <div class="row g-5">
+        <div class="lg:col-8">
             <div class="card">
                 <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-md-6">
+                    <div class="row g-5">
+                        <div class="md:col-6">
                             <label class="form-label" for="to">Fax number to send to</label>
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-telephone"></i></span>
                                 <input class="form-control" type="tel" id="to" name="to" value="<?= e($old['to']) ?>" list="recentList" placeholder="(412) 555-1234" autocomplete="off" required autofocus>
-                                <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#pickContact"><i class="bi bi-person-rolodex me-1"></i>Contacts</button>
+                                <button class="btn btn-outline theme-secondary" type="button" data-bs-toggle="dialog" data-bs-target="#pickContact"><i class="bi bi-person-rolodex"></i>Contacts</button>
                             </div>
                             <datalist id="recentList">
                                 <?php foreach ($recent as $r): ?>
@@ -142,35 +142,35 @@ pageHeader('Send a fax', 'send');
                                 <?php endforeach; ?>
                             </datalist>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="to_name">Recipient name <span class="text-body-secondary small">(optional)</span></label>
+                        <div class="md:col-6">
+                            <label class="form-label" for="to_name">Recipient name <span class="fg-secondary small">(optional)</span></label>
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-person"></i></span>
                                 <input class="form-control" type="text" id="to_name" name="to_name" value="<?= e($old['to_name']) ?>" maxlength="200" placeholder="Dr. Smith's office">
                             </div>
-                            <div class="form-check mt-2 d-none" id="saveContactWrap">
-                                <input class="form-check-input" type="checkbox" id="save_contact" name="save_contact" value="1">
-                                <label class="form-check-label small" for="save_contact">Save to contacts</label>
+                            <div class="form-field mt-3 d-none" id="saveContactWrap">
+                                <input class="check" type="checkbox" id="save_contact" name="save_contact" value="1">
+                                <label class="small" for="save_contact">Save to contacts</label>
                             </div>
                         </div>
                         <?php $moreRow = function (string $number = '', string $name = ''): string {
-                            return '<div class="row g-2 align-items-center more-recipient mb-2"><div class="col-md-6"><div class="input-group"><span class="input-group-text"><i class="bi bi-telephone"></i></span>'
+                            return '<div class="row gx-5 gy-3 align-items-center more-recipient mb-3"><div class="md:col-6"><div class="input-group"><span class="input-group-text"><i class="bi bi-telephone"></i></span>'
                                 . '<input class="form-control" type="tel" name="to_more[]" value="' . e($number) . '" list="recentList" placeholder="(412) 555-1234" autocomplete="off" aria-label="Another fax number"></div></div>'
-                                . '<div class="col-md-6"><div class="input-group"><span class="input-group-text"><i class="bi bi-person"></i></span>'
+                                . '<div class="md:col-6"><div class="input-group"><span class="input-group-text"><i class="bi bi-person"></i></span>'
                                 . '<input class="form-control" type="text" name="name_more[]" value="' . e($name) . '" maxlength="200" placeholder="Name (optional)" aria-label="Their name">'
-                                . '<button class="btn btn-outline-secondary" type="button" data-remove-recipient title="Remove" aria-label="Remove this recipient"><i class="bi bi-x-lg"></i></button></div></div></div>';
+                                . '<button class="btn btn-outline theme-secondary" type="button" data-remove-recipient title="Remove" aria-label="Remove this recipient"><i class="bi bi-x-lg"></i></button></div></div></div>';
                         }; ?>
-                        <div class="col-12 mt-2">
+                        <div class="col-12 more-recipients">
                             <div id="moreRecipients" data-max="<?= FAX_MAX_RECIPIENTS ?>"><?php foreach ($oldMore as [$moreNumber, $moreName]): ?><?= $moreRow($moreNumber, $moreName) ?><?php endforeach; ?></div>
                             <template id="recipientRow"><?= $moreRow() ?></template>
-                            <button class="btn btn-link btn-sm p-0" type="button" id="addRecipient"><i class="bi bi-plus-lg me-1"></i>Add another recipient</button>
-                            <span class="small text-body-secondary ms-2 d-none" id="moreNote">Each gets their own fax, and doesn't see who else got it.</span>
+                            <button class="btn btn-link btn-sm p-0" type="button" id="addRecipient"><i class="bi bi-plus-lg"></i>Add another recipient</button>
+                            <span class="small fg-secondary ms-3 d-none" id="moreNote">Each gets their own fax, and doesn't see who else got it.</span>
                         </div>
-                        <div class="col-md-6">
+                        <div class="md:col-6">
                             <label class="form-label" for="number_id">Send from</label>
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-printer"></i></span>
-                                <select class="form-select" id="number_id" name="number_id" required>
+                                <select class="form-control" id="number_id" name="number_id" required>
                                     <?php
                                     $group = null;
                                     foreach ($numbers as $n):
@@ -188,8 +188,8 @@ pageHeader('Send a fax', 'send');
                                 </select>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="subject">Subject <span class="text-body-secondary small">(optional)</span></label>
+                        <div class="md:col-6">
+                            <label class="form-label" for="subject">Subject <span class="fg-secondary small">(optional)</span></label>
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-chat-left-text"></i></span>
                                 <input class="form-control" type="text" id="subject" name="subject" value="<?= e($old['subject']) ?>" maxlength="200">
@@ -199,29 +199,29 @@ pageHeader('Send a fax', 'send');
                         <div class="col-12">
                             <label class="form-label" for="files">Documents</label>
                             <?php if ($forward): ?>
-                                <div class="alert alert-secondary d-flex justify-content-between align-items-center py-2 mb-2">
-                                    <span><i class="bi bi-file-earmark-pdf me-2"></i>Forwarding the fax <?= $forward['fax_direction'] === 'in' ? 'from ' . e(formatPhone($forward['fax_from'])) : 'to ' . e(formatPhone($forward['fax_to'])) ?>
+                                <div class="alert theme-secondary d-flex justify-content-between align-items-center py-3 mb-3">
+                                    <span><i class="bi bi-file-earmark-pdf me-3"></i>Forwarding the fax <?= $forward['fax_direction'] === 'in' ? 'from ' . e(formatPhone($forward['fax_from'])) : 'to ' . e(formatPhone($forward['fax_to'])) ?>
                                         (<?= e(fmtDate($forward['fax_time'])) ?><?= $forward['fax_pages'] ? ', ' . (int) $forward['fax_pages'] . ' pages' : '' ?>)</span>
                                     <a class="small" href="/send.php">Remove</a>
                                 </div>
                             <?php endif; ?>
                             <input class="form-control" type="file" id="files" name="files[]" multiple accept="<?= e(acceptedFileTypes()) ?>">
                             <div class="form-text"><?= e(acceptedFileTypesText()) ?>, up to <?= (int) config('max_upload_mb') ?> MB in all. They're faxed in the order listed below, after the cover page.</div>
-                            <ul class="list-unstyled small mt-2 mb-0" id="fileList"></ul>
+                            <ul class="list-unstyled small mt-3 mb-0" id="fileList"></ul>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="card mt-3">
+            <div class="card mt-5">
                 <div class="card-body">
-                    <div class="form-check form-switch mb-0">
+                    <div class="form-field mb-0">
                         <input type="hidden" name="cover" value="0">
-                        <input class="form-check-input" type="checkbox" role="switch" id="cover" name="cover" value="1" <?= $old['cover'] === '1' ? 'checked' : '' ?> data-toggle-target="#coverFields">
-                        <label class="form-check-label fw-semibold" for="cover">Cover page</label>
+                        <div class="switch"><input type="checkbox" role="switch" switch id="cover" name="cover" value="1" <?= $old['cover'] === '1' ? 'checked' : '' ?> data-toggle-target="#coverFields"></div>
+                        <label class="fw-semibold" for="cover">Cover page</label>
                     </div>
-                    <div id="coverFields" class="mt-3<?= $old['cover'] === '1' ? '' : ' d-none' ?>">
-                        <div class="mb-3">
+                    <div id="coverFields" class="mt-5<?= $old['cover'] === '1' ? '' : ' d-none' ?>">
+                        <div class="mb-5">
                             <label class="form-label" for="from_name">From</label>
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-person-badge"></i></span>
@@ -236,14 +236,14 @@ pageHeader('Send a fax', 'send');
                 </div>
             </div>
 
-            <div class="card mt-3">
+            <div class="card mt-5">
                 <div class="card-body">
-                    <div class="form-check form-switch mb-0">
+                    <div class="form-field mb-0">
                         <input type="hidden" name="later" value="0">
-                        <input class="form-check-input" type="checkbox" role="switch" id="later" name="later" value="1" <?= $old['later'] === '1' ? 'checked' : '' ?> data-toggle-target="#laterFields">
-                        <label class="form-check-label fw-semibold" for="later">Send later</label>
+                        <div class="switch"><input type="checkbox" role="switch" switch id="later" name="later" value="1" <?= $old['later'] === '1' ? 'checked' : '' ?> data-toggle-target="#laterFields"></div>
+                        <label class="fw-semibold" for="later">Send later</label>
                     </div>
-                    <div id="laterFields" class="mt-3<?= $old['later'] === '1' ? '' : ' d-none' ?>">
+                    <div id="laterFields" class="mt-5<?= $old['later'] === '1' ? '' : ' d-none' ?>">
                         <label class="form-label" for="send_at">Goes out at</label>
                         <div class="input-group send-at">
                             <span class="input-group-text"><i class="bi bi-clock"></i></span>
@@ -255,29 +255,29 @@ pageHeader('Send a fax', 'send');
                 </div>
             </div>
 
-            <div class="d-flex gap-2 justify-content-end mt-3">
-                <button class="btn btn-outline-secondary" type="submit" formaction="/preview.php" formtarget="_blank"><i class="bi bi-eye me-1"></i>Preview</button>
-                <button class="btn btn-primary" type="submit" id="sendButton"<?= $quotaFull ? ' disabled' : '' ?>><i class="bi bi-send me-1"></i><span>Send fax</span></button>
+            <div class="d-flex gap-3 justify-content-end mt-5">
+                <button class="btn btn-outline theme-secondary" type="submit" formaction="/preview.php" formtarget="_blank"><i class="bi bi-eye"></i>Preview</button>
+                <button class="btn btn-solid theme-primary" type="submit" id="sendButton"<?= $quotaFull ? ' disabled' : '' ?>><i class="bi bi-send"></i><span>Send fax</span></button>
             </div>
         </div>
 
-        <div class="col-lg-4">
+        <div class="lg:col-4">
             <?php if ($quota): ?>
-                <div class="card mb-3"><div class="card-body">
+                <div class="card mb-5"><div class="card-body">
                     <h2 class="h6">Your office's faxing this month</h2>
                     <?= quotaBar($quota) ?>
-                    <div class="small text-body-secondary mt-2"><?= $quota['sent_only'] ? 'Counts what you send.' : 'Counts what you send and receive.' ?> Starts over on <?= e(quotaResets()) ?>.</div>
+                    <div class="small fg-secondary mt-3"><?= $quota['sent_only'] ? 'Counts what you send.' : 'Counts what you send and receive.' ?> Starts over on <?= e(quotaResets()) ?>.</div>
                 </div></div>
             <?php endif; ?>
             <div class="card">
-                <div class="card-body small text-body-secondary">
-                    <h2 class="h6 text-body">Good to know</h2>
-                    <ul class="ps-3 mb-0">
-                        <li class="mb-2">Use <strong>Preview</strong> to see exactly what the other side will get, cover page included.</li>
-                        <li class="mb-2">Faxes go to US and Canada numbers, up to <?= (int) config('max_pages') ?> pages.</li>
-                        <li class="mb-2">Dark photos and color fax poorly. A scan or a PDF gives the clearest result.</li>
+                <div class="card-body small fg-secondary">
+                    <h2 class="h6 fg-body">Good to know</h2>
+                    <ul class="ps-5 mb-0">
+                        <li class="mb-3">Use <strong>Preview</strong> to see exactly what the other side will get, cover page included.</li>
+                        <li class="mb-3">Faxes go to US and Canada numbers, up to <?= (int) config('max_pages') ?> pages.</li>
+                        <li class="mb-3">Dark photos and color fax poorly. A scan or a PDF gives the clearest result.</li>
                         <?php $keep = $admin ? 0 : retentionDays($user['user_client_id']); ?>
-                        <li<?= $keep ? ' class="mb-2"' : '' ?>>You'll get an email when it's delivered, or if it doesn't go through.</li>
+                        <li<?= $keep ? ' class="mb-3"' : '' ?>>You'll get an email when it's delivered, or if it doesn't go through.</li>
                         <?php if ($keep): ?>
                             <li>Sent faxes are kept here for <?= $keep ?> days, then the document is removed.</li>
                         <?php endif; ?>
@@ -288,25 +288,21 @@ pageHeader('Send a fax', 'send');
     </div>
 </form>
 
-<div class="modal" id="pickContact" tabindex="-1" aria-labelledby="pickContactTitle">
-    <div class="modal-dialog modal-dialog-scrollable">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 class="modal-title h5" id="pickContactTitle">Contacts</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div class="input-group mb-3">
-                    <span class="input-group-text"><i class="bi bi-search"></i></span>
-                    <input class="form-control" type="search" id="contactSearch" placeholder="Search by name or number" aria-label="Search contacts" autocomplete="off">
-                </div>
-                <div class="list-group" id="contactList"></div>
-                <div class="text-center text-body-secondary py-3 d-none" id="contactNone"></div>
-            </div>
-            <div class="modal-footer justify-content-start"><a class="small" href="/contacts.php">Add or change contacts</a></div>
-        </div>
+<dialog class="dialog dialog-scrollable" id="pickContact" aria-labelledby="pickContactTitle">
+    <div class="dialog-header">
+        <h2 class="dialog-title h5" id="pickContactTitle">Contacts</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
     </div>
-</div>
+    <div class="dialog-body">
+        <div class="input-group mb-5">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input class="form-control" type="search" id="contactSearch" placeholder="Search by name or number" aria-label="Search contacts" autocomplete="off">
+        </div>
+        <div class="list-group" id="contactList"></div>
+        <div class="text-center fg-secondary py-5 d-none" id="contactNone"></div>
+    </div>
+    <div class="dialog-footer justify-content-start"><a class="small" href="/contacts.php">Add or change contacts</a></div>
+</dialog>
 <script>window.CONTACTS = <?= json_encode($contacts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
 <?php endif; ?>
 <?php

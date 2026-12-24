@@ -30,7 +30,7 @@ with sync_playwright() as p:
     gone = {i: sha(raw(i)) for i in sql("select fax_id from faxes where fax_file is not null and fax_deleted_at is not null").split()} # deleted by hand in another suite, file kept
     n = int(sql(f"select count(*) from faxes where fax_client_id={SMITH} and fax_file is not null"))
     def form(on):
-        admin.goto(BASE + '/admin/clients.php'); r = admin.locator('tr', has_text='Smith Dental'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#clientModal.show')
+        admin.goto(BASE + '/admin/clients.php'); r = admin.locator('tr', has_text='Smith Dental'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#clientModal[open]')
         admin.set_checked('#clientEncrypt', on)
     # ================ Turning it on
     form(True); admin.wait_for_timeout(300)
@@ -119,7 +119,7 @@ with sync_playwright() as p:
     # A number given to an encrypted client brings its faxes along
     sql(f"UPDATE faxes SET fax_client_id=NULL WHERE fax_id={a}; UPDATE clients SET client_encrypt_faxes=1 WHERE client_id={SMITH}"); poll(); check('faxes nobody owns stay plain', row(a)['enc'] == '0')
     sql(f'UPDATE faxes SET fax_client_id={SMITH} WHERE fax_id={a}'); poll(); check('and are encrypted once they\'re the client\'s', row(a)['enc'] == '1' and sha(get(admin, a).body()) == before[a])
-    dana.goto(BASE + f'/fax.php?id={a}'); path = f"{ST}/{row(a)['file']}"; dana.click('main .dropdown > button, main [aria-label="More"]'); dana.click('button:has-text("Delete")'); dana.wait_for_load_state(); check('deleting removes the file', not os.path.exists(path))
+    dana.goto(BASE + f'/fax.php?id={a}'); path = f"{ST}/{row(a)['file']}"; dana.click('main [data-bs-toggle=menu], main [aria-label="More"]'); dana.click('button:has-text("Delete")'); dana.wait_for_load_state(); check('deleting removes the file', not os.path.exists(path))
     # Many: a batch ends on time and picks up again
     src = sql(f"select concat(fax_file) from faxes where fax_client_id<>{SMITH} and fax_file is not null limit 1")
     t0 = time.time(); left = php(f'convertStoredFaxes(0); echo array_sum(faxesToConvert());'); check('a batch stops when its time is up', time.time() - t0 < 5)

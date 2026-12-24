@@ -36,4 +36,5 @@ The first release for other MSPs.
 
 - Fax carriers are single files in `src/providers/`. Skyetel is the first.
 - The tests run in a real browser against a stand-in carrier, here and on GitHub.
+- The pages use Bootstrap 6.0.0-alpha.2, with plain colors for older browsers in `older-browsers.css`. See "Pages" in [the technical notes](docs/technical-notes.md).
 - Licensed under the AGPL v3.

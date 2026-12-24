@@ -73,7 +73,7 @@ with sync_playwright() as p:
     page.goto(BASE + '/admin/clients.php')
     for name in ['Smith Dental', 'Acme Law']:
         page.click('text=New client')
-        page.wait_for_selector('#clientModal.show')
+        page.wait_for_selector('#clientModal[open]')
         page.fill('#clientModal [name=client_name]', name)
         if name == 'Smith Dental':
             page.fill('#clientModal [name=client_cover_notice]', 'HIPAA NOTICE: This fax contains protected health information for the named recipient only.')
@@ -87,7 +87,7 @@ with sync_playwright() as p:
     page.goto(BASE + '/admin/clients.php')
     page.locator('tr', has_text='Acme Law').locator('button[aria-label=Actions]').click()
     page.locator('tr', has_text='Acme Law').locator('text=Edit').click()
-    page.wait_for_selector('#clientModal.show')
+    page.wait_for_selector('#clientModal[open]')
     check('edit modal filled', page.input_value('#clientModal [name=client_name]') == 'Acme Law')
     page.fill('#clientModal [name=client_name]', 'Acme Law LLC')
     page.click('#clientModal button[type=submit]')
@@ -98,7 +98,7 @@ with sync_playwright() as p:
     page.goto(BASE + '/admin/numbers.php')
     def add_number(display_contains, client_name, label, enable=None):
         page.click('text=Add a number')
-        page.wait_for_selector('#addNumberModal.show')
+        page.wait_for_selector('#addNumberModal[open]')
         page.wait_for_function("document.querySelectorAll('#providerNumber option').length > 2")
         opt = page.locator('#providerNumber option', has_text=display_contains).first
         page.select_option('#providerNumber', value=opt.get_attribute('value'))
@@ -122,7 +122,7 @@ with sync_playwright() as p:
 
     # mfax warning
     page.click('text=Add a number')
-    page.wait_for_selector('#addNumberModal.show')
+    page.wait_for_selector('#addNumberModal[open]')
     opt = page.locator('#providerNumber option', has_text='(412) 555-0301').first
     page.select_option('#providerNumber', value=opt.get_attribute('value'))
     check('mFax warning shows', page.is_visible('#elsewhereWarning') and 'mFax by Documo' in page.inner_text('#elsewhereWarning'))
@@ -134,7 +134,7 @@ with sync_playwright() as p:
     def add_user(name, email_addr, client, limit_to=None, role='user'):
         page.goto(BASE + '/admin/users.php')
         page.click('button:has-text("Invite user")')
-        page.wait_for_selector('#userModal.show')
+        page.wait_for_selector('#userModal[open]')
         page.fill('#userModal [name=user_name]', name)
         page.fill('#userModal [name=user_email]', email_addr)
         page.select_option('#userRole', role)
@@ -161,7 +161,7 @@ with sync_playwright() as p:
     # edit restricted user modal shows the restriction
     page.locator('tr', has_text='Bill Billing').locator('button[aria-label=Actions]').click()
     page.locator('tr', has_text='Bill Billing').locator('text=Edit').click()
-    page.wait_for_selector('#userModal.show')
+    page.wait_for_selector('#userModal[open]')
     check('edit user: limit switch on', page.is_checked('#limitNumbers'))
     check('edit user: billing ticked', page.locator('#numberChoices input:checked').count() == 1)
     check('edit user: invite hidden', not page.is_visible('#sendInvite'))

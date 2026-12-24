@@ -76,7 +76,7 @@ with sync_playwright() as p:
     check('asks first, with the count', msg == [f'Mark all {total} new faxes as read?'], msg)
     check('all of Smith\'s faxes marked read', unread(f"fax_client_id={smith}") == 0)
     check('marked as read by Dana', int(sql(f"select count(*) from faxes where fax_read_by_user_id={dana} and fax_read_at = (select max(fax_read_at) from faxes where fax_read_by_user_id={dana})")) == total)
-    check('says how many', f'Marked {total} faxes as read.' in page.inner_text('.alert-success'))
+    check('says how many', f'Marked {total} faxes as read.' in page.inner_text('.alert.theme-success'))
     check('stays on the same list with its filters', 'q=555' in page.url and 'sort=from' in page.url, page.url)
     check('button gone', page.locator('button:has-text("Mark all as read")').count() == 0)
     check('New badge gone from the menu', page.locator('.navbar .nav-link:has-text("Received") .badge').count() == 0)

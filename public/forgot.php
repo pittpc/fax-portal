@@ -28,18 +28,18 @@ if (isPost()) {
 
 authCardStart('Reset your password');
 ?>
-<p class="small text-body-secondary">Enter your email and we'll send you a link to choose a new password.</p>
+<p class="small fg-secondary">Enter your email and we'll send you a link to choose a new password.</p>
 <form method="post" action="/forgot.php">
     <?= csrfField() ?>
-    <div class="mb-3">
+    <div class="mb-5">
         <label class="form-label" for="email">Email</label>
         <div class="input-group">
             <span class="input-group-text"><i class="bi bi-envelope"></i></span>
             <input class="form-control" type="email" id="email" name="email" required autofocus>
         </div>
     </div>
-    <button class="btn btn-primary w-100" type="submit">Send the link</button>
-    <div class="text-center mt-3"><a class="small" href="/login.php">Back to sign in</a></div>
+    <button class="btn btn-solid theme-primary w-100" type="submit">Send the link</button>
+    <div class="text-center mt-5"><a class="small" href="/login.php">Back to sign in</a></div>
 </form>
 <?php
 authCardEnd();

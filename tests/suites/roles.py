@@ -17,16 +17,16 @@ with sync_playwright() as p:
     b = chrome(p)
     admin = login(b, *ADMIN); admin.on('dialog', lambda d: d.accept())
     def edit_client(**f):
-        admin.goto(BASE + '/admin/clients.php'); r = admin.locator('tr', has_text='Smith Dental'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#clientModal.show')
+        admin.goto(BASE + '/admin/clients.php'); r = admin.locator('tr', has_text='Smith Dental'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#clientModal[open]')
         for k, v in f.items():
             el = admin.locator(f'#clientModal [name={k}]')
             el.select_option(v) if el.evaluate('e => e.tagName') == 'SELECT' else el.fill(v)
     # ================ Making a client admin
-    admin.goto(BASE + '/admin/users.php?q=dana'); r = admin.locator('tr', has_text='dana@'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#userModal.show')
+    admin.goto(BASE + '/admin/users.php?q=dana'); r = admin.locator('tr', has_text='dana@'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#userModal[open]')
     check('three roles', admin.locator('#userRole option').all_inner_texts() == ['User', 'Client admin', 'Global admin'])
     admin.select_option('#userRole', 'client_admin')
     check('client admin: client yes, number limits no, says what it does', admin.is_visible('#userClient') and not admin.is_visible('#limitNumbers') and admin.is_visible('text=adds, changes and turns off its users'))
-    admin.screenshot(path='shots/e0_role.png'); admin.click('#userModal .modal-footer button[type=submit]'); admin.wait_for_load_state()
+    admin.screenshot(path='shots/e0_role.png'); admin.click('#userModal .dialog-footer button[type=submit]'); admin.wait_for_load_state()
     check('saved, badge in the list', sql(f"select user_role from users where user_email='{DANA[0]}'") == 'client_admin' and 'Client admin' in admin.locator('tr', has_text='dana@').inner_text())
     check('audit says so', 'now client admin' in sql("select log_details from audit_log where log_action='user_updated' order by log_id desc limit 1"))
     on = int(sql(f"select count(*) from users where user_client_id={SMITH} and user_disabled_at is null"))
@@ -39,10 +39,10 @@ with sync_playwright() as p:
     check('own office only: no global admins, no other clients, no carrier', 'bill@' in t and 'johnny@' not in t and 'other@roles' not in t and 'skyetel' not in dana.content().lower())
     check('says how many are used', f'{on} of {on+1} used' in t, t[:120]); dana.screenshot(path='shots/e2_client_users.png')
     def new(page, name, mail, role=None):
-        page.goto(BASE + '/users.php'); page.click('button:has-text("Invite user")'); page.wait_for_selector('#userModal.show'); page.fill('#userModal [name=user_name]', name); page.fill('#userModal [name=user_email]', mail)
+        page.goto(BASE + '/users.php'); page.click('button:has-text("Invite user")'); page.wait_for_selector('#userModal[open]'); page.fill('#userModal [name=user_name]', name); page.fill('#userModal [name=user_email]', mail)
         if role: page.select_option('#userRole', role)
-        page.click('#userModal .modal-footer button[type=submit]'); page.wait_for_load_state()
-    dana.click('button:has-text("Invite user")'); dana.wait_for_selector('#userModal.show')
+        page.click('#userModal .dialog-footer button[type=submit]'); page.wait_for_load_state()
+    dana.click('button:has-text("Invite user")'); dana.wait_for_selector('#userModal[open]')
     check('no Global admin to choose, no client to choose', dana.locator('#userRole option').all_inner_texts() == ['User', 'Client admin'] and not dana.is_visible('#userClient') and dana.is_visible('#limitNumbers'))
     dana.check('#limitNumbers'); check('her numbers to pick from', dana.locator('#numberChoices input').count() == int(sql(f'select count(*) from fax_numbers where number_client_id={SMITH}')))
     new(dana, 'New Person', 'new@roles.test')
@@ -117,7 +117,7 @@ with sync_playwright() as p:
     sql(f'UPDATE clients SET client_quota={U + P} WHERE client_id={SMITH}'); t = send(dana, '4125554105', cover=False)
     check('exactly fits: sent', 'on its way' in t, t[:300])
     dana.goto(BASE + '/send.php'); check('used up: button off, says so', dana.is_disabled('#sendButton') and 'has used all' in dana.inner_text('main'))
-    dana.goto(BASE + '/'); check('dashboard says so too', 'has used all' in dana.inner_text('.alert-danger') and f'{U+P} of {U+P} pages' in dana.inner_text('main')); dana.screenshot(path='shots/e6_dashboard.png')
+    dana.goto(BASE + '/'); check('dashboard says so too', 'has used all' in dana.inner_text('.alert.theme-danger') and f'{U+P} of {U+P} pages' in dana.inner_text('main')); dana.screenshot(path='shots/e6_dashboard.png')
     old = sql(f"select f.fax_id from faxes f where fax_client_id={SMITH} and fax_direction='out' and fax_file is not null and fax_deleted_at is null and fax_number_id is not null limit 1"); dana.goto(BASE + f'/fax.php?id={old}'); dana.click('button:has-text("Send again")'); dana.wait_for_load_state()
     check('Send again is held to it too', 'has used all' in dana.inner_text('main'), dana.inner_text('main')[:200])
     t = send(admin, '4125554106') if False else None

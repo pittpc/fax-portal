@@ -11,37 +11,37 @@ function faxStatus(array $fax): array
 {
     switch ($fax['fax_status']) {
         case 'delivered':
-            return ['Delivered', 'text-bg-success'];
+            return ['Delivered', 'theme-success'];
         case 'received':
-            return ['Received', 'text-bg-secondary'];
+            return ['Received', 'theme-secondary'];
         case 'receiving':
-            return ['Receiving', 'text-bg-info'];
+            return ['Receiving', 'theme-info'];
         case 'failed':
             if ($fax['fax_direction'] === 'in') {
-                return ['Not received', 'text-bg-danger'];
+                return ['Not received', 'theme-danger'];
             }
             if (!empty($fax['fax_resent_fax_id'])) {
-                return ['Sent again', 'text-bg-secondary'];
+                return ['Sent again', 'theme-secondary'];
             }
-            return [faxNotSent($fax) ? 'Not sent' : 'Failed', 'text-bg-danger'];
+            return [faxNotSent($fax) ? 'Not sent' : 'Failed', 'theme-danger'];
         case 'waiting':
-            return !empty($fax['fax_send_tries']) ? ['Trying again soon', 'text-bg-warning']
-                : (strtotime($fax['fax_time']) > time() + 60 ? ['Scheduled', 'text-bg-light border'] : ['Queued', 'text-bg-info']);
+            return !empty($fax['fax_send_tries']) ? ['Trying again soon', 'theme-warning']
+                : (strtotime($fax['fax_time']) > time() + 60 ? ['Scheduled', 'badge-outline theme-secondary'] : ['Queued', 'theme-info']);
         default:
             if (!empty($fax['fax_remote_error']) && (int) $fax['fax_remote_retries_left'] > 0) {
-                return ['Retrying', 'text-bg-warning'];
+                return ['Retrying', 'theme-warning'];
             }
             if (strtoupper((string) $fax['fax_remote_state']) === 'SCHEDULED' || empty($fax['fax_remote_id'])) {
-                return ['Queued', 'text-bg-info'];
+                return ['Queued', 'theme-info'];
             }
-            return ['Sending', 'text-bg-info'];
+            return ['Sending', 'theme-info'];
     }
 }
 
 /** Badge for lists. Faxes with a problem say what happened on hover (faxHelp()). $unread shows New in place of the status. */
 function faxStatusBadge(array $fax, bool $unread = false): string
 {
-    [$label, $class] = $unread ? ['New', 'text-bg-primary'] : faxStatus($fax);
+    [$label, $class] = $unread ? ['New', 'theme-primary'] : faxStatus($fax);
     $help = faxHelp($fax);
     $reason = $help ? $help['short'] : faxProblem($fax);
     if ($reason === null) {

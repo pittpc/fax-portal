@@ -94,26 +94,26 @@ $filtering = $search !== '' || $status !== '' || $clientFilter || $faxFilter;
 pageHeader('Secure links', $admin ? 'admin' : 'links');
 echo linkBoxes();
 ?>
-<div class="mb-3">
+<div class="mb-5">
     <h1 class="h3 mb-0">Secure links</h1>
-    <div class="small text-body-secondary">Faxes shared with people who don't use this portal. To make one, open a fax and press <strong>Secure link</strong>.</div>
+    <div class="small fg-secondary">Faxes shared with people who don't use this portal. To make one, open a fax and press <strong>Secure link</strong>.</div>
 </div>
 
-<form class="card card-body mb-3 py-3" method="get">
+<form class="card card-body mb-5 py-5" method="get">
     <?php if ($faxFilter): ?>
         <input type="hidden" name="fax" value="<?= $faxFilter ?>">
-        <div class="small mb-2">Only links to <a href="/fax.php?id=<?= $faxFilter ?>">fax #<?= $faxFilter ?></a>. <a href="/links.php">Show all links</a></div>
+        <div class="small mb-3">Only links to <a href="/fax.php?id=<?= $faxFilter ?>">fax #<?= $faxFilter ?></a>. <a href="/links.php">Show all links</a></div>
     <?php endif; ?>
-    <div class="row g-2 align-items-center">
-        <div class="col-12 col-lg">
+    <div class="row g-3 align-items-center">
+        <div class="col-12 lg:col">
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-search"></i></span>
                 <input class="form-control" type="search" name="q" value="<?= e($search) ?>" placeholder="Search by who it's for, email, fax number or who made it">
             </div>
         </div>
         <?php if ($admin): ?>
-            <div class="col-6 col-lg-auto">
-                <select class="form-select" name="client" onchange="this.form.submit()" aria-label="Client">
+            <div class="col-6 lg:col-auto">
+                <select class="form-control" name="client" onchange="this.form.submit()" aria-label="Client">
                     <option value="">All clients</option>
                     <?php foreach ($clients as $c): ?>
                         <option value="<?= (int) $c['client_id'] ?>" <?= $clientFilter === (int) $c['client_id'] ? 'selected' : '' ?>><?= e($c['client_name']) ?></option>
@@ -121,15 +121,15 @@ echo linkBoxes();
                 </select>
             </div>
         <?php endif; ?>
-        <div class="col-6 col-lg-auto">
-            <select class="form-select" name="status" onchange="this.form.submit()" aria-label="Status">
+        <div class="col-6 lg:col-auto">
+            <select class="form-control" name="status" onchange="this.form.submit()" aria-label="Status">
                 <option value="">Any status</option>
                 <option value="active" <?= $status === 'active' ? 'selected' : '' ?>>Works now</option>
                 <option value="over" <?= $status === 'over' ? 'selected' : '' ?>>Doesn't work any more</option>
             </select>
         </div>
-        <div class="col-auto d-flex gap-2">
-            <button class="btn btn-outline-secondary" type="submit">Search</button>
+        <div class="col-auto d-flex gap-3">
+            <button class="btn btn-outline theme-secondary" type="submit">Search</button>
             <?php if ($filtering): ?><a class="btn btn-link px-1" href="/links.php">Clear</a><?php endif; ?>
         </div>
     </div>
@@ -137,14 +137,14 @@ echo linkBoxes();
 
 <div class="card">
     <?php if (!$links): ?>
-        <div class="card-body text-center text-body-secondary py-5">
-            <i class="bi bi-link-45deg display-6 d-block mb-2"></i>
+        <div class="card-body text-center fg-secondary py-12">
+            <i class="bi bi-link-45deg fs-3xl d-block mb-3"></i>
             <?= $filtering ? 'No links match your filters.' : 'No links yet.' ?>
         </div>
     <?php else: ?>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+                <thead class="table-head">
                 <tr>
                     <th><?= sortLink('For', 'for', $sortKey, $sortDir) ?></th>
                     <th>Fax</th>
@@ -163,19 +163,19 @@ echo linkBoxes();
                     ?>
                     <tr data-href="/fax.php?id=<?= (int) $l['fax_id'] ?>">
                         <td><span class="fw-semibold text-break"><?= e($l['link_for']) ?></span>
-                            <?php if ($l['link_email']): ?><div class="small text-body-secondary text-break"><?= e($l['link_email']) ?></div><?php endif; ?></td>
-                        <td class="small"><a class="text-reset text-decoration-none" href="/fax.php?id=<?= (int) $l['fax_id'] ?>"><?= ($in ? 'From ' : 'To ') . e(formatPhone($in ? $l['fax_from'] : $l['fax_to'])) ?></a>
-                            <div class="text-body-secondary"><?= e(fmtDateShort($l['fax_time'])) ?></div></td>
+                            <?php if ($l['link_email']): ?><div class="small fg-secondary text-break"><?= e($l['link_email']) ?></div><?php endif; ?></td>
+                        <td class="small"><a class="fg-reset text-decoration-none" href="/fax.php?id=<?= (int) $l['fax_id'] ?>"><?= ($in ? 'From ' : 'To ') . e(formatPhone($in ? $l['fax_from'] : $l['fax_to'])) ?></a>
+                            <div class="fg-secondary"><?= e(fmtDateShort($l['fax_time'])) ?></div></td>
                         <?php if ($admin): ?><td><?= e($l['client_name']) ?></td><?php endif; ?>
-                        <td><?= linkBadge($l) ?><?php if ($call = linkCallText($l)): ?><div class="small text-body-secondary"><?= e($call) ?></div><?php endif; ?></td>
-                        <td class="small text-nowrap"><?= (int) $l['link_views'] ?> of <?= (int) $l['link_max_views'] ?><?php if ($l['last_view']): ?><div class="text-body-secondary"><?= e(fmtDateShort($l['last_view'])) ?></div><?php endif; ?></td>
+                        <td><?= linkBadge($l) ?><?php if ($call = linkCallText($l)): ?><div class="small fg-secondary"><?= e($call) ?></div><?php endif; ?></td>
+                        <td class="small text-nowrap"><?= (int) $l['link_views'] ?> of <?= (int) $l['link_max_views'] ?><?php if ($l['last_view']): ?><div class="fg-secondary"><?= e(fmtDateShort($l['last_view'])) ?></div><?php endif; ?></td>
                         <td class="small text-nowrap"><?= e(fmtDate($l['link_expires_at'])) ?></td>
-                        <td class="small"><?= e($l['link_user_name']) ?><div class="text-body-secondary text-nowrap"><?= e(fmtDateShort($l['link_created_at'])) ?></div></td>
+                        <td class="small"><?= e($l['link_user_name']) ?><div class="fg-secondary text-nowrap"><?= e(fmtDateShort($l['link_created_at'])) ?></div></td>
                         <td class="text-end">
                             <?php if ($buttons !== ''): ?>
-                                <div class="dropdown">
-                                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="dropdown" aria-label="Actions"><i class="bi bi-three-dots"></i></button>
-                                    <ul class="dropdown-menu dropdown-menu-end"><?= $buttons ?></ul>
+                                <div>
+                                    <button class="btn btn-sm btn-outline theme-secondary" type="button" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-label="Actions"><i class="bi bi-three-dots"></i></button>
+                                    <div class="menu"><?= $buttons ?></div>
                                 </div>
                             <?php endif; ?>
                         </td>

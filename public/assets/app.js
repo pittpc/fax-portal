@@ -1,20 +1,19 @@
 /* Fax Portal - small page helpers, no framework */
+// Bootstrap is a module, and only loaded here. Its folder has the version in its name, so browsers never mix two.
+import { Dialog, Menu, Tooltip } from './vendor/bootstrap-6.0.0-alpha.2/bootstrap.bundle.min.js';
+
 (function () {
-    'use strict';
+    // Hover text (failed fax reasons)
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
+        new Tooltip(el);
+    });
 
-    if (window.bootstrap) {
-        // Hover text (failed fax reasons)
-        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) {
-            new bootstrap.Tooltip(el);
-        });
-
-        // Row action menus sit inside .table-responsive, which scrolls and so cuts off anything
-        // past its edge. Placing them against the window instead keeps the whole menu visible
-        // when it opens on one of the last rows.
-        document.querySelectorAll('.table-responsive [data-bs-toggle="dropdown"]').forEach(function (toggle) {
-            bootstrap.Dropdown.getOrCreateInstance(toggle, { popperConfig: { strategy: 'fixed' } });
-        });
-    }
+    // Row action menus sit inside .table-responsive, which scrolls and so cuts off anything
+    // past its edge. Placing them against the window instead keeps the whole menu visible
+    // when it opens on one of the last rows.
+    document.querySelectorAll('.table-responsive [data-bs-toggle="menu"]').forEach(function (toggle) {
+        Menu.getOrCreateInstance(toggle, { strategy: 'fixed' });
+    });
 
     // Forms that ask first
     document.addEventListener('submit', function (e) {
@@ -123,7 +122,7 @@
             var button = input.form.querySelector('button[type=submit]');
             setTimeout(function () {
                 button.disabled = true;
-                button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Checking...';
+                button.innerHTML = '<span class="spinner-border spinner-sm"></span>Checking...';
             }, 0);
         });
         // One digit after another: the caret stays at the end wherever someone clicks
@@ -208,7 +207,7 @@
     });
 
     // Edit windows: the button that opens the modal carries the values in data-fill
-    document.addEventListener('show.bs.modal', function (e) {
+    document.addEventListener('show.bs.dialog', function (e) {
         var modal = e.target;
         var btn = e.relatedTarget;
         if (!btn || !btn.hasAttribute('data-fill')) {
@@ -236,7 +235,7 @@
                 field.value = data[key] === null ? '' : data[key];
             }
         });
-        var title = modal.querySelector('.modal-title');
+        var title = modal.querySelector('.dialog-title');
         if (title && btn.getAttribute('data-title')) {
             title.textContent = btn.getAttribute('data-title');
         }
@@ -411,15 +410,15 @@
             hits.slice(0, 200).forEach(function (x) {
                 // Pick one and be done, or add several with the button on the right
                 var item = document.createElement('div');
-                item.className = 'list-group-item d-flex align-items-center gap-2 p-0';
+                item.className = 'list-group-item d-flex align-items-center gap-3 p-0';
                 var b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'btn text-start flex-grow-1 border-0 px-3 py-2 contact-pick';
+                b.className = 'contact-pick flex-grow-1 px-5 py-3';
                 var name = document.createElement('div');
                 name.className = 'fw-semibold';
                 name.textContent = x.name;
                 var sub = document.createElement('div');
-                sub.className = 'small text-body-secondary';
+                sub.className = 'small fg-secondary';
                 sub.textContent = x.show + (x.note ? ' · ' + x.note : '');
                 b.appendChild(name);
                 b.appendChild(sub);
@@ -427,11 +426,11 @@
                     toBox.value = x.show;
                     toName.value = filledName = x.name;
                     onNumber();
-                    bootstrap.Modal.getInstance(picker).hide();
+                    Dialog.getInstance(picker).hide();
                 });
                 var add = document.createElement('button');
                 add.type = 'button';
-                add.className = 'btn btn-sm btn-outline-secondary me-3 contact-add';
+                add.className = 'btn btn-sm btn-outline theme-secondary me-5 contact-add';
                 var on = already.indexOf(x.fax) !== -1;
                 add.textContent = on ? 'Added' : 'Add';
                 add.disabled = on;
@@ -470,11 +469,11 @@
                 firstHit.click();
             }
         });
-        picker.addEventListener('show.bs.modal', function () {
+        picker.addEventListener('show.bs.dialog', function () {
             contactSearch.value = '';
             drawContacts();
         });
-        picker.addEventListener('shown.bs.modal', function () { contactSearch.focus(); });
+        picker.addEventListener('shown.bs.dialog', function () { contactSearch.focus(); });
         fillSuggestions();
         showMore();
     }
@@ -506,7 +505,7 @@
                 var b = e.submitter;
                 setTimeout(function () {
                     b.disabled = true;
-                    b.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Sending...';
+                    b.innerHTML = '<span class="spinner-border spinner-sm"></span>Sending...';
                 }, 0);
             }
         });
@@ -525,14 +524,14 @@
             var nums = (window.NUMBERS_BY_CLIENT || {})[client.value] || [];
             choices.innerHTML = '';
             if (!nums.length) {
-                choices.innerHTML = '<div class="small text-body-secondary">This client has no numbers yet.</div>';
+                choices.innerHTML = '<div class="small fg-secondary">This client has no numbers yet.</div>';
             }
             nums.forEach(function (n) {
                 var id = 'num' + n.id;
                 var div = document.createElement('div');
-                div.className = 'form-check';
-                div.innerHTML = '<input class="form-check-input" type="checkbox" name="numbers[]" value="' + n.id + '" id="' + id + '">'
-                    + '<label class="form-check-label" for="' + id + '"></label>';
+                div.className = 'form-field';
+                div.innerHTML = '<input class="check" type="checkbox" name="numbers[]" value="' + n.id + '" id="' + id + '">'
+                    + '<label for="' + id + '"></label>';
                 div.querySelector('label').textContent = n.text;
                 div.querySelector('input').checked = selected.indexOf(n.id) !== -1;
                 choices.appendChild(div);
@@ -621,7 +620,7 @@
             linkModal.querySelector('[data-generate-password]').click(); // a new password every time
             applyLinkChoices();
         });
-        linkModal.addEventListener('shown.bs.modal', function () { document.getElementById('linkFor').focus(); });
+        linkModal.addEventListener('shown.bs.dialog', function () { document.getElementById('linkFor').focus(); });
         linkModal.querySelector('form').addEventListener('submit', function () {
             var button = linkModal.querySelector('button[type=submit]');
             setTimeout(function () { button.disabled = true; }, 0); // a double click would make two
@@ -630,7 +629,7 @@
     // Secure links: someone called about one
     var calledModal = document.getElementById('calledModal');
     if (calledModal) {
-        calledModal.addEventListener('show.bs.modal', function (e) {
+        calledModal.addEventListener('show.bs.dialog', function (e) {
             document.getElementById('calledSubmit').textContent = e.relatedTarget.getAttribute('data-password-link') === '1' ? 'Show the password' : 'Write it down';
         });
     }
@@ -700,10 +699,10 @@
             }
             if (!warning) {
                 warning = document.createElement('div');
-                warning.className = 'idle-warning alert alert-warning shadow d-flex flex-wrap align-items-center gap-3 mb-0';
+                warning.className = 'idle-warning alert theme-warning shadow d-flex flex-wrap align-items-center gap-5 mb-0';
                 warning.setAttribute('role', 'alert');
-                warning.innerHTML = '<span><i class="bi bi-hourglass-split me-2"></i>Still there? You\'ll be signed out in <span></span>.</span><button class="btn btn-sm btn-dark" type="button">Stay signed in</button>';
-                document.body.appendChild(warning);
+                warning.innerHTML = '<span><i class="bi bi-hourglass-split me-3"></i>Still there? You\'ll be signed out in <span></span>.</span><button class="btn btn-sm btn-solid theme-inverse" type="button">Stay signed in</button>';
+                (document.querySelector('dialog[open]') || document.body).appendChild(warning); // an open window covers the rest of the page
                 askIdle(false); // another tab may be in use
             }
             if (warning !== 'over') {
@@ -728,7 +727,7 @@
         document.addEventListener('visibilitychange', function () {
             if (document.hidden) {
                 leftAt = Date.now();
-            } else if (leftAt && Date.now() - leftAt > 60000 && !document.querySelector('.modal.show, tbody input[type="checkbox"]:checked')
+            } else if (leftAt && Date.now() - leftAt > 60000 && !document.querySelector('dialog[open], tbody input[type="checkbox"]:checked')
                 && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
                 window.location.reload();
             }

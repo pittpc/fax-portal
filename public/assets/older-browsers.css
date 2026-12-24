@@ -1,0 +1,183 @@
+/*
+ * For browsers from before 2024, such as Chrome 122, Safari 17.4 and an iPhone that stops at iOS 16.
+ *
+ * Bootstrap 6 writes its colors with light-dark() and color-mix(), which those can't read: boxes turn
+ * see-through and text ends up dark on dark. People who get a secure link open it with whatever they
+ * have, so here are the same colors again as plain values. Newer browsers skip all of this.
+ *
+ * The values are Bootstrap's own, worked out by a current browser. app.css has a few darker ones.
+ */
+
+@supports not (color: light-dark(#000, #fff)) {
+    :root, [data-bs-theme="light"] {
+        color-scheme: light;
+        --bs-link-color: #0069c7;
+        --bs-link-hover-color: #005aad;
+        --bs-border-color: #c6cbcf;
+        --bs-border-color-translucent: rgba(20, 27, 27, 0.15);
+        --bs-focus-ring-color: #6fc8ff;
+        --bs-primary-fg: #006ac9;
+        --bs-primary-fg-emphasis: #003468;
+        --bs-primary-bg-subtle: #c9eaff;
+        --bs-primary-border: #49bcff;
+        --bs-primary-focus-ring: #6fc8ff;
+        --bs-success-fg-emphasis: #004620;
+        --bs-success-bg-subtle: #cff1dd;
+        --bs-success-border: #60d29b;
+        --bs-danger-fg: #b61e35;
+        --bs-danger-fg-emphasis: #5e0a17;
+        --bs-danger-bg-subtle: #ffdad8;
+        --bs-danger-border: #fa8d8e;
+        --bs-danger-focus-ring: #fda1a0;
+        --bs-warning-base: #ffc900;
+        --bs-warning-fg: #a87700;
+        --bs-warning-fg-emphasis: #745100;
+        --bs-warning-bg: #ffc900;
+        --bs-warning-bg-subtle: #fff6d3;
+        --bs-warning-border: #ffe16b;
+        --bs-warning-contrast: #171a1d;
+        --bs-info-base: #00b4f8;
+        --bs-info-fg: #008ec4;
+        --bs-info-fg-emphasis: #004865;
+        --bs-info-bg: #00b4f8;
+        --bs-info-bg-subtle: #cbf2ff;
+        --bs-info-border: #42d5fd;
+        --bs-info-contrast: #171a1d;
+        --bs-inverse-base: #171a1d;
+        --bs-inverse-fg: #171a1d;
+        --bs-inverse-fg-emphasis: #080a0c;
+        --bs-inverse-bg: #171a1d;
+        --bs-inverse-bg-subtle: #e2e5e7;
+        --bs-inverse-border: #909aa2;
+        --bs-inverse-focus-ring: #818385;
+        --bs-inverse-contrast: #ffffff;
+        --bs-secondary-base: #c6cbcf;
+        --bs-secondary-fg: #5d666e;
+        --bs-secondary-fg-emphasis: #2d3136;
+        --bs-secondary-bg: #e2e5e7;
+        --bs-secondary-bg-subtle: #f1f2f3;
+        --bs-secondary-border: #abb2b8;
+        --bs-secondary-focus-ring: #b9bfc4;
+        --bs-secondary-contrast: #171a1d;
+        --bs-bg-body: #ffffff;
+        --bs-bg-1: #f6f7f8;
+        --bs-bg-2: #f1f2f3;
+        --bs-bg-3: #e2e5e7;
+        --bs-fg-body: #171a1d;
+        --bs-fg-1: #2d3136;
+        --bs-fg-2: #444b51;
+        --bs-fg-3: #5d666e;
+        --bs-fg-4: #77828c;
+        --bs-border-body: #abb2b8;
+        --bs-border-muted: #c6cbcf;
+        --bs-border-subtle: #d4d8db;
+        --bs-border-emphasized: #909aa2;
+        --bs-hr-border-color: var(--bs-border-color);
+        --bs-control-disabled-bg: #e2e5e7;
+        --bs-btn-input-fg: #171a1d;
+        --bs-btn-input-bg: #ffffff;
+        --bs-focus-ring: 3px solid var(--bs-focus-ring-color);
+        --bs-box-shadow: 0 2px 4px -1px rgba(0, 0, 0, .1);
+        --bs-box-shadow-sm: 0 1px 2px rgba(0, 0, 0, .08);
+        --bs-box-shadow-lg: 0 2px 6px -1px rgba(0, 0, 0, .12), 0 10px 20px -4px rgba(0, 0, 0, .12);
+        --bs-box-shadow-xl: 0 3px 8px -1px rgba(0, 0, 0, .15), 0 16px 32px -6px rgba(0, 0, 0, .15);
+        --bs-box-shadow-inset: inset 0 1px 2px rgba(0, 0, 0, .06);
+    }
+
+    /* The top bar, when it's a dark color */
+    [data-bs-theme="dark"] {
+        color-scheme: dark;
+        --bs-border-color: #444b51;
+        --bs-inverse-bg: #f6f7f8;
+        --bs-inverse-focus-ring: #6a6d6f;
+        --bs-inverse-contrast: #171a1d;
+        --bs-bg-body: #080a0c;
+        --bs-bg-1: #0f1214;
+        --bs-bg-2: #171a1d;
+        --bs-fg-body: #f1f2f3;
+        --bs-fg-1: #c6cbcf;
+        --bs-fg-2: #abb2b8;
+        --bs-fg-3: #77828c;
+    }
+
+    @layer custom {
+        .menu {
+            --bs-menu-item-focus-color: #ffffff;
+            --bs-menu-item-focus-bg: #444b51;
+        }
+        .navbar[data-bs-theme="dark"] {
+            --bs-navbar-hover-color: rgba(255, 255, 255, .75);
+        }
+        .dialog:not(.hiding)::backdrop, .drawer:not(.hiding)::backdrop, .lg\:drawer:not(.hiding)::backdrop {
+            background-color: rgba(0, 0, 0, .5);
+        }
+        .table > tbody > tr.table-active, .table-hover > tbody > tr:hover > * {
+            --bs-table-bg-state: rgba(0, 0, 0, .06);
+        }
+    }
+}
+
+/* A button under the mouse: its own color in place of a slightly different one */
+@supports not (color: oklch(from red l c h)) {
+    @layer custom {
+        .btn-solid, .btn-outline {
+            --bs-btn-hover-bg: var(--bs-theme-bg);
+            --bs-btn-hover-border-color: var(--bs-theme-bg);
+            --bs-btn-hover-color: var(--bs-theme-contrast);
+            --bs-btn-active-bg: var(--bs-theme-bg);
+            --bs-btn-active-border-color: var(--bs-theme-bg);
+            --bs-btn-active-color: var(--bs-theme-contrast);
+        }
+    }
+}
+
+/* The tick in a box and the cross on a window, under the name that Chrome 119 and older know */
+@supports not (mask-image: none) {
+    @layer custom {
+        .check::before {
+            -webkit-mask: var(--bs-check-icon-checked) center / contain no-repeat;
+        }
+        .check:indeterminate::before {
+            -webkit-mask-image: var(--bs-check-icon-indeterminate);
+        }
+        .btn-close {
+            -webkit-mask: var(--bs-btn-close-icon) center / contain no-repeat;
+        }
+        .navbar-toggler-icon {
+            -webkit-mask: var(--bs-navbar-toggler-icon) center / contain no-repeat;
+        }
+    }
+}
+
+/* A tick box or switch next to its label, for Firefox 120 and older. Secure links work there; the portal itself needs newer. */
+@supports not selector(:has(a)) {
+    @layer custom {
+        .form-field {
+            grid-template-columns: auto 1fr;
+            column-gap: .5rem;
+            align-items: start;
+        }
+        .form-field > .check, .form-field > .radio, .form-field > .switch {
+            grid-column: 1;
+        }
+        .form-field > :not(.check):not(.radio):not(.switch) {
+            grid-column: 2;
+        }
+        /* Bootstrap's switch can't show that it's on there, so it's a plain tick box */
+        .switch {
+            width: auto;
+            height: auto;
+            padding: 0;
+            background: none;
+            border: 0;
+            box-shadow: none;
+        }
+        .switch::before {
+            content: none;
+        }
+        .switch input {
+            position: static;
+            appearance: auto;
+        }
+    }
+}

@@ -44,7 +44,7 @@ with sync_playwright() as p:
 
     # ================ Keep-for period per client
     def form(v):
-        admin.goto(BASE + '/admin/clients.php'); r = admin.locator('tr', has_text='Smith Dental'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#clientModal.show'); admin.fill('#clientKeep', v)
+        admin.goto(BASE + '/admin/clients.php'); r = admin.locator('tr', has_text='Smith Dental'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#clientModal[open]'); admin.fill('#clientKeep', v)
         admin.locator('#clientKeep').scroll_into_view_if_needed(); admin.wait_for_timeout(250); admin.screenshot(path='shots/j4_keep.png'); admin.click('#clientModal button[type=submit]'); admin.wait_for_load_state(); return admin.inner_text('main')
     old = {}
     for i, (frm, days, cl) in enumerate((('4125554110', 40, SMITH), ('4125554111', 10, SMITH), ('4125554112', 400, SMITH))):
@@ -70,7 +70,7 @@ with sync_playwright() as p:
 
     # ================ Audit log
     sql(f"INSERT INTO audit_log (log_user_id, log_client_id, log_fax_id, log_action, log_details, log_ip, log_created_at) SELECT user_id, user_client_id, {a}, 'fax_viewed', '=HYPERLINK(1)', '1.2.3.4', NOW() - INTERVAL 45 DAY FROM users WHERE user_email='{DANA[0]}'")
-    dana.goto(BASE + f'/fax.php?id={a}'); admin.goto(BASE + f'/fax.php?id={a}'); admin.click('main .dropdown > button'); admin.click('text=Who opened it'); admin.wait_for_load_state(); t = admin.inner_text('main')
+    dana.goto(BASE + f'/fax.php?id={a}'); admin.goto(BASE + f'/fax.php?id={a}'); admin.click('main [data-bs-toggle=menu]'); admin.click('text=Who opened it'); admin.wait_for_load_state(); t = admin.inner_text('main')
     check('one fax\'s history from its page', f'Only fax #{a}' in t and 'Dana' in t and 'Fax opened' in t); admin.screenshot(path='shots/j5_audit.png')
     def table(q): return list(csv.reader(io.StringIO(get(admin, '/admin/audit.php?csv=1&' + q).text())))
     r = get(admin, f'/admin/audit.php?csv=1&client={SMITH}'); rows = list(csv.reader(io.StringIO(r.text()))); n = int(sql(f'select count(*) from audit_log where log_client_id={SMITH}'))

@@ -84,7 +84,7 @@ try:
         page.goto(BASE + f"/fax.php?id={ids['4125553001']}")
         check('fax page: kept until date', 'Kept until' in page.content() and fmt(now + datetime.timedelta(days=30)) in page.content())
         page.goto(BASE + f"/fax.php?id={ids['4125553002']}")
-        check('fax page: due soon is highlighted', page.locator('dd.text-warning-emphasis .bi-hourglass-split').count() == 1)
+        check('fax page: due soon is highlighted', page.locator('dd.fg-emphasis-warning .bi-hourglass-split').count() == 1)
         page.screenshot(path='shots/29_retention_fax.png')
         page.goto(BASE + f"/fax.php?id={ids['4125553003']}")
         check('fax page: removed explains', 'The document was removed on ' + fmt(now) in page.content() and 'kept here for 30 days' in page.content())

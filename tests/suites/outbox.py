@@ -20,7 +20,7 @@ with sync_playwright() as p:
     def go(): dana.click('#sendButton'); dana.wait_for_load_state(); return dana.inner_text('main')
     # ================ Several people
     dana.goto(BASE + '/send.php'); check('starts with one recipient, sends now', dana.locator('.more-recipient').count() == 0 and dana.inner_text('#sendButton').strip() == 'Send fax' and not dana.is_visible('#send_at'))
-    dana.click('text=Contacts >> visible=true >> nth=1') if False else dana.click('[data-bs-target="#pickContact"]'); dana.wait_for_selector('#pickContact.show')
+    dana.click('text=Contacts >> visible=true >> nth=1') if False else dana.click('[data-bs-target="#pickContact"]'); dana.wait_for_selector('#pickContact[open]')
     for n in ('Aliquippa Imaging', 'Beaver Clinic', 'Carnegie Lab'): dana.click(f'[aria-label="Add {n}"]')
     check('picker: several added without closing', dana.is_visible('#pickContact') and dana.locator('.contact-add:disabled').count() >= 3); dana.screenshot(path='shots/l0_picker.png'); dana.click('#pickContact .btn-close'); dana.wait_for_selector('#pickContact', state='hidden')
     vals = [dana.input_value('#to')] + dana.locator('[name="to_more[]"]').evaluate_all('e=>e.map(x=>x.value)'); check('first one fills the main box, the rest get rows', vals == ['(412) 555-4301', '(412) 555-4302', '(412) 555-4303'] and dana.locator('[name="name_more[]"]').first.input_value() == 'Beaver Clinic', vals)

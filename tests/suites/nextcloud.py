@@ -14,7 +14,7 @@ def come(frm, **k): inbound(frm, **k); return poll() + poll()
 with sync_playwright() as p:
     b = chrome(p); admin = login(b, *ADMIN); admin.on('dialog', lambda d: d.accept()); dana = login(b, *DANA); dana.on('dialog', lambda d: d.accept())
     def save(on=True, shot=None, **f):
-        admin.goto(BASE + '/admin/clients.php'); r = admin.locator('tr', has_text='Smith Dental'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Nextcloud copy').click(); admin.wait_for_selector('#nextcloudModal.show'); admin.set_checked('#ncOn', on)
+        admin.goto(BASE + '/admin/clients.php'); r = admin.locator('tr', has_text='Smith Dental'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Nextcloud copy').click(); admin.wait_for_selector('#nextcloudModal[open]'); admin.set_checked('#ncOn', on)
         for k, v in f.items(): admin.set_checked(f'[name=nc_{k}]', v) if isinstance(v, bool) else admin.fill(f'[name=nc_{k}]', v)
         if shot: admin.wait_for_timeout(350); admin.screenshot(path=shot)
         admin.click('#nextcloudModal button[type=submit]'); admin.wait_for_load_state(); return admin.inner_text('main')
@@ -32,7 +32,7 @@ with sync_playwright() as p:
     check('the very same document, dated when it came in', same and abs(os.path.getmtime(f'{DATA}/Office/{got[0]}') - time.time()) < 120); check('Nextcloud lists it', 'Valley%20Lab' in requests.request('PROPFIND', f'{NC}/remote.php/dav/files/{USER}/Office/Incoming%20faxes/{MONTH}/', auth=(USER, APPPASS), headers={'Depth': '1'}, proxies=NP).text)
     check('in the fax\'s history', 'To Nextcloud: Office/Incoming faxes' in sql(f"select log_details from audit_log where log_action='fax_copied' and log_fax_id={f}")); poll(); check('copied once', len(files('Office')) == 1 and sql(f"select count(*) from audit_log where log_action='fax_copied' and log_fax_id={f}") == '1'); check('earlier faxes stay out', fx('4125554400', 'fax_copied_at is null') == '1')
     sql(f"INSERT INTO blocked_senders (block_client_id, block_digits, block_created_at) VALUES ({SMITH}, '4125554402', NOW())"); come('4125554402'); check('junk isn\'t copied', len(files('Office')) == 1); dana.goto(BASE + '/inbox.php?box=junk'); dana.click('button:has-text("Not junk")'); dana.wait_for_load_state(); poll(); check('unless it turns out not to be', len(files('Office')) == 2)
-    dana.goto(BASE + f'/fax.php?id={f}'); dana.click('main .dropdown > button'); dana.click('button:has-text("Delete")'); dana.wait_for_load_state(); poll(); check('deleting in the portal leaves the copy', want in files('Office'))
+    dana.goto(BASE + f'/fax.php?id={f}'); dana.click('main [data-bs-toggle=menu]'); dana.click('button:has-text("Delete")'); dana.wait_for_load_state(); poll(); check('deleting in the portal leaves the copy', want in files('Office'))
     sql("delete from fax_numbers where number_digits='4125554490'") ; come('', to='4125550101'); check('hidden number: still copied', len(files('Office')) == 3, files('Office'))
     # Someone moves the folder; settings change
     shutil.rmtree(DATA + '/Office'); occ('files:scan', USER); come('4125554403'); check('folder removed: made again', len(files('Office')) == 1, files('Office'))

@@ -330,20 +330,20 @@ function passkeySignInButton(string $step, string $next, bool $only = false): st
     }
     return '<div data-passkey-sign-in="' . e($step) . '" data-next="' . e($next) . '" data-csrf="' . e(csrfToken()) . '" data-address="' . e(passkeySite()['origin']) . '" hidden>'
         . ($only ? '' : '<div class="or-line"><span>or</span></div>')
-        . '<div class="alert alert-danger small d-none" data-passkey-message role="alert"></div>'
-        . '<button class="btn btn-' . ($only ? 'primary' : 'outline-primary') . ' w-100" type="button"><i class="bi bi-fingerprint me-2"></i>'
+        . '<div class="alert theme-danger small d-none" data-passkey-message role="alert"></div>'
+        . '<button class="btn btn-' . ($only ? 'solid' : 'outline') . ' theme-primary w-100" type="button"><i class="bi bi-fingerprint"></i>'
         . ($step === 'sign_in' ? 'Sign in with a passkey' : 'Use your passkey') . '</button></div>';
 }
 
 /** Name and password boxes for adding a passkey. passkeys.js does the rest. $setup: from the two-step setup page. */
 function passkeyAddFields(bool $setup = false): string
 {
-    return '<div class="alert alert-danger small d-none" data-passkey-message role="alert"></div>'
-        . ($setup ? '' : '<div class="mb-3"><label class="form-label" for="passkeyName">Name <span class="text-body-secondary small">(optional)</span></label>'
+    return '<div class="alert theme-danger small d-none" data-passkey-message role="alert"></div>'
+        . ($setup ? '' : '<div class="mb-5"><label class="form-label" for="passkeyName">Name <span class="fg-secondary small">(optional)</span></label>'
             . '<div class="input-group"><span class="input-group-text"><i class="bi bi-tag"></i></span>'
             . '<input class="form-control" id="passkeyName" name="name" maxlength="' . PASSKEY_NAME_MAX . '" placeholder="' . e(browserName((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''))) . '"></div>'
             . '<div class="form-text">To tell your passkeys apart.</div></div>')
-        . '<div class="mb-3' . ($setup && passwordJustTyped() ? ' d-none' : '') . '" data-passkey-password><label class="form-label" for="passkeyPassword">Your password</label>'
+        . '<div class="mb-5' . ($setup && passwordJustTyped() ? ' d-none' : '') . '" data-passkey-password><label class="form-label" for="passkeyPassword">Your password</label>'
         . '<div class="input-group"><span class="input-group-text"><i class="bi bi-lock"></i></span>'
         . '<input class="form-control" type="password" id="passkeyPassword" name="current" autocomplete="current-password"' . ($setup && passwordJustTyped() ? '' : ' required') . ' data-password>'
         . showPasswordButton('#passkeyPassword') . '</div></div>';

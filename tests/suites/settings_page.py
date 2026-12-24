@@ -40,7 +40,7 @@ with sync_playwright() as p:
     login(page, 'admin@msp.test', 'AdminPass123!')
 
     page.click('nav >> text=Admin')
-    page.click('.dropdown-menu >> text=Settings')
+    page.click('.menu >> text=Settings')
     page.wait_for_load_state()
     check('Settings in the Admin menu, opens on General', page.url.endswith('/admin/settings.php') and page.locator('.list-group-item.active', has_text='General').count() == 1)
     check('shows config.php values to start', page.input_value('#f_app_name') == 'Fax Portal' and page.input_value('#f_timezone') == 'America/New_York')

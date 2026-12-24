@@ -25,12 +25,12 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
 
     $nav = function (string $key, string $href, string $icon, string $label, int $badge = 0) use ($active) {
         $cls = $key === $active ? ' active' : '';
-        $b = $badge ? ' <span class="badge rounded-pill text-bg-danger ms-1">' . $badge . '</span>' : '';
-        return '<li class="nav-item"><a class="nav-link' . $cls . '" href="' . e($href) . '"><i class="bi ' . $icon . ' me-1"></i>' . e($label) . $b . '</a></li>';
+        $b = $badge ? ' <span class="badge theme-danger">' . $badge . '</span>' : '';
+        return '<li class="nav-item"><a class="nav-link' . $cls . '" href="' . e($href) . '"><i class="bi ' . $icon . '"></i>' . e($label) . $b . '</a></li>';
     };
     ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="light">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -41,22 +41,28 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
     <link rel="apple-touch-icon" href="<?= e(brandIconUrl('apple-touch-icon')) ?>">
     <link rel="manifest" href="/manifest.php">
     <meta name="apple-mobile-web-app-title" content="<?= e($app) ?>">
-    <link rel="stylesheet" href="<?= e(asset('vendor/bootstrap/bootstrap.min.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('vendor/bootstrap-6.0.0-alpha.2/bootstrap.min.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('vendor/bootstrap-icons/bootstrap-icons.min.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
+    <link rel="stylesheet" href="<?= e(asset('older-browsers.css')) ?>">
     <?= brandStyle() ?>
 </head>
 <body class="<?= $bare ? 'bare' : (!empty($user['user_compact_tables']) ? 'compact-tables' : '') ?>"<?= $user && !$bare && !isAdmin($user) && !impersonating() ? ' data-unread="' . $unread . '"' : '' ?><?= $user && !$bare ? ' data-idle="' . idleSeconds() . '"' : '' ?><?= in_array($active, ['dashboard', 'received', 'sent', 'all', 'unassigned'], true) ? ' data-keep-fresh' : '' ?>>
 <?= !$bare && $user && impersonating() ? impersonationBar($user) : '' ?>
 <?php if (!$bare && $user): ?>
-<nav class="navbar navbar-expand-lg app-navbar<?= darkBar() ? ' navbar-dark' : '' ?><?= whiteBar() ? ' white-bar' : '' ?>">
-    <div class="container-xl">
+<nav class="navbar lg:navbar-expand app-navbar<?= whiteBar() ? ' white-bar' : '' ?>" data-bs-theme="<?= darkBar() ? 'dark' : 'light' ?>">
+    <div class="xl:container">
         <a class="navbar-brand fw-semibold" href="/"><?= brandMark() ?></a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Menu">
-            <span class="navbar-toggler-icon"></span>
+        <button class="btn-icon navbar-toggler" type="button" data-bs-toggle="drawer" data-bs-target="#mainNav" aria-controls="mainNav" aria-label="Menu">
+            <span class="navbar-toggler-icon" aria-hidden="true"></span>
         </button>
-        <div class="collapse navbar-collapse" id="mainNav">
-            <ul class="navbar-nav me-auto">
+        <dialog class="drawer drawer-end" id="mainNav" aria-label="Menu">
+            <div class="drawer-header">
+                <div class="fw-semibold"><?= brandMark() ?></div>
+                <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="Close"></button>
+            </div>
+            <div class="drawer-body">
+            <ul class="nav navbar-nav me-auto">
                 <?= $nav('dashboard', '/', 'bi-speedometer2', 'Dashboard') ?>
                 <?= $nav('received', '/inbox.php', 'bi-inbox', 'Received', $unread) ?>
                 <?= $nav('sent', '/inbox.php?box=sent', 'bi-send', 'Sent') ?>
@@ -69,57 +75,56 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
                     <?php if ($unassigned): ?>
                         <?= $nav('unassigned', '/inbox.php?box=unassigned', 'bi-question-circle', 'Unassigned', $unassigned) ?>
                     <?php endif; ?>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle<?= str_starts_with($active, 'admin') ? ' active' : '' ?>" href="#" data-bs-toggle="dropdown"><i class="bi bi-gear me-1"></i>Admin</a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="/admin/settings.php"><i class="bi bi-sliders me-2"></i>Settings</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="/admin/clients.php"><i class="bi bi-building me-2"></i>Clients</a></li>
-                            <li><a class="dropdown-item" href="/admin/numbers.php"><i class="bi bi-telephone me-2"></i>Fax numbers</a></li>
-                            <li><a class="dropdown-item" href="/admin/users.php"><i class="bi bi-people me-2"></i>Users</a></li>
-                            <li><a class="dropdown-item" href="/contacts.php"><i class="bi bi-person-rolodex me-2"></i>Contacts</a></li>
-                            <li><a class="dropdown-item" href="/links.php"><i class="bi bi-link-45deg me-2"></i>Secure links</a></li>
-                            <li><a class="dropdown-item" href="/admin/usage.php"><i class="bi bi-bar-chart me-2"></i>Usage</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="/admin/system.php"><i class="bi bi-activity me-2"></i>System status</a></li>
-                            <li><a class="dropdown-item" href="/admin/audit.php"><i class="bi bi-journal-text me-2"></i>Audit log</a></li>
-                        </ul>
+                    <li class="nav-item">
+                        <a class="nav-link menu-caret<?= str_starts_with($active, 'admin') ? ' active' : '' ?>" href="#" data-bs-toggle="menu"><i class="bi bi-gear"></i>Admin</a>
+                        <div class="menu" data-bs-theme="light">
+                            <a class="menu-item" href="/admin/settings.php"><i class="bi bi-sliders"></i>Settings</a>
+                            <hr class="menu-divider">
+                            <a class="menu-item" href="/admin/clients.php"><i class="bi bi-building"></i>Clients</a>
+                            <a class="menu-item" href="/admin/numbers.php"><i class="bi bi-telephone"></i>Fax numbers</a>
+                            <a class="menu-item" href="/admin/users.php"><i class="bi bi-people"></i>Users</a>
+                            <a class="menu-item" href="/contacts.php"><i class="bi bi-person-rolodex"></i>Contacts</a>
+                            <a class="menu-item" href="/links.php"><i class="bi bi-link-45deg"></i>Secure links</a>
+                            <a class="menu-item" href="/admin/usage.php"><i class="bi bi-bar-chart"></i>Usage</a>
+                            <hr class="menu-divider">
+                            <a class="menu-item" href="/admin/system.php"><i class="bi bi-activity"></i>System status</a>
+                            <a class="menu-item" href="/admin/audit.php"><i class="bi bi-journal-text"></i>Audit log</a>
+                        </div>
                     </li>
                 <?php endif; ?>
             </ul>
-            <a class="btn btn-<?= darkBar() ? 'light' : (whiteBar() ? 'primary' : 'dark') ?> btn-sm me-lg-3 my-2 my-lg-0" href="/send.php"><i class="bi bi-plus-lg me-1"></i>Send a fax</a>
-            <ul class="navbar-nav">
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
-                        <i class="bi bi-person-circle me-1"></i><?= e($user['user_name']) ?>
+            <a class="btn btn-solid theme-<?= whiteBar() ? 'primary' : 'inverse' ?> btn-sm lg:me-5 my-3 lg:my-0" href="/send.php"><i class="bi bi-plus-lg"></i>Send a fax</a>
+            <ul class="nav navbar-nav">
+                <li class="nav-item">
+                    <a class="nav-link menu-caret" href="#" data-bs-toggle="menu" data-bs-placement="bottom-end">
+                        <i class="bi bi-person-circle"></i><?= e($user['user_name']) ?>
                     </a>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        <li><span class="dropdown-item-text small text-body-secondary"><?= e($user['client_name'] ?: config('company_name') . ' global admin') ?></span></li>
-                        <li><a class="dropdown-item" href="/account.php"><i class="bi bi-person me-2"></i>My account</a></li>
+                    <div class="menu" data-bs-theme="light">
+                        <span class="menu-text small fg-secondary"><?= e($user['client_name'] ?: config('company_name') . ' global admin') ?></span>
+                        <a class="menu-item" href="/account.php"><i class="bi bi-person"></i>My account</a>
                         <?php if (!isAdmin($user)): ?>
                             <?php if (linkRule($user) !== LINKS_OFF): ?>
-                                <li><a class="dropdown-item" href="/links.php"><i class="bi bi-link-45deg me-2"></i>Secure links</a></li>
+                                <a class="menu-item" href="/links.php"><i class="bi bi-link-45deg"></i>Secure links</a>
                             <?php endif; ?>
-                            <li><a class="dropdown-item" href="/activity.php"><i class="bi bi-journal-text me-2"></i><?= isClientAdmin($user) ? 'Activity' : 'My activity' ?></a></li>
+                            <a class="menu-item" href="/activity.php"><i class="bi bi-journal-text"></i><?= isClientAdmin($user) ? 'Activity' : 'My activity' ?></a>
                         <?php endif; ?>
                         <?php if (isAdmin($user) || isClientAdmin($user)): ?>
-                            <li><a class="dropdown-item" href="<?= isAdmin($user) ? '/admin/users.php' : '/users.php' ?>?invite=1"><i class="bi bi-person-plus me-2"></i>Invite user</a></li>
+                            <a class="menu-item" href="<?= isAdmin($user) ? '/admin/users.php' : '/users.php' ?>?invite=1"><i class="bi bi-person-plus"></i>Invite user</a>
                         <?php endif; ?>
-                        <li><a class="dropdown-item" href="/help.php"><i class="bi bi-question-circle me-2"></i>Help with faxes</a></li>
-                        <li>
-                            <form method="post" action="/logout.php">
-                                <?= csrfField() ?>
-                                <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Sign out</button>
-                            </form>
-                        </li>
-                    </ul>
+                        <a class="menu-item" href="/help.php"><i class="bi bi-question-circle"></i>Help with faxes</a>
+                        <form method="post" action="/logout.php">
+                            <?= csrfField() ?>
+                            <button class="menu-item" type="submit"><i class="bi bi-box-arrow-right"></i>Sign out</button>
+                        </form>
+                    </div>
                 </li>
             </ul>
-        </div>
+            </div>
+        </dialog>
     </div>
 </nav>
 <?php endif; ?>
-<main class="<?= $bare ? '' : 'container-xl py-4' ?>">
+<main class="<?= $bare ? '' : 'xl:container py-7' ?>">
 <?php
     if (!$bare) {
         renderFlashes();
@@ -130,7 +135,7 @@ function renderFlashes(): void
 {
     foreach (takeFlashes() as $f) {
         $type = $f['type'] === 'error' ? 'danger' : $f['type'];
-        echo '<div class="alert alert-' . e($type) . ' alert-dismissible fade show" role="alert">' . e($f['message'])
+        echo '<div class="alert theme-' . e($type) . ' d-flex justify-content-between" role="alert"><div>' . e($f['message']) . '</div>'
             . '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>';
     }
 }
@@ -155,7 +160,7 @@ function codeBoxes(bool $autofocus = true, bool $wrong = false): string
  */
 function showPasswordButton(string $target, bool $whenTyped = false): string
 {
-    return '<button class="btn btn-outline-secondary' . ($whenTyped ? ' d-none' : '') . '" type="button" data-show-password="' . e($target) . '"'
+    return '<button class="btn btn-outline theme-secondary' . ($whenTyped ? ' d-none' : '') . '" type="button" data-show-password="' . e($target) . '"'
         . ($whenTyped ? ' data-when-typed' : '') . ' title="Show" aria-label="Show password"><i class="bi bi-eye"></i></button>';
 }
 
@@ -163,8 +168,7 @@ function pageFooter(): void
 {
     ?>
 </main>
-<script src="<?= e(asset('vendor/bootstrap/bootstrap.bundle.min.js')) ?>"></script>
-<script src="<?= e(asset('app.js')) ?>"></script>
+<script type="module" src="<?= e(asset('app.js')) ?>"></script>
 </body>
 </html>
 <?php
@@ -177,15 +181,15 @@ function authCardStart(string $title): void
     ?>
 <div class="auth-wrap">
     <div class="auth-card card shadow-sm">
-        <div class="card-body p-4">
-            <div class="text-center mb-4">
+        <div class="card-body p-7">
+            <div class="text-center mb-7">
                 <?php if (brandLogoUrl() !== null): ?>
                     <h1 class="auth-mark<?= whiteBar() ? '' : ' in-color' ?>"><?= brandMark() ?></h1>
                 <?php else: ?>
                     <div class="auth-logo"><i class="bi bi-printer"></i></div>
                     <h1 class="h4 mb-0"><?= e(config('app_name')) ?></h1>
                 <?php endif; ?>
-                <div class="text-body-secondary small"><?= e($title) ?></div>
+                <div class="fg-secondary small"><?= e($title) ?></div>
             </div>
 <?php
     renderFlashes();
@@ -198,7 +202,7 @@ function authCardEnd(): void
         </div>
     </div>
     <?php if ($support): ?>
-        <div class="text-center small text-body-secondary mt-3">Need help? <?= e(implode(' · ', $support)) ?></div>
+        <div class="text-center small fg-secondary mt-5">Need help? <?= e(implode(' · ', $support)) ?></div>
     <?php endif; ?>
 </div>
 <?php

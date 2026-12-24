@@ -412,12 +412,12 @@ function faxHelpBox(array $help, bool $admin): string
         'secondary' => 'bi-arrow-repeat',
         default => 'bi-info-circle',
     };
-    $html = '<div class="alert alert-' . e($help['tone']) . ' fax-help" role="status"><div class="d-flex gap-3">'
-        . '<i class="bi ' . $icon . ' fs-4 lh-1"></i><div class="flex-grow-1">'
+    $html = '<div class="alert theme-' . e($help['tone']) . ' fax-help" role="status"><div class="d-flex gap-5">'
+        . '<i class="bi ' . $icon . ' fs-xl lh-1"></i><div class="flex-grow-1">'
         . '<div class="fw-semibold mb-1">' . e($help['title']) . '</div>'
-        . '<p class="mb-2">' . helpText($help['what']) . '</p>';
+        . '<p class="mb-3">' . helpText($help['what']) . '</p>';
     if ($help['steps']) {
-        $html .= '<div class="small fw-semibold text-uppercase opacity-75 mb-1">What to do</div><ol class="mb-2 ps-3">';
+        $html .= '<div class="small fw-semibold text-uppercase opacity-75 mb-1">What to do</div><ol class="mb-3 ps-5">';
         foreach ($help['steps'] as $s) {
             $html .= '<li>' . helpText($s) . '</li>';
         }
@@ -429,7 +429,7 @@ function faxHelpBox(array $help, bool $admin): string
         $html .= '<a class="small alert-link" href="/help.php">More help with faxes</a>';
     }
     if ($admin && $help['raw'] !== '') {
-        $html .= '<div class="small mt-2 opacity-75">' . e(faxProviderName($help['says'])) . ' said: ' . e($help['raw']) . '</div>';
+        $html .= '<div class="small mt-3 opacity-75">' . e(faxProviderName($help['says'])) . ' said: ' . e($help['raw']) . '</div>';
     }
     return $html . '</div></div></div>';
 }

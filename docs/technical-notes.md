@@ -45,6 +45,16 @@ tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 - The address to send to comes from the browser, so only the four push services are allowed (`PUSH_SERVICES`, plus `push_services` in `config.php`). Otherwise someone could make the server post to an address of their choosing.
 - A device goes when its push service says it's gone (404 or 410), or after 20 failures in a row. A service that doesn't answer is skipped for the rest of that run, so it can't hold up the every-minute check for more than a few seconds.
 
+## Pages (`src/layout/header.php`, `public/assets/`)
+
+- The pages use Bootstrap 6.0.0-alpha.2. It's a preview release, so the next one may rename things: read its migration guide before updating, and don't take a newer version just because there is one.
+- To update it: put `bootstrap.min.css`, `bootstrap.bundle.min.js` and `LICENSE` in `public/assets/vendor/bootstrap-<version>/`, without the `sourceMappingURL` lines, and remove the old folder. Then change the version in `header.php`, `src/db.php`, `app.js` and `lib/README.md`. The version is in the folder's name because `app.js` loads it as a module, without the `?v=` that `asset()` adds.
+- Bootstrap's script is a module and only `app.js` loads it. There's no `window.bootstrap`: anything that opens windows or menus from a script goes in `app.js`.
+- Windows are `<dialog class="dialog">`. The browser puts an open one above everything else and locks the rest of the page, so something that has to show over it goes inside it, like the sign-out warning.
+- `app.css` is in Bootstrap's `custom` layer, so it wins over Bootstrap's components and loses to helper classes such as `mb-3`. Colors are outside the layer, where Bootstrap has them.
+- Bootstrap officially supports Chrome and Edge 138, Firefox 147 and Safari 26 or newer. It colors nearly everything with `light-dark()` and `color-mix()`, which browsers from before 2024 can't read. `older-browsers.css` gives those the same colors as plain values. When Bootstrap's colors change, change them there as well.
+- The `bootstrap` test finds classes that Bootstrap doesn't have, a version that isn't the same everywhere, and colors without a plain value.
+
 ## Logo and color (`src/brand.php`)
 
 - `app.css` has the standard color as CSS variables. `brandStyle()` replaces them in the page head when another one is saved, along with the shades made from it: hover, text on it, and a darker one for text on white. Text always has a contrast of at least 4 to 1 with the color.

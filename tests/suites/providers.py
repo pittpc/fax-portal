@@ -36,7 +36,7 @@ with sync_playwright() as p:
     admin.click('button:has-text("Test Skyetel and Acme Fax")'); admin.wait_for_load_state(); t = admin.inner_text('main'); check('both tested at once', 'Skyetel answered.' in t and 'Acme Fax answered.' in t)
     # ================ Numbers
     def add(digits, provider=None):
-        admin.goto(BASE + '/admin/numbers.php'); admin.click('button:has-text("Add a number")'); admin.wait_for_selector('#addNumberModal.show')
+        admin.goto(BASE + '/admin/numbers.php'); admin.click('button:has-text("Add a number")'); admin.wait_for_selector('#addNumberModal[open]')
         if provider: admin.select_option('#numberProvider', label=provider)
         admin.wait_for_function("document.querySelectorAll('#providerNumber option').length > 2"); return admin.locator('#providerNumber option', has_text=digits).first
     o = add('(412) 555-0101'); check('Skyetel\'s numbers first', o.count() == 1 and admin.locator('#providerNumber option', has_text='555-7711').count() == 0)
@@ -44,7 +44,7 @@ with sync_playwright() as p:
     check('picking Acme loads its numbers and changes the words', o.count() == 1 and admin.locator('#providerNumber option', has_text='555-0101').count() == 0 and names == {'Acme Fax'}, names)
     admin.select_option('#providerNumber', o.get_attribute('value')); check('offers to turn fax on', admin.is_visible('#enableFaxWrap')); admin.screenshot(path='shots/h3_add.png')
     admin.select_option('#addNumberForm [name=client_id]', label='Smith Dental'); admin.click('#addNumberForm button[type=submit]'); admin.wait_for_load_state()
-    check('added, fax turned on there', 'Acme Fax fax is turned on for it' in admin.inner_text('main') or 'Acme Fax' in admin.inner_text('.alert-success'), admin.inner_text('main')[:300])
+    check('added, fax turned on there', 'Acme Fax fax is turned on for it' in admin.inner_text('main') or 'Acme Fax' in admin.inner_text('.alert.theme-success'), admin.inner_text('main')[:300])
     check('stored with its provider and id', sql("select concat(number_provider,' ',number_remote_id) from fax_numbers where number_digits='4125557722'") == 'acme num-Bb2' and json.load(open('acme/acme.json'))['numbers'][1]['fax'])
     o = add('(412) 555-7711', 'Acme Fax'); admin.select_option('#providerNumber', o.get_attribute('value')); check('label from the provider, no fax offer', admin.input_value('#addNumberForm [name=number_label]') == 'Back office' and not admin.is_visible('#enableFaxWrap'))
     admin.select_option('#addNumberForm [name=client_id]', label='Smith Dental'); admin.click('#addNumberForm button[type=submit]'); admin.wait_for_load_state()
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     check('Acme down: Skyetel carries on, and it\'s said', fid(s) != '' and 'poll acme: Could not reach Acme Fax' in log, log)
     admin.goto(BASE + '/admin/system.php'); check('System status opens and shows the error', 'Could not reach Acme Fax' in admin.inner_text('main')); acme(lambda d: d.pop('down')); poll()
     # ================ Moving a number
-    old = sql("select fax_id from faxes where fax_to='4125556612'"); admin.goto(BASE + '/admin/numbers.php'); r = admin.locator('tr', has_text='555-0101'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#editNumberModal.show')
+    old = sql("select fax_id from faxes where fax_to='4125556612'"); admin.goto(BASE + '/admin/numbers.php'); r = admin.locator('tr', has_text='555-0101'); r.locator('button[aria-label=Actions]').click(); r.locator('button', has_text='Edit').click(); admin.wait_for_selector('#editNumberModal[open]')
     check('edit shows where it is now', admin.input_value('#editProvider') == 'skyetel'); admin.select_option('#editProvider', 'acme'); admin.screenshot(path='shots/h7_move.png'); admin.click('#editNumberModal button[type=submit]'); admin.wait_for_load_state()
     check('moved, and in the audit log', sql("select number_provider from fax_numbers where number_digits='4125550101'") == 'acme' and 'moved from Skyetel to Acme Fax' in sql("select log_details from audit_log where log_action='number_updated' order by log_id desc limit 1"))
     send(dana, sql("select number_id from fax_numbers where number_digits='4125550101'"), '4125556614'); poll()

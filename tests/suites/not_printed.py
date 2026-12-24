@@ -84,7 +84,7 @@ with sync_playwright() as p:
     browser = chrome(p)
     dana = login(browser, 'dana@smithdental.test', 'ClientPass123!')
 
-    banner = dana.locator('.alert-warning:has-text("isn\'t printing")')
+    banner = dana.locator('.alert.theme-warning:has-text("isn\'t printing")')
     check('client dashboard: says the fax machine isn\'t printing', banner.count() == 1 and '4 faxes that came in' in banner.inner_text(), banner.all_inner_texts())
     dana.screenshot(path='shots/70_dashboard_not_printing.png')
 
@@ -109,7 +109,7 @@ with sync_playwright() as p:
     pw = sql("select user_password_hash from users where user_email='dana@smithdental.test'")
     sql(f"UPDATE users SET user_password_hash='{pw}' WHERE user_email='bill@smithdental.test'")
     bill = login(browser, 'bill@smithdental.test', 'ClientPass123!')
-    check('user limited to another number: no warning', bill.locator('.alert-warning:has-text("isn\'t printing")').count() == 0)
+    check('user limited to another number: no warning', bill.locator('.alert.theme-warning:has-text("isn\'t printing")').count() == 0)
 
     # Admin: Needs attention names the client
     admin = login(browser, 'admin@msp.test', 'AdminPass123!')
@@ -121,7 +121,7 @@ with sync_playwright() as p:
     inbound('4125558804', status='SUCCESS', state='DELIVERED', error='')
     poll()
     dana.goto(BASE + '/')
-    check('back on: client warning gone', dana.locator('.alert-warning:has-text("isn\'t printing")').count() == 0)
+    check('back on: client warning gone', dana.locator('.alert.theme-warning:has-text("isn\'t printing")').count() == 0)
     admin.goto(BASE + '/')
     check('back on: admin item gone', "isn't printing" not in admin.content())
     dana.goto(BASE + f'/fax.php?id={fb}')
