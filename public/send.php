@@ -219,9 +219,10 @@ pageHeader('Send a fax', 'send');
                         <li class="mb-2">Use <strong>Preview</strong> to see exactly what the other side will get, cover page included.</li>
                         <li class="mb-2">Faxes go to US and Canada numbers, up to <?= (int) config('max_pages') ?> pages.</li>
                         <li class="mb-2">Dark photos and colour fax poorly. A scan or a PDF gives the clearest result.</li>
-                        <li<?= retentionDays() ? ' class="mb-2"' : '' ?>>You'll get an email when it's delivered, or if it doesn't go through.</li>
-                        <?php if (retentionDays()): ?>
-                            <li>Sent faxes are kept here for <?= retentionDays() ?> days, then the document is removed.</li>
+                        <?php $keep = $admin ? 0 : retentionDays($user['user_client_id']); ?>
+                        <li<?= $keep ? ' class="mb-2"' : '' ?>>You'll get an email when it's delivered, or if it doesn't go through.</li>
+                        <?php if ($keep): ?>
+                            <li>Sent faxes are kept here for <?= $keep ?> days, then the document is removed.</li>
                         <?php endif; ?>
                     </ul>
                 </div>

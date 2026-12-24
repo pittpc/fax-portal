@@ -349,8 +349,8 @@ pageHeader('Dashboard', 'dashboard');
         </div>
     </div>
 <?php endif; ?>
-<?php if (!$admin && retentionDays()): ?>
-    <p class="small text-body-secondary mb-3"><i class="bi bi-clock-history me-1"></i><?= e(retentionNotice()) ?></p>
+<?php if (!$admin && retentionDays($user['user_client_id'])): ?>
+    <p class="small text-body-secondary mb-3"><i class="bi bi-clock-history me-1"></i><?= e(retentionNotice($user['user_client_id'])) ?></p>
 <?php endif; ?>
 
 <div class="row g-3 mb-3">

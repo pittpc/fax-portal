@@ -54,15 +54,10 @@ foreach (array_keys($cols) as $k) {
 }
 
 if (get('csv') === '1') {
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="fax-usage-' . $month . '.csv"');
-    header('Cache-Control: private, no-store');
-    $out = fopen('php://output', 'w');
-    // A name starting with = + - or @ would run as a formula in Excel
-    $safe = fn (string $v): string => preg_match('/^[=+\-@\t\r]/', $v) ? "'" . $v : $v;
-    fputcsv($out, array_merge(['Month', 'Client'], array_values($cols)), ',', '"', '');
+    $out = csvDownload('fax-usage-' . $month);
+    csvRow($out, array_merge(['Month', 'Client'], array_values($cols)));
     foreach ($rows as $r) {
-        fputcsv($out, [$month, $safe($r['client_name'] ?? 'No client (unassigned)'), $r['received'], $r['pages_in'], $r['sent'], $r['pages_out'], $r['failed'], number_format((float) $r['cost'], 4, '.', '')], ',', '"', '');
+        csvRow($out, [$month, $r['client_name'] ?? 'No client (unassigned)', $r['received'], $r['pages_in'], $r['sent'], $r['pages_out'], $r['failed'], number_format((float) $r['cost'], 4, '.', '')]);
     }
     exit;
 }

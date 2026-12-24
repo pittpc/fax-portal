@@ -22,6 +22,8 @@ if (isPost()) {
         $quotaStops = post('client_quota_stops') === '0' ? 0 : 1;
         $encrypt = post('client_encrypt_faxes') === '1' ? 1 : 0;
         $was = $id ? one('SELECT * FROM clients WHERE client_id = ?', [$id]) : null;
+        // Empty follows the setting for everyone; 0 is forever
+        $keep = ctype_digit(post('client_retention_days')) ? min(3650, (int) post('client_retention_days')) : null;
         if ($encrypt && $was) {
             $attach = (int) $was['client_allow_attachments']; // greyed out in the form; encrypted faxes are never attached anyway
         }
@@ -35,20 +37,30 @@ if (isPost()) {
                 $keyProblem = $e->getMessage();
             }
         }
+        $fields = [
+            'client_name' => $name,
+            'client_cover_notice' => $notice !== '' ? $notice : null,
+            'client_require_two_step' => $twoStep,
+            'client_allow_attachments' => $attach,
+            'client_encrypt_faxes' => $encrypt,
+            'client_retention_days' => $keep,
+            'client_user_limit' => $userLimit,
+            'client_quota' => $quotaLimit,
+            'client_quota_counts' => $quotaCounts,
+            'client_quota_stops' => $quotaStops,
+        ];
         if ($name === '') {
             flash('error', 'Enter the client\'s name.');
         } elseif ($keyProblem) {
             flash('error', 'Nothing was saved, because encryption can\'t be turned ' . ($encrypt ? 'on' : 'off') . ' right now: ' . $keyProblem);
         } elseif ($id) {
-            q(
-                'UPDATE clients SET client_name = ?, client_cover_notice = ?, client_require_two_step = ?, client_allow_attachments = ?,
-                    client_user_limit = ?, client_quota = ?, client_quota_counts = ?, client_quota_stops = ?, client_encrypt_faxes = ? WHERE client_id = ?',
-                [$name, $notice !== '' ? $notice : null, $twoStep, $attach, $userLimit, $quotaLimit, $quotaCounts, $quotaStops, $encrypt, $id]
-            );
+            q('UPDATE clients SET ' . implode(' = ?, ', array_keys($fields)) . ' = ? WHERE client_id = ?', array_merge(array_values($fields), [$id]));
             $changes = array_filter([
                 $was && (int) $was['client_require_two_step'] !== $twoStep ? 'two-step sign-in ' . ($twoStep ? 'required' : 'optional') : '',
                 $was && (int) $was['client_allow_attachments'] !== $attach ? 'faxes attached to emails ' . ($attach ? 'allowed' : 'not allowed') : '',
                 $was && (int) $was['client_encrypt_faxes'] !== $encrypt ? 'stored faxes ' . ($encrypt ? 'encrypted' : 'not encrypted') : '',
+                $was && (string) $was['client_retention_days'] !== (string) $keep
+                    ? 'documents kept ' . ($keep === null ? 'as long as everyone\'s' : ($keep ? $keep . ' days' : 'forever')) : '',
                 $was && (int) $was['client_user_limit'] !== (int) $userLimit ? 'user limit ' . ($userLimit ?? 'none') : '',
                 $was && [(int) $was['client_quota'], $quotaLimit ? $was['client_quota_counts'] : '', $quotaLimit ? (int) $was['client_quota_stops'] : 0]
                     !== [(int) $quotaLimit, $quotaLimit ? $quotaCounts : '', $quotaLimit ? $quotaStops : 0]
@@ -65,14 +77,18 @@ if (isPost()) {
             if ($toConvert) {
                 flash('info', $toConvert . ' stored fax' . ($toConvert === 1 ? '' : 'es') . ' will be ' . ($encrypt ? 'encrypted' : 'decrypted') . ' over the next few minutes. They can be opened as usual meanwhile.');
             }
+            // Documents already past a new, shorter period go at the next daily cleanup, so there's a little time to change it back
+            $days = $keep ?? (int) config('retention_days', 0);
+            $daysBefore = (int) ($was['client_retention_days'] ?? config('retention_days', 0));
+            $going = $days && (!$daysBefore || $days < $daysBefore)
+                ? (int) val('SELECT COUNT(*) FROM faxes WHERE fax_client_id = ? AND fax_file IS NOT NULL AND fax_time < NOW() - INTERVAL ? DAY', [$id, $days]) : 0;
+            if ($going) {
+                flash('warning', $going . ' stored fax document' . ($going === 1 ? ' is' : 's are') . ' older than ' . $days . ' days and will be removed shortly after midnight. Change it back before then to keep ' . ($going === 1 ? 'it.' : 'them.'));
+            }
             flash('success', 'Saved ' . $name . '.' . ($was && !$was['client_require_two_step'] && $toSetUp
                 ? ' ' . $toSetUp . ' ' . ($toSetUp === 1 ? 'person has' : 'people have') . ' to set up two-step sign-in the next time they open the portal, so let them know.' : ''));
         } else {
-            q(
-                'INSERT INTO clients (client_name, client_cover_notice, client_require_two_step, client_allow_attachments, client_user_limit, client_quota,
-                    client_quota_counts, client_quota_stops, client_encrypt_faxes, client_created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())',
-                [$name, $notice !== '' ? $notice : null, $twoStep, $attach, $userLimit, $quotaLimit, $quotaCounts, $quotaStops, $encrypt]
-            );
+            q('INSERT INTO clients (' . implode(', ', array_keys($fields)) . ', client_created_at) VALUES (' . placeholders($fields) . ', NOW())', array_values($fields));
             $id = lastId();
             audit('client_created', $name, null, $id);
             flash('success', 'Added ' . $name . '. Next, give them a fax number and users.');
@@ -180,7 +196,8 @@ pageHeader('Clients', 'admin');
                     <tr>
                         <td>
                             <span class="fw-semibold"><?= e($c['client_name']) ?></span>
-                            <?php $rules = array_filter([$c['client_require_two_step'] ? 'Two-step sign-in required' : '', $c['client_encrypt_faxes'] ? 'Stored faxes encrypted' : ($c['client_allow_attachments'] ? '' : 'No faxes in emails')]); ?>
+                            <?php $rules = array_filter([$c['client_require_two_step'] ? 'Two-step sign-in required' : '', $c['client_encrypt_faxes'] ? 'Stored faxes encrypted' : ($c['client_allow_attachments'] ? '' : 'No faxes in emails'),
+                                $c['client_retention_days'] === null ? '' : 'Documents kept ' . ((int) $c['client_retention_days'] ? (int) $c['client_retention_days'] . ' days' : 'forever')]); ?>
                             <?php if ($rules): ?><div class="small text-body-secondary"><?= e(implode(' · ', $rules)) ?></div><?php endif; ?>
                             <?php if ($left = $toConvert[(int) $c['client_id']] ?? 0): ?><div class="small text-primary-emphasis"><i class="bi bi-<?= $c['client_encrypt_faxes'] ? 'lock' : 'unlock' ?> me-1"></i><?= $c['client_encrypt_faxes'] ? 'Encrypting' : 'Decrypting' ?> stored faxes, <?= number_format($left) ?> to go</div><?php endif; ?>
                         </td>
@@ -198,7 +215,7 @@ pageHeader('Clients', 'admin');
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="Edit client"
                                                 data-fill="<?= e(json_encode(['client_id' => $c['client_id'], 'client_name' => $c['client_name'], 'client_cover_notice' => $c['client_cover_notice'] ?? '',
-                                                    'client_require_two_step' => (bool) $c['client_require_two_step'], 'client_allow_attachments' => (bool) $c['client_allow_attachments'], 'client_encrypt_faxes' => (bool) $c['client_encrypt_faxes'],
+                                                    'client_require_two_step' => (bool) $c['client_require_two_step'], 'client_allow_attachments' => (bool) $c['client_allow_attachments'], 'client_encrypt_faxes' => (bool) $c['client_encrypt_faxes'], 'client_retention_days' => $c['client_retention_days'] ?? '',
                                                     'client_user_limit' => $c['client_user_limit'] ?? '', 'client_quota' => $c['client_quota'] ?? '', 'client_quota_counts' => $c['client_quota_counts'],
                                                     'client_quota_stops' => (string) $c['client_quota_stops']])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
                                     <li><a class="dropdown-item" href="/admin/numbers.php?client=<?= (int) $c['client_id'] ?>"><i class="bi bi-telephone me-2"></i>Fax numbers</a></li>
@@ -275,6 +292,15 @@ pageHeader('Clients', 'admin');
                         </select>
                         <div class="form-text">You and their client admins get an email at 80% and 100%. Faxes coming in, and ones sent from a fax machine, are never stopped.</div>
                     </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="clientKeep">Keep fax documents for</label>
+                    <div class="input-group settings-int">
+                        <span class="input-group-text"><i class="bi bi-clock-history"></i></span>
+                        <input class="form-control" type="number" id="clientKeep" name="client_retention_days" min="0" max="3650" placeholder="<?= retentionDays() ?: 'Forever' ?>">
+                        <span class="input-group-text">days</span>
+                    </div>
+                    <div class="form-text">Empty follows Settings &gt; Faxes (<?= retentionDays() ? retentionDays() . ' days' : 'forever' ?>). 0 keeps them forever. After that the document is removed for good, and the fax stays listed.</div>
                 </div>
                 <div class="fw-semibold mb-2 border-top pt-3">Security</div>
                 <div class="form-check form-switch mb-2">

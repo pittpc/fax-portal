@@ -1,6 +1,7 @@
 <?php
 /*
- * Actions on several faxes picked on a list: open as one PDF to print, download as a ZIP, mark read, delete.
+ * Actions on several faxes picked on a list: open as one PDF to print, download as a ZIP, mark read, delete, and the
+ * confirmation pages of sent ones.
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -40,6 +41,41 @@ if ($action === 'delete') {
     }
     flash('success', $count(count($faxes)) . ' deleted from the portal.');
     redirect($back);
+}
+
+if ($action === 'confirm') {
+    $done = array_values(array_filter($faxes, 'canConfirmFax'));
+    if (!$done) {
+        flash('info', 'Confirmation pages are for sent faxes, once they\'re delivered or failed.');
+        redirect($back);
+    }
+    $dir = makeTempDir();
+    try {
+        $pages = [];
+        foreach ($done as $i => $f) {
+            $pages[] = $page = $dir . '/' . $i . '.pdf';
+            confirmationPdf(findFaxForUser($user, (int) $f['fax_id']), $page);
+        }
+        $out = $dir . '/out.pdf';
+        count($pages) === 1 ? rename($pages[0], $out) : joinFaxPdfs($pages, $out);
+        foreach ($done as $f) {
+            audit('fax_confirmation', '', (int) $f['fax_id'], (int) $f['fax_client_id']);
+        }
+        session_write_close();
+        header('Content-Type: application/pdf');
+        header('Content-Length: ' . filesize($out));
+        header('Content-Disposition: inline; filename="' . (count($done) === 1 ? confirmationName($done[0]) : 'confirmations-' . date('Y-m-d-Hi') . '.pdf') . '"');
+        header('Cache-Control: private, no-store');
+        readfile($out);
+        removeDir($dir); // exit skips "finally"
+        exit;
+    } catch (RuntimeException $e) {
+        error_log('Confirmation pages: ' . $e->getMessage());
+        flash('error', $admin ? $e->getMessage() : 'The confirmation pages couldn\'t be made. Please ' . supportContact() . '.');
+        redirect($back);
+    } finally {
+        removeDir($dir);
+    }
 }
 
 if ($action === 'print' || $action === 'download') {

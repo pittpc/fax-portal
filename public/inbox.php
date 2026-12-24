@@ -175,9 +175,14 @@ $lineText = function (array $f): string {
     return formatPhone($f['fax_direction'] === 'in' ? $f['fax_to'] : $f['fax_from']);
 };
 
+// Admins see many clients, whose periods can differ: rows and fax pages say when each one goes
+$keepNotice = !$admin ? retentionNotice($user['user_client_id'])
+    : ($clientFilter ? retentionNotice($clientFilter)
+    : (retentionDays() ? 'Fax documents are kept for ' . retentionDays() . ' days, unless a client has its own period. The fax stays in the list after that.' : ''));
+
 pageHeader($titles[$box], $box);
 ?>
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-<?= retentionDays() ? '1' : '3' ?>">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-<?= $keepNotice !== '' ? '1' : '3' ?>">
     <h1 class="h3 mb-0"><?= e($titles[$box]) ?></h1>
     <?php if ($unreadTotal): ?>
         <form method="post" action="<?= e(queryWith([])) ?>" data-confirm="Mark all <?= $unreadTotal ?> new fax<?= $unreadTotal === 1 ? '' : 'es' ?> as read?">
@@ -187,8 +192,8 @@ pageHeader($titles[$box], $box);
         </form>
     <?php endif; ?>
 </div>
-<?php if (retentionDays()): ?>
-    <p class="small text-body-secondary mb-3"><i class="bi bi-clock-history me-1"></i><?= e(retentionNotice()) ?></p>
+<?php if ($keepNotice !== ''): ?>
+    <p class="small text-body-secondary mb-3"><i class="bi bi-clock-history me-1"></i><?= e($keepNotice) ?></p>
 <?php endif; ?>
 
 <?php if ($box === 'unassigned'): ?>
@@ -264,6 +269,9 @@ pageHeader($titles[$box], $box);
         <div class="d-flex flex-wrap gap-2 ms-auto">
             <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="print" formtarget="_blank" data-needs-file><i class="bi bi-printer me-1"></i>Open to print</button>
             <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="download" data-needs-file><i class="bi bi-download me-1"></i>Download</button>
+            <?php if ($box === 'sent'): ?>
+                <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="confirm" formtarget="_blank"><i class="bi bi-patch-check me-1"></i>Confirmations</button>
+            <?php endif; ?>
             <?php if ($canMarkRead): ?>
                 <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="read"><i class="bi bi-envelope-open me-1"></i>Mark as read</button>
             <?php endif; ?>
@@ -402,7 +410,7 @@ pageHeader($titles[$box], $box);
                                 <a class="btn btn-sm btn-outline-secondary" href="/file.php?id=<?= (int) $f['fax_id'] ?>&dl=1" title="Download"><i class="bi bi-download"></i></a>
                             <?php elseif ($f['fax_purged_at']): ?>
                                 <span class="text-body-secondary" tabindex="0" data-bs-toggle="tooltip"
-                                      data-bs-title="Document removed on <?= e(date('M j, Y', strtotime($f['fax_purged_at']))) ?><?= retentionDays() ? ' (faxes are kept ' . retentionDays() . ' days)' : '' ?>"><i class="bi bi-file-earmark-x"></i></span>
+                                      data-bs-title="Document removed on <?= e(date('M j, Y', strtotime($f['fax_purged_at']))) ?><?= retentionDays($f['fax_client_id']) ? ' (faxes are kept ' . retentionDays($f['fax_client_id']) . ' days)' : '' ?>"><i class="bi bi-file-earmark-x"></i></span>
                             <?php endif; ?>
                         </td>
                     </tr>

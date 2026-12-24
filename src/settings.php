@@ -53,7 +53,7 @@ function settingsSchema(): array
                 'help' => 'PHP\'s own upload limits must allow this too (System status checks them).'],
             'max_pages' => ['label' => 'Most pages per fax', 'type' => 'int', 'min' => 1, 'max' => 500, 'suffix' => 'pages', 'icon' => 'bi-files'],
             'retention_days' => ['label' => 'Keep fax documents for', 'type' => 'int', 'min' => 0, 'max' => 3650, 'suffix' => 'days', 'icon' => 'bi-clock-history',
-                'help' => '0 keeps them forever. After this many days the document is removed; the fax stays listed. Users are told on every list.'],
+                'help' => '0 keeps them forever. After this many days the document is removed; the fax stays listed. Users are told on every list. A client can have its own period under Clients.'],
             'allow_pdf_attachments' => ['label' => 'Let users get received faxes attached to the alert email', 'type' => 'bool',
                 'help' => 'When off, alert emails always carry a link instead of the PDF. You can also turn it off for one client under Clients.'],
             'cover_notice' => ['label' => 'Standard cover page notice', 'type' => 'textarea', 'max' => 1000,

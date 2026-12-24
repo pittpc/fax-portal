@@ -378,6 +378,21 @@ function audit(string $action, string $details = '', ?int $faxId = null, ?int $c
 
 // ---------------------------------------------------------------- lists: paging and sorting
 
+/** Starts a CSV download. Returns where to write the rows (csvRow()). */
+function csvDownload(string $name): mixed
+{
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $name . '.csv"');
+    header('Cache-Control: private, no-store');
+    return fopen('php://output', 'w');
+}
+
+/** One row. Text starting with = + - or @ would run as a formula in Excel, so it gets a ' in front. */
+function csvRow(mixed $out, array $cells): void
+{
+    fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'" . $v : $v, $cells), ',', '"', '');
+}
+
 function currentPage(): int
 {
     return max(1, (int) get('page', '1'));

@@ -136,6 +136,20 @@ Both are under **Admin > Clients > Edit**, and empty means no limit.
   - When it's used up, either sending from the portal stops until the 1st, or it only warns. Faxes coming in, and ones sent from a fax machine, can't be stopped, since they never go through the portal first.
   - You and the client's admins get an email at 80% and at 100%. The client's dashboard and Send page show what's left, and so do **Admin > Clients** and **Admin > Usage**.
 
+## Confirmation pages
+
+Once a sent fax is delivered or has failed, **Confirmation** on its page opens a one-page PDF for the file: who it went to and from, when, how many pages, the result, and a picture of the first page. The email about a delivered fax links to it too. On the Sent list, tick several faxes and choose **Confirmations** to get them in one PDF.
+
+The time under Delivered is when the portal heard about it, usually within a minute. Faxes from before this was added don't have it. When a document has been removed, the page is made without the picture.
+
+## How long documents are kept
+
+**Settings > Faxes > Keep fax documents for** applies to everyone. A client can have its own period under **Admin > Clients > Edit**: empty follows the setting for everyone, and 0 keeps documents forever. Documents past the period are removed for good shortly after midnight; the fax itself stays listed. If you shorten a period, the portal tells you how many documents will go, so there's time to change it back.
+
+## Audit log
+
+**Admin > Audit log** can be narrowed down by client, action, date and search, and **CSV** downloads what's showing, with the fax numbers added. To see who opened one fax, use **Who opened it** in the ⋯ menu on its page.
+
 ## Contacts, handling and usage
 
 - **Contacts** belong to the client, and everyone there can add and change them. The Send page picks from them, and lists, the fax page and alert emails show the name instead of just a number. **Import** reads a CSV with a name and fax number per line, or an Outlook export. There's one contact per fax number.
@@ -229,7 +243,7 @@ src/providers/        one file per fax provider: SkyetelProvider.php, and Skyete
 cron/poll.php         the every-minute job
 bin/create_admin.php  first admin / admin password reset
 bin/update_db.php     applies pending sql/updates/ files (settings.schema_version tracks the last one)
-lib/                  PHPMailer 7.5, FPDF 1.9, report-uri/passkeys-php 2.0.1
+lib/                  PHPMailer 7.5, FPDF 1.9, FPDI 2.6 (puts a fax's first page on its confirmation), report-uri/passkeys-php 2.0.1
 storage/              fax PDFs and work folders (not web-reachable)
 tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 ```

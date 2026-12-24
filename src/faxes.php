@@ -64,17 +64,26 @@ function faxProblem(array $fax): ?string
     return null;
 }
 
-// ---------------------------------------------------------------- how long PDFs are kept (retention_days)
+// ---------------------------------------------------------------- how long PDFs are kept (Settings > Faxes, or a client's own period)
 
-function retentionDays(): int
+/** Days a client's documents are kept, or everyone else's without one. 0: forever. */
+function retentionDays(mixed $clientId = null): int
 {
-    return max(0, (int) config('retention_days', 0));
+    static $own = null;
+    $own ??= array_column(all('SELECT client_id, client_retention_days FROM clients WHERE client_retention_days IS NOT NULL'), 'client_retention_days', 'client_id');
+    return max(0, (int) ($own[(int) $clientId] ?? config('retention_days', 0)));
 }
 
-/** One line for lists, emails and the send page. Empty when faxes are kept forever. */
-function retentionNotice(): string
+/** The same in SQL, for faxes joined with their client as c. 0: forever. */
+function retentionSql(): string
 {
-    $days = retentionDays();
+    return 'COALESCE(c.client_retention_days, ' . max(0, (int) config('retention_days', 0)) . ')';
+}
+
+/** One line for lists and the dashboard, for a client's people. Empty when their faxes are kept forever. */
+function retentionNotice(mixed $clientId): string
+{
+    $days = retentionDays($clientId);
     if (!$days) {
         return '';
     }
@@ -84,7 +93,7 @@ function retentionNotice(): string
 /** When this fax's stored PDF is due to be removed (timestamp), or null when it's kept */
 function faxRemovalTime(array $fax): ?int
 {
-    $days = retentionDays();
+    $days = retentionDays($fax['fax_client_id']);
     if (!$days || empty($fax['fax_file'])) {
         return null;
     }
@@ -265,7 +274,7 @@ function sendFax(array $user, array $number, string $toDigits, string $pdfPath, 
     } catch (Throwable $e) {
         $msg = $e instanceof FaxProviderException ? $e->getMessage() : 'Unexpected error: ' . $e->getMessage();
         q(
-            "UPDATE faxes SET fax_status = 'failed', fax_remote_error = ?, fax_notified_at = NOW(), fax_updated_at = NOW() WHERE fax_id = ?",
+            "UPDATE faxes SET fax_status = 'failed', fax_remote_error = ?, fax_finished_at = NOW(), fax_notified_at = NOW(), fax_updated_at = NOW() WHERE fax_id = ?",
             [mb_substr($msg, 0, 500), $faxId]
         );
         audit('fax_send_failed', $desc . ': ' . $msg, $faxId, (int) $number['number_client_id']);
@@ -390,6 +399,10 @@ function saveFaxRecord(string $provider, array $rec, bool $quiet = false): strin
         if ($fax['fax_status'] === 'failed' && $fields['fax_status'] === 'sending' && $handoff) {
             $fields['fax_status'] = 'failed';
         }
+        // When we heard how it ended: for its confirmation page
+        if ($fields['fax_status'] !== $fax['fax_status'] && in_array($fields['fax_status'], ['delivered', 'failed'], true)) {
+            $fields['fax_finished_at'] = now();
+        }
         if ($pages && ($fax['fax_direction'] === 'in' || !$fax['fax_pages'])) {
             $fields['fax_pages'] = $pages;
         }
@@ -437,6 +450,7 @@ function saveFaxRecord(string $provider, array $rec, bool $quiet = false): strin
         'fax_pages' => $pages,
         'fax_via_machine' => $viaMachine ? 1 : 0,
         'fax_time' => $time,
+        'fax_finished_at' => !$quiet && !$stale && in_array($fields['fax_status'], ['delivered', 'failed'], true) ? now() : null,
         'fax_notified_at' => ($quiet || $stale) ? now() : null,
         'fax_created_at' => now(),
         'fax_updated_at' => now(),

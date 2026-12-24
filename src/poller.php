@@ -178,7 +178,7 @@ function recipientsForNumber(int $clientId, ?int $numberId, string $alert = 'use
     );
 }
 
-/** "Kept in the portal until ..." line for alert emails, when retention_days is set */
+/** "Kept in the portal until ..." line for alert emails, when documents are only kept for a while */
 function emailKeptLine(array $fax): string
 {
     if (faxRemovalTime($fax) === null) {
@@ -275,6 +275,7 @@ function sendFaxNotifications(): string
             . emailDetails($details)
             . ($help && $help['steps'] ? emailSteps($help['steps']) : '')
             . emailButton(absUrl('fax.php', ['id' => $fax['fax_id']]), $ok ? 'View the fax' : 'View it and send again')
+            . ($ok ? '<p style="font-size:14px"><a href="' . e(absUrl('confirmation.php', ['id' => $fax['fax_id']])) . '">Get the confirmation page</a> for your files.</p>' : '')
             . emailKeptLine($fax);
         $subject = $ok ? 'Fax delivered to ' . formatPhone($fax['fax_to']) : 'Fax to ' . formatPhone($fax['fax_to']) . ' didn\'t go through';
         if (sendMail($fax['user_email'], $subject, emailLayout($ok ? 'Fax delivered' : 'Fax failed', $html))) {
@@ -308,22 +309,22 @@ function dailyHousekeeping(): string
         }
     }
 
-    $purged = 0;
-    $days = (int) config('retention_days', 0);
-    if ($days > 0) {
-        $rows = all('SELECT fax_id, fax_file FROM faxes WHERE fax_file IS NOT NULL AND fax_time < NOW() - INTERVAL ? DAY', [$days]);
-        foreach ($rows as $fax) {
-            $path = faxFilePath($fax);
-            if ($path) {
-                unlink($path);
-            }
-            q('UPDATE faxes SET fax_file = NULL, fax_purged_at = NOW() WHERE fax_id = ?', [$fax['fax_id']]);
-            $purged++;
+    // Documents past their keep-for period, each client by its own
+    $purged = [];
+    foreach (all(
+        'SELECT f.fax_id, f.fax_file, f.fax_client_id FROM faxes f LEFT JOIN clients c ON c.client_id = f.fax_client_id
+         WHERE f.fax_file IS NOT NULL AND ' . retentionSql() . ' > 0 AND f.fax_time < NOW() - INTERVAL ' . retentionSql() . ' DAY'
+    ) as $fax) {
+        $path = faxFilePath($fax);
+        if ($path) {
+            unlink($path);
         }
-        if ($purged) {
-            audit('retention_purge', 'Removed ' . $purged . ' fax PDFs older than ' . $days . ' days');
-        }
+        q('UPDATE faxes SET fax_file = NULL, fax_purged_at = NOW() WHERE fax_id = ?', [$fax['fax_id']]);
+        $purged[(int) $fax['fax_client_id']] = ($purged[(int) $fax['fax_client_id']] ?? 0) + 1;
+    }
+    foreach ($purged as $clientId => $n) {
+        audit('retention_purge', 'Removed ' . $n . ' fax PDF' . ($n === 1 ? '' : 's') . ' older than ' . retentionDays($clientId) . ' days', null, $clientId ?: null);
     }
 
-    return 'done' . ($purged ? ', ' . $purged . ' PDFs removed' : '');
+    return 'done' . ($purged ? ', ' . array_sum($purged) . ' PDFs removed' : '');
 }

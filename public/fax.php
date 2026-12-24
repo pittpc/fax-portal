@@ -143,6 +143,9 @@ pageHeader($title, $box);
                 <a class="btn btn-outline-secondary" href="/send.php?forward=<?= (int) $fax['fax_id'] ?>&amp;from=<?= (int) $fax['fax_number_id'] ?>"><i class="bi bi-forward me-1"></i>Forward</a>
             <?php endif; ?>
         <?php endif; ?>
+        <?php if (canConfirmFax($fax)): ?>
+            <a class="btn btn-outline-secondary" href="/confirmation.php?id=<?= (int) $fax['fax_id'] ?>" target="_blank"><i class="bi bi-patch-<?= $fax['fax_status'] === 'delivered' ? 'check' : 'exclamation' ?> me-1"></i>Confirmation</a>
+        <?php endif; ?>
         <?php if (!$incoming && $fax['fax_client_id'] && !$resendBlocker): ?>
             <form method="post" action="/fax.php" class="d-inline" data-confirm="Send this fax to <?= e(formatPhone($fax['fax_to'])) ?> again?">
                 <?= csrfField() ?>
@@ -170,6 +173,7 @@ pageHeader($title, $box);
                     </li>
                 <?php endif; ?>
                 <?php if ($admin): ?>
+                    <li><a class="dropdown-item" href="/admin/audit.php?fax=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-journal-text me-2"></i>Who opened it</a></li>
                     <li><a class="dropdown-item" href="/admin/fax_debug.php?id=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-bug me-2"></i>Debug view</a></li>
                 <?php endif; ?>
                 <li>
@@ -199,8 +203,8 @@ pageHeader($title, $box);
                     <i class="bi bi-file-earmark-x display-6 d-block mb-2"></i>
                     <?php if ($fax['fax_purged_at']): ?>
                         The document was removed on <?= e(date('M j, Y', strtotime($fax['fax_purged_at']))) ?>.
-                        <?php if (retentionDays()): ?>
-                            <div class="small mt-2">Faxes are kept here for <?= retentionDays() ?> days. The details stay, but the document itself is removed.</div>
+                        <?php if ($keep = retentionDays($fax['fax_client_id'])): ?>
+                            <div class="small mt-2">Faxes are kept here for <?= $keep ?> days. The details stay, but the document itself is removed.</div>
                         <?php endif; ?>
                     <?php elseif ($incoming && $fax['fax_status'] === 'received'): ?>
                         The fax is still downloading from the carrier. Check back in a minute.

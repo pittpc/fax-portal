@@ -302,12 +302,12 @@ function parseSkyetelTime(mixed $value): ?string
  */
 function recoverIncomingFaxes(): int
 {
-    $days = retentionDays();
     $n = 0;
     foreach (all(
-        "SELECT fax_id, fax_remote_status, fax_remote_state, fax_remote_error, fax_remote_retries_left, fax_pages FROM faxes
-         WHERE fax_provider = 'skyetel' AND fax_direction = 'in' AND fax_status = 'failed' AND fax_pages > 0 AND fax_deleted_at IS NULL AND fax_purged_at IS NULL"
-            . ($days ? ' AND fax_time >= NOW() - INTERVAL ' . (int) $days . ' DAY' : '')
+        "SELECT fax_id, fax_remote_status, fax_remote_state, fax_remote_error, fax_remote_retries_left, fax_pages
+         FROM faxes LEFT JOIN clients c ON c.client_id = fax_client_id
+         WHERE fax_provider = 'skyetel' AND fax_direction = 'in' AND fax_status = 'failed' AND fax_pages > 0 AND fax_deleted_at IS NULL AND fax_purged_at IS NULL
+           AND (" . retentionSql() . ' = 0 OR fax_time >= NOW() - INTERVAL ' . retentionSql() . ' DAY)'
     ) as $f) {
         $rec = ['fax_status' => $f['fax_remote_status'], 'delivery_state' => $f['fax_remote_state'], 'fax_error' => $f['fax_remote_error'],
             'retries_left' => $f['fax_remote_retries_left'], 'fax_pages' => $f['fax_pages']];
