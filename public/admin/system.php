@@ -91,6 +91,7 @@ $proxyFix = $proxyIsThisServer
 $pendingUpdates = pendingSchemaUpdates();
 $checks = [
     ['Visitor IP addresses', !$untrustedProxy, 'Every visitor shows up as ' . $remoteAddr . ', so the audit log and sign-in lockout can\'t tell people apart: ' . $proxyFix],
+    ...array_map(fn ($todo) => ['Settings filled in', false, $todo[0]], settingsToFillIn()),
     ['Database is up to date', !$pendingUpdates, count($pendingUpdates) . ' update' . (count($pendingUpdates) === 1 ? '' : 's') . ' waiting. Run: php ' . APP_ROOT . '/bin/update_db.php'],
     [faxProviderNames() . ' API keys', (bool) activeFaxProviders(), 'Fill in Settings > ' . faxProviderName(defaultFaxProvider()) . '.'],
     ['qpdf (joins cover pages and documents)', qpdfBinary() !== null, function_exists('proc_open') ? 'Install it (apt install qpdf) and check qpdf_path in config.php.' : 'PHP\'s proc_open is turned off for this site. Remove it from disable_functions.'],
@@ -119,7 +120,10 @@ $diskBytes = (int) val('SELECT COALESCE(SUM(fax_file_size), 0) FROM faxes WHERE 
 
 pageHeader('System status', 'admin');
 ?>
-<h1 class="h3 mb-3">System status</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <h1 class="h3 mb-0">System status</h1>
+    <div class="small text-body-secondary">Fax Portal <?= e(APP_VERSION) ?> · <a href="<?= e(APP_SOURCE) ?>/releases" target="_blank" rel="noopener noreferrer">What's new</a></div>
+</div>
 
 <div class="row g-3">
     <div class="col-lg-7">

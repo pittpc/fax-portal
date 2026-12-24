@@ -112,7 +112,7 @@ with sync_playwright() as p:
     check('user limited to another number: no warning', bill.locator('.alert-warning:has-text("isn\'t printing")').count() == 0)
 
     # Admin: Needs attention names the client
-    admin = login(browser, 'admin@pittpc.test', 'AdminPass123!')
+    admin = login(browser, 'admin@msp.test', 'AdminPass123!')
     items = ' '.join(admin.locator('.card:has-text("Needs attention") .list-group-item').all_inner_texts())
     check('admin dashboard: names the client whose fax machine isn\'t printing', "Smith Dental's fax machine on (412) 555-0101 isn't printing: 4 incoming faxes since" in items, items)
     admin.screenshot(path='shots/72_admin_not_printing.png')

@@ -14,7 +14,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 
 $pending = pendingSchemaUpdates();
 if (!$pending) {
-    echo 'Database is up to date (version ' . schemaVersion() . ").\n";
+    echo 'Database is up to date (version ' . schemaVersion() . '). Fax Portal ' . APP_VERSION . ".\n";
     exit(0);
 }
 
@@ -38,4 +38,4 @@ foreach ($pending as $number => $path) {
     echo "done\n";
 }
 
-echo 'Database is up to date (version ' . schemaVersion() . ").\n";
+echo 'Database is up to date (version ' . schemaVersion() . '). Fax Portal ' . APP_VERSION . ".\n";

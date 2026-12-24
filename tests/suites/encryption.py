@@ -94,7 +94,7 @@ with sync_playwright() as p:
     s1 = status(); check('key gone: monitoring says critical', s1['status'] == 'critical' and s1['encryption_key_missing'] == 1 and 'The key for encrypted faxes is missing or wrong' in s1['problems'], s1)
     admin.goto(BASE + '/admin/system.php'); check('System status names the file', KEY + ' is missing' in admin.inner_text('main')); admin.screenshot(path='shots/f4_status.png', full_page=True)
     admin.goto(BASE + '/'); check('dashboard says so', 'key for encrypted faxes is missing' in admin.inner_text('main'))
-    r = get(dana, a); check('opening: plain words for the client, no file names', r.status == 500 and 'PittPC' in r.text() and 'secret' not in r.text(), r.text()[:200])
+    r = get(dana, a); check('opening: plain words for the client, no file names', r.status == 500 and 'Example IT' in r.text() and 'secret' not in r.text(), r.text()[:200])
     dana.goto(BASE + '/send.php'); dana.fill('#to', '4125553706'); dana.set_input_files('#files', PDF); dana.click('#sendButton'); dana.wait_for_load_state()
     check('sending: refused before anything is recorded', 'can\'t be sent right now' in dana.inner_text('main') and sql("select count(*) from faxes where fax_to='4125553706'") == '0', dana.inner_text('main')[:200])
     inbound('4125553707'); acme = sql("select number_digits from fax_numbers join clients on client_id=number_client_id where client_name like 'Acme%' limit 1"); st = json.load(open('skyetel/state.json')); inbound('4125553708', to=acme) if 'to' in inbound.__code__.co_varnames else None

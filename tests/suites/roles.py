@@ -122,7 +122,7 @@ with sync_playwright() as p:
     check('Send again is held to it too', 'has used all' in dana.inner_text('main'), dana.inner_text('main')[:200])
     t = send(admin, '4125554106') if False else None
     log = poll(); am = mails(ADMIN[0], 'has used its whole fax quota'); om = mails(DANA[0], 'Your office has used its faxing')
-    check('emails at 100%: PittPC and the client admin', '1 quota alert' in log and len(am) == 1 and 'Also told: Dana' in am[0]['text'] and len(om) == 1 and 'skyetel' not in om[0]['html'].lower(), (log, [m['subject'] for m in mails()]))
+    check('emails at 100%: Example IT and the client admin', '1 quota alert' in log and len(am) == 1 and 'Also told: Dana' in am[0]['text'] and len(om) == 1 and 'skyetel' not in om[0]['html'].lower(), (log, [m['subject'] for m in mails()]))
     check('plain users aren\'t emailed', not mails('bill@', 'faxing'))
     poll(); check('once', len(mails(ADMIN[0], 'fax quota')) == 1)
     inbound('4125554107'); poll(); check('faxes still come in', sql("select fax_status from faxes where fax_from='4125554107'") == 'received')

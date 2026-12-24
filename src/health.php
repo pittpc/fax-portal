@@ -17,6 +17,29 @@ function portalCounts(): array
     ));
 }
 
+/**
+ * What a new install still has to fill in under Admin > Settings: [text, tab]. Clients would see the sample values, or
+ * couldn't reach anyone.
+ */
+function settingsToFillIn(): array
+{
+    $sample = fn (string $value): bool => $value === '' || (bool) preg_match('/(^|[.@\/])example\.(com|org|net)$/i', rtrim($value, '/'));
+    $todo = [];
+    if (in_array(trim((string) config('company_name')), ['', 'Your Company'], true)) {
+        $todo[] = ['Your company\'s name isn\'t filled in. Clients see it all over the portal.', 'general'];
+    }
+    if ($sample((string) config('base_url'))) {
+        $todo[] = ['The portal\'s address isn\'t filled in, so links in emails don\'t work.', 'general'];
+    }
+    if ($sample((string) config('support_email')) && trim((string) config('support_phone')) === '') {
+        $todo[] = ['There\'s no support email or phone, so clients can\'t see how to reach you.', 'general'];
+    }
+    if ($sample((string) config('mail.from_email'))) {
+        $todo[] = ['The address emails are sent from isn\'t filled in.', 'email'];
+    }
+    return $todo;
+}
+
 /** True when an email failed to send in the last 24 hours */
 function mailFailedLately(): bool
 {

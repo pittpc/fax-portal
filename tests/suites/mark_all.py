@@ -93,7 +93,7 @@ with sync_playwright() as p:
     check('All list: singular wording', page.locator('form:has(button:has-text("Mark all as read"))').get_attribute('data-confirm') == 'Mark all 1 new fax as read?')
 
     # Admins don't get it, and posting it does nothing
-    admin = login(browser, 'admin@pittpc.test')
+    admin = login(browser, 'admin@msp.test')
     admin.goto(BASE + '/inbox.php')
     check('admins: no button', admin.locator('button:has-text("Mark all as read")').count() == 0)
     token = admin.evaluate("() => document.querySelector('input[name=csrf]') && document.querySelector('input[name=csrf]').value")

@@ -106,15 +106,15 @@ with sync_playwright() as p:
 
     # Admin pages use the admin's own saved choice
     ctx.clear_cookies()
-    login(page, 'admin@pittpc.test', 'AdminPass123!')
+    login(page, 'admin@msp.test', 'AdminPass123!')
     page.goto(BASE + '/admin/audit.php')
     check('admin audit starts at 10', rows(page) == 10, rows(page))
     with page.expect_navigation():
         page.select_option('select[aria-label="Rows per page"]', label='50')
     check('admin audit 50', rows(page) == min(50, int(sql('select count(*) from audit_log'))), rows(page))
-    check('admin choice saved separately', sql("select user_rows_per_page from users where user_email='admin@pittpc.test'") == '50' and sql(f"select user_rows_per_page from users where user_id={dana}") == '25')
+    check('admin choice saved separately', sql("select user_rows_per_page from users where user_email='admin@msp.test'") == '50' and sql(f"select user_rows_per_page from users where user_id={dana}") == '25')
     r = page.request.get(BASE + '/inbox.php?per_page=7')
-    check('odd per_page ignored', sql("select user_rows_per_page from users where user_email='admin@pittpc.test'") == '50')
+    check('odd per_page ignored', sql("select user_rows_per_page from users where user_email='admin@msp.test'") == '50')
 
     check('no JS errors', not errors, errors)
     browser.close()

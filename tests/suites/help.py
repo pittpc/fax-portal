@@ -80,7 +80,7 @@ cases = {
     'dropped': ('The call dropped prematurely', 'dropped before the whole fax', 'usually a one-off'),
     'pages': ('Far end cannot receive at the resolution of the image', "pages didn't get through", 'second try'),
     'network': ('NORMAL_TEMPORARY_FAILURE', 'phone network problem', 'Wait a few minutes'),
-    'unknown': ('Something odd 42', 'The reason given: "Something odd 42"', 'call PittPC at 412-555-0000'),
+    'unknown': ('Something odd 42', 'The reason given: "Something odd 42"', 'call Example IT at 412-555-0000'),
     'lost': ('Skyetel never reported on this fax. Check it in the Skyetel portal before sending it again.', 'never heard back', 'so they don\'t get it twice'),
 }
 ids = {k: seed('out', 'failed', fax_sent_by_user_id=int(dana), fax_remote_error=v[0]) for k, v in cases.items()}
@@ -188,7 +188,7 @@ with sync_playwright() as p:
     page.screenshot(path='shots/54_help.png', full_page=True)
 
     # Admin: raw Skyetel text, and the dashboard item
-    admin = login('admin@pittpc.test', 'AdminPass123!')
+    admin = login('admin@msp.test', 'AdminPass123!')
     admin.goto(BASE + f'/fax.php?id={ids["busy"]}')
     check('admin sees Skyetel\'s own words', 'Skyetel said: USER_BUSY' in help_box(admin))
     sql(f"UPDATE faxes SET fax_resent_fax_id = NULL WHERE fax_id = {lid}")

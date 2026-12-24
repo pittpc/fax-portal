@@ -6,7 +6,7 @@ srv = ps.start()
 pw = sql("select user_password_hash from users where user_email='dana@smithdental.test'")
 SMITH = sql("select client_id from clients where client_name='Smith Dental'")
 DANA_ID = sql("select user_id from users where user_email='dana@smithdental.test'")
-ADMIN_ID = sql("select user_id from users where user_email='admin@pittpc.test'")
+ADMIN_ID = sql("select user_id from users where user_email='admin@msp.test'")
 sql(f"UPDATE users SET user_password_hash='{pw}', user_disabled_at=NULL, user_totp_secret=NULL, user_totp_enabled_at=NULL, user_notify_received=1, user_notify_sent=1, user_notify_problems=1 WHERE user_email LIKE '%@smithdental.test'")
 sql("UPDATE clients SET client_require_two_step=0, client_archived_at=NULL; DELETE FROM login_attempts; DELETE FROM push_devices; DELETE FROM settings WHERE setting_key='push_keys'")
 LINE = sql(f"select number_digits from fax_numbers where number_client_id={SMITH} order by number_id limit 1")
@@ -52,12 +52,12 @@ sql("""REPLACE INTO settings VALUES ('cfg.base_url', '"http://localhost:18080"')
 
 # ================ The app on a home screen
 r = s.get(BASE + '/manifest.php'); m = r.json()
-check('manifest: name, whole portal, its own window', m['name'] == 'PittPC Fax' and m['start_url'] == '/' and m['scope'] == '/' and m['display'] == 'standalone' and r.headers['Content-Type'] == 'application/manifest+json', m)
+check('manifest: name, whole portal, its own window', m['name'] == 'Fax Portal' and m['start_url'] == '/' and m['scope'] == '/' and m['display'] == 'standalone' and r.headers['Content-Type'] == 'application/manifest+json', m)
 def size(b): return '%dx%d' % struct.unpack('>II', b[16:24])
 ok = all(size(s.get(BASE + i['src']).content) == i['sizes'] for i in m['icons'])
 check('its icons exist in the sizes it says, one made for round frames', ok and [i['purpose'] for i in m['icons']] == ['any', 'any', 'maskable'])
 page = requests.get(BASE + '/login.php', proxies=NP).text
-check('every page points to it, signed out too', '<link rel="manifest" href="/manifest.php">' in page and 'apple-touch-icon' in page and 'apple-mobile-web-app-title" content="PittPC Fax"' in page)
+check('every page points to it, signed out too', '<link rel="manifest" href="/manifest.php">' in page and 'apple-touch-icon' in page and 'apple-mobile-web-app-title" content="Fax Portal"' in page)
 check('apple\'s icon has no see-through corners', size(s.get(BASE + '/assets/icons/apple-touch-icon.png').content) == '180x180')
 sw = s.get(BASE + '/sw.js').text
 check('the background script keeps nothing and handles no pages', 'caches' not in sw and "'fetch'" not in sw)
@@ -86,7 +86,7 @@ with sync_playwright() as pw_:
     check('it arrives, and only the browser can open it', len(m) == 1 and m[0]['title'] == 'It works' and b'It works' not in ps.got[0]['body'], m)
     head, claims, k = ps.token(ps.got[0])
     h = ps.got[0]['headers']
-    check('signed the way push services want it', head['alg'] == 'ES256' and claims['aud'] == 'https://localhost:18096' and 0 < claims['exp'] - time.time() <= 86400 and claims['sub'] == 'mailto:support@pittpc.com', claims)
+    check('signed the way push services want it', head['alg'] == 'ES256' and claims['aud'] == 'https://localhost:18096' and 0 < claims['exp'] - time.time() <= 86400 and claims['sub'] == 'mailto:support@msp.test', claims)
     check('with the key the page was given', k == keys.split(' ')[0])
     check('with the right headers', h['content-encoding'] == 'aes128gcm' and int(h['ttl']) == 86400 and h['urgency'] == 'high', h)
 

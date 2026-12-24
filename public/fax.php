@@ -33,7 +33,7 @@ if (isPost()) {
         redirect($back);
     }
 
-    // Who's handling it: the office's own business, so not for PittPC staff. First one to press it gets it.
+    // Who's handling it: the office's own business, so not for global admins. First one to press it gets it.
     if ($action === 'handle' && !$admin && $fax['fax_direction'] === 'in') {
         $mine = q('UPDATE faxes SET fax_handled_by_user_id = ?, fax_handled_at = NOW() WHERE fax_id = ? AND fax_handled_at IS NULL', [$user['user_id'], $fax['fax_id']])->rowCount();
         if ($mine) {
@@ -138,7 +138,7 @@ if (isPost()) {
     redirect('/fax.php?id=' . $fax['fax_id']);
 }
 
-// Opening a received fax marks it read for the client (PittPC staff looking at it doesn't, as themselves or as someone there)
+// Opening a received fax marks it read for the client (a global admin looking at it doesn't, as themselves or as someone there)
 if (!$admin && !impersonating() && !$fax['fax_junk'] && $fax['fax_direction'] === 'in' && $fax['fax_status'] === 'received' && !$fax['fax_read_at']) {
     q('UPDATE faxes SET fax_read_at = NOW(), fax_read_by_user_id = ? WHERE fax_id = ?', [$user['user_id'], $fax['fax_id']]);
     $fax['fax_read_at'] = now();

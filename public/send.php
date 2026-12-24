@@ -275,7 +275,7 @@ pageHeader('Send a fax', 'send');
                     <ul class="ps-3 mb-0">
                         <li class="mb-2">Use <strong>Preview</strong> to see exactly what the other side will get, cover page included.</li>
                         <li class="mb-2">Faxes go to US and Canada numbers, up to <?= (int) config('max_pages') ?> pages.</li>
-                        <li class="mb-2">Dark photos and colour fax poorly. A scan or a PDF gives the clearest result.</li>
+                        <li class="mb-2">Dark photos and color fax poorly. A scan or a PDF gives the clearest result.</li>
                         <?php $keep = $admin ? 0 : retentionDays($user['user_client_id']); ?>
                         <li<?= $keep ? ' class="mb-2"' : '' ?>>You'll get an email when it's delivered, or if it doesn't go through.</li>
                         <?php if ($keep): ?>

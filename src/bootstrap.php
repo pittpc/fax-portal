@@ -15,6 +15,7 @@ if (!is_file(APP_ROOT . '/config.php')) {
 $GLOBALS['APP_CONFIG'] = require APP_ROOT . '/config.php';
 
 require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/version.php';
 
 date_default_timezone_set((string) config('timezone', 'UTC'));
 

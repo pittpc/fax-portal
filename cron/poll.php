@@ -1,7 +1,7 @@
 <?php
 /*
  * Run every minute from cron:
- *   * * * * * php /path/to/pittpc-fax/cron/poll.php >/dev/null
+ *   * * * * * php /path/to/fax-portal/cron/poll.php >/dev/null
  * Add -v to see what it did.
  */
 

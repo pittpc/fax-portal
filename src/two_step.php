@@ -3,7 +3,7 @@
  * Two-step sign-in: a 6-digit code from an authenticator app (TOTP, RFC 6238) after the password.
  *
  * Anyone can turn it on under My account. A client can require it for their staff, and Settings > Security
- * can require it for PittPC admins; people it's required for are walked through setting it up before they can
+ * can require it for global admins; people it's required for are walked through setting it up before they can
  * open anything else. A passkey (src/passkeys.php) does instead of the app. The secret is stored encrypted (storage/secret.key). Recovery codes and trusted-computer
  * cookies are stored as hashes.
  */
@@ -12,6 +12,7 @@ const TWO_STEP_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; // base32
 const TWO_STEP_PERIOD = 30;
 const TWO_STEP_PENDING_MINUTES = 10;
 const RECOVERY_CODE_COUNT = 8;
+// An old name. Changing it would make every trusted computer ask for a code again.
 const TRUSTED_DEVICE_COOKIE = 'pittpcfax_device';
 
 // ---------------------------------------------------------------- codes

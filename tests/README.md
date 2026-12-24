@@ -38,6 +38,8 @@ A suite is a Python file in `suites/`, named in the list at the top of `run.sh`.
 
 `basics` sets up a client with users and numbers. Every suite after it starts from that same point, whatever the others did.
 
+`bash tests/run.sh screenshots` takes the README's pictures again, with made-up data. They end up in the work folder's `shots/docs/`; copy the ones that changed to `docs/screenshots/`.
+
 `tables.sh` checks that `sql/updates/` and `sql/schema.sql` end up with the same tables.
 
 What they can't tell you: whether the real Skyetel still answers the way `mock_skyetel.php` does, and whether notifications reach real phones.

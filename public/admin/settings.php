@@ -66,7 +66,7 @@ function settingField(string $key, array $f, ?array $old, array $errors, array $
     $help = !empty($f['help']) ? '<div class="form-text">' . e($f['help']) . '</div>' : '';
     $error = isset($errors[$key]) ? '<div class="invalid-feedback d-block">' . e($errors[$key]) . '</div>' : '';
     $icon = !empty($f['icon']) ? '<span class="input-group-text"><i class="bi ' . e($f['icon']) . '"></i></span>' : '';
-    $label = '<label class="form-label" for="' . $id . '">' . e($f['label']) . (empty($f['required']) && in_array($f['type'], ['text', 'email'], true) ? ' <span class="text-body-secondary small">(optional)</span>' : '') . '</label>';
+    $label = '<label class="form-label" for="' . $id . '">' . e($f['label']) . (empty($f['required']) && in_array($f['type'], ['text', 'email', 'url'], true) ? ' <span class="text-body-secondary small">(optional)</span>' : '') . '</label>';
 
     switch ($f['type']) {
         case 'bool':

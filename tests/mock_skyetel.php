@@ -80,7 +80,7 @@ if ($path === '/_test/inbound' && $method === 'POST') {
         'start_time' => gmdate('Y-m-d H:i:s'), 'insert_time' => gmdate('Y-m-d H:i:s'), 'cost' => 0.0,
         'callid' => bin2hex(random_bytes(8)), 'file_name' => $id . '.pdf',
         'src_route' => '1' . $digits($_POST['from']), 'dst_route' => '1' . $digits($_POST['to']), 'size' => filesize($dir . '/files/' . $id . '.pdf'),
-        'tenant' => ['id' => 1, 'tenant_code' => 'T1', 'name' => 'PittPC'], 'direction' => true,
+        'tenant' => ['id' => 1, 'tenant_code' => 'T1', 'name' => 'Example IT'], 'direction' => true,
     ];
     $save();
     $json(['id' => $id]);
@@ -105,7 +105,7 @@ if ($path === '/_test/ata' && $method === 'POST') {
         'start_time' => gmdate('Y-m-d H:i:s', time() - 60 * (int) ($_POST['ago'] ?? 0)), 'insert_time' => gmdate('Y-m-d H:i:s'), 'cost' => '0.000000',
         'callid' => bin2hex(random_bytes(8)), 'file_name' => $id . '.pdf',
         'src_route' => '+1' . $digits($_POST['from']), 'dst_route' => '+1' . $digits($_POST['to']), 'size' => filesize($dir . '/files/' . $id . '.pdf'),
-        'tenant' => ['id' => 1, 'tenant_code' => 'T1', 'name' => 'PittPC'], 'direction' => 1,
+        'tenant' => ['id' => 1, 'tenant_code' => 'T1', 'name' => 'Example IT'], 'direction' => 1,
     ];
     $state['faxes'][] = $handoff;
     if (($_POST['deliver'] ?? 'now') === 'now') {
@@ -184,7 +184,7 @@ if ($path === '/v1/vfaxes' && $method === 'POST') {
         'start_time' => gmdate('Y-m-d H:i:s'), 'insert_time' => gmdate('Y-m-d H:i:s'), 'cost' => 0,
         'callid' => bin2hex(random_bytes(8)), 'file_name' => 'fax.pdf',
         'src_route' => (string) $_POST['src_route'], 'dst_route' => (string) $_POST['dst_route'], 'size' => filesize($dir . '/files/' . $id . '.pdf'),
-        'tenant' => ['id' => 1, 'tenant_code' => 'T1', 'name' => 'PittPC'], 'direction' => false,
+        'tenant' => ['id' => 1, 'tenant_code' => 'T1', 'name' => 'Example IT'], 'direction' => false,
     ];
     $state['faxes'][] = $fax;
     $save();

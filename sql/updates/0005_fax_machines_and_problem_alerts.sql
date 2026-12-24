@@ -1,4 +1,4 @@
--- Which fax numbers have a fax machine connected (through a fax ATA), and when PittPC and the office were last
+-- Which fax numbers have a fax machine connected (through a fax ATA), and when the admins and the office were last
 -- told it isn't printing (cleared once it prints again)
 ALTER TABLE fax_numbers
     ADD COLUMN number_has_machine TINYINT(1) NOT NULL DEFAULT 0 AFTER number_label,

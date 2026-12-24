@@ -1,4 +1,4 @@
--- PittPC Fax Portal schema (MariaDB 10.5+ / MySQL 8+)
+-- Fax Portal schema (MariaDB 10.5+ / MySQL 8+)
 
 SET NAMES utf8mb4;
 

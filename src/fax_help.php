@@ -3,7 +3,7 @@
  * Plain-language help for faxes that didn't go as planned: what happened, and what to do next.
  * Used on the fax page, as hover text in the lists, in failed-fax emails and on the dashboard.
  * Providers don't agree on error texts (and Skyetel doesn't document its own), so the cause is worked out from keywords.
- * Clients don't know which carrier PittPC uses: everything here calls it "the fax service", and any
+ * Clients don't have to know which carrier the MSP uses: everything here calls it "the fax service", and any
  * text that comes from a provider goes through carrierless(). Only admins see its own words.
  */
 
@@ -117,10 +117,10 @@ function faxNotSent(array $fax): bool
     return $fax['fax_direction'] === 'out' && $fax['fax_status'] === 'failed' && isMachineHandoff($fax);
 }
 
-/** "call PittPC at 412-555-1234 or email support@pittpc.com" */
+/** "call Example IT at 412-555-1234 or email support@example.com" */
 function supportContact(): string
 {
-    $who = (string) config('company_name', 'PittPC');
+    $who = (string) config('company_name');
     $phone = trim((string) config('support_phone', ''));
     $email = trim((string) config('support_email', ''));
     if ($phone && $email) {

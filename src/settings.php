@@ -32,6 +32,8 @@ function settingsSchema(): array
                 'help' => 'Shown on the sign-in page and in emails.'],
             'support_phone' => ['label' => 'Support phone', 'type' => 'text', 'max' => 50, 'icon' => 'bi-telephone'],
             'timezone' => ['label' => 'Time zone', 'type' => 'select', 'options' => $zones, 'required' => true, 'icon' => 'bi-clock'],
+            'source_url' => ['label' => 'Link to your version\'s source code', 'type' => 'url', 'icon' => 'bi-code-slash',
+                'help' => 'Only if you\'ve changed the portal\'s code. Its license (AGPL v3) says the people who use your version can get it, so the Help page links here. Leave empty otherwise.'],
         ]],
         ...$providers,
         'email' => ['label' => 'Email', 'icon' => 'bi-envelope', 'fields' => [
@@ -93,6 +95,7 @@ function settingsFromFileOnly(): array
 /** For settings an older config.php doesn't have, so the Settings page shows what's really in effect */
 const SETTING_DEFAULTS = [
     'alerts_email' => '',
+    'source_url' => '',
     'junk_counts' => false,
     'trust_this_server' => true,
     'trusted_proxies' => [],

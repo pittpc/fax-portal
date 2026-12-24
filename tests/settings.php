@@ -2,10 +2,10 @@
 /* The config.php the tests run with. tests/run.sh fills in the database. */
 
 return [
-    'app_name'       => 'PittPC Fax',
-    'company_name'   => 'PittPC',
+    'app_name'       => 'Fax Portal',
+    'company_name'   => 'Example IT',
     'base_url'       => 'http://127.0.0.1:18080',
-    'support_email'  => 'support@pittpc.com',
+    'support_email'  => 'support@msp.test',
     'support_phone'  => '',
     'timezone'       => 'America/New_York',
 
@@ -22,8 +22,8 @@ return [
 
     // Kept in the work folder's mail/, never sent
     'mail' => [
-        'from_email'  => 'fax@pittpc.com',
-        'from_name'   => 'PittPC Fax',
+        'from_email'  => 'fax@msp.test',
+        'from_name'   => 'Fax Portal',
         'smtp_host'   => '127.0.0.1',
         'smtp_port'   => 18025,
         'smtp_secure' => '',

@@ -1,4 +1,4 @@
-/* PittPC Fax Portal - small page helpers, no framework */
+/* Fax Portal - small page helpers, no framework */
 (function () {
     'use strict';
 

@@ -213,11 +213,11 @@ with sync_playwright() as pw_:
 
     # ================ The address
     dana.out(); dana.password(*DANA); add(d, DANA[1], 'Old address'); d.wait_for_selector('#passkeys .list-group-item')
-    sql("UPDATE passkeys SET passkey_site='old.pittpc.com'"); sql(f"UPDATE clients SET client_require_two_step=1 WHERE client_id={SMITH}")
+    sql("UPDATE passkeys SET passkey_site='old.msp.test'"); sql(f"UPDATE clients SET client_require_two_step=1 WHERE client_id={SMITH}")
     dana.out(); dana.presence(False); dana.password(*DANA)
     check('portal moved to a new address: old passkeys don\'t lock anyone out', 'two_step_setup' in d.url, d.url)
     sql(f"UPDATE clients SET client_require_two_step=0 WHERE client_id={SMITH}"); d.goto(BASE + '/account.php')
-    check('and say why they stopped', "Made for old.pittpc.com, so it doesn't work here" in d.inner_text('#passkeys'))
+    check('and say why they stopped', "Made for old.msp.test, so it doesn't work here" in d.inner_text('#passkeys'))
     d.goto('http://127.0.0.1:18080/login.php')
     check('no button at another address', not d.is_visible('button:has-text("Sign in with a passkey")') and d.is_visible('button:has-text("Sign in")'))
     sql("""REPLACE INTO settings VALUES ('cfg.base_url', '"http://127.0.0.1:18080"')"""); d.goto('http://127.0.0.1:18080/login.php')

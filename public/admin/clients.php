@@ -1,6 +1,6 @@
 <?php
 /*
- * Admin: clients (the businesses PittPC provides fax to).
+ * Admin: clients (the businesses you provide fax to).
  */
 require dirname(__DIR__, 2) . '/src/bootstrap.php';
 
@@ -25,7 +25,7 @@ if (isPost()) {
         // Empty follows the setting for everyone; 0 is forever
         $keep = ctype_digit(post('client_retention_days')) ? min(3650, (int) post('client_retention_days')) : null;
         if ($encrypt && $was) {
-            $attach = (int) $was['client_allow_attachments']; // greyed out in the form; encrypted faxes are never attached anyway
+            $attach = (int) $was['client_allow_attachments']; // grayed out in the form; encrypted faxes are never attached anyway
         }
         // The key has to be there, both to encrypt what's stored and to decrypt it again
         $keyProblem = null;

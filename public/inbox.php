@@ -18,7 +18,7 @@ $numbers = userNumbers($user);
 $myNumberIds = array_map(fn ($n) => (int) $n['number_id'], $numbers);
 [$scope, $params] = faxScope($user);
 
-// Mark all as read: client users only (PittPC staff opening faxes doesn't mark them read for the client either)
+// Mark all as read: client users only (global admins opening faxes don't mark them read for the client either)
 $unreadSql = "FROM faxes f WHERE f.fax_direction = 'in' AND f.fax_status = 'received' AND f.fax_read_at IS NULL
               AND f.fax_deleted_at IS NULL AND f.fax_junk = 0 AND f.fax_client_id IS NOT NULL AND $scope";
 $canMarkRead = !$admin && in_array($box, ['received', 'all'], true);

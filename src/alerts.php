@@ -1,17 +1,17 @@
 <?php
 /*
  * Email alerts for things that went wrong and nobody would otherwise hear about:
- *   - a fax machine that stopped printing (its fax box is off): PittPC and the office
+ *   - a fax machine that stopped printing (its fax box is off): the global admins and the office
  *   - a fax to the office that didn't come through: the office
  *   - a fax from the fax machine (or sent some other way outside the portal) that failed: the office
  * Office users choose these with user_notify_problems, on the numbers they can see. Emails to the office
- * never name the carrier; PittPC's own do.
+ * never name the carrier; the ones to global admins do.
  */
 
 // The sender's machine usually tries again by itself, so a failed incoming fax waits this long before the office is told
 const MISSED_FAX_WAIT_MINUTES = 15;
 
-/** Where PittPC's own alerts go: admins who want them, plus the shared address in Settings (a helpdesk, for example) */
+/** Where the MSP's own alerts go: global admins who want them, plus the shared address in Settings (a helpdesk, for example) */
 function adminAlertAddresses(): array
 {
     $to = array_column(all(
@@ -39,8 +39,8 @@ function emailSmallPrint(string $text): string
 // ---------------------------------------------------------------- fax machines that stop printing
 
 /**
- * Emails PittPC and the office when a fax machine stops printing: after the first fax that couldn't be passed on
- * to it, then once a day while more keep coming in. PittPC also hears when it prints again.
+ * Emails the global admins and the office when a fax machine stops printing: after the first fax that couldn't be passed on
+ * to it, then once a day while more keep coming in. The admins also hear when it prints again.
  */
 function alertFaxMachines(): string
 {
@@ -117,7 +117,7 @@ function emailMachineNotPrinting(array $m): void
         sendMail($user['user_email'], 'Your fax machine isn\'t printing faxes', emailLayout('Fax machine not printing', $html));
     }
 
-    // PittPC
+    // The MSP
     $error = val(
         'SELECT f.fax_remote_error FROM faxes f WHERE f.fax_number_id = ? AND ' . faxNotPrintedSql('f') . ' ORDER BY f.fax_time DESC, f.fax_id DESC LIMIT 1',
         [$m['number_id']]

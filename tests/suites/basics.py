@@ -62,10 +62,10 @@ with sync_playwright() as p:
     page.on('pageerror', lambda e: errors.append(str(e)))
 
     # ---- Sign-in
-    login(page, 'admin@pittpc.test', 'wrong-password')
+    login(page, 'admin@msp.test', 'wrong-password')
     check('wrong password refused', "don't match" in page.content())
     page.screenshot(path=SHOTS + '/01_login.png')
-    login(page, 'admin@pittpc.test', 'AdminPass123!')
+    login(page, 'admin@msp.test', 'AdminPass123!')
     check('admin signs in', page.url.endswith(':18080/') and page.title().startswith('Dashboard'), page.url)
     poll()  # first run: imports what's already on the account quietly
 
@@ -338,7 +338,7 @@ with sync_playwright() as p:
 
     # ---- Admin: unassigned then assign by adding number
     logout(page)
-    login(page, 'admin@pittpc.test', 'AdminPass123!')
+    login(page, 'admin@msp.test', 'AdminPass123!')
     page.goto(BASE + '/inbox.php?box=unassigned')
     check('admin sees unassigned', '(412) 555-8888' in page.content())
     page.screenshot(path=SHOTS + '/14_unassigned.png')

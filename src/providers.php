@@ -4,7 +4,7 @@
  *
  * Each provider is one class in src/providers/, extending FaxProvider, in a file named after it: AcmeProvider.php holds
  * AcmeProvider and its key is "acme". Putting the file there is all it takes: it gets its own tab under Admin > Settings,
- * and once its settings are filled in it's checked every minute and can be picked for fax numbers. The README has a
+ * and once its settings are filled in it's checked every minute and can be picked for fax numbers. docs/technical-notes.md has a
  * walk-through (Adding another fax provider).
  *
  * A number belongs to one provider (fax_numbers.number_provider), and faxes from it go out through that one. Each fax

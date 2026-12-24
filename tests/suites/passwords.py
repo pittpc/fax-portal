@@ -31,7 +31,7 @@ with sync_playwright() as p:
     admin = browser.new_context(viewport={'width': 1360, 'height': 900}).new_page()
     errors = []
     admin.on('pageerror', lambda e: errors.append(str(e)))
-    login(admin, 'admin@pittpc.test', 'AdminPass123!')
+    login(admin, 'admin@msp.test', 'AdminPass123!')
 
     # 1. New user with a password set by the admin: no invite email, can sign in
     admin.goto(BASE + '/admin/users.php')
@@ -131,7 +131,7 @@ with sync_playwright() as p:
 
     # 5. Admin sets own password: stays signed in
     admin.goto(BASE + '/admin/users.php')
-    row = admin.locator('tr', has_text='admin@pittpc.test')
+    row = admin.locator('tr', has_text='admin@msp.test')
     row.locator('button[aria-label=Actions]').click()
     row.locator('text=Set password').click()
     admin.wait_for_selector('#passwordModal.show')

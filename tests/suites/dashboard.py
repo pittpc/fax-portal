@@ -155,7 +155,7 @@ with sync_playwright() as p:
     sql("UPDATE faxes SET fax_deleted_at=NOW() WHERE fax_client_id IS NULL")
     sql("UPDATE faxes SET fax_download_attempts=0")
     sql("UPDATE faxes SET fax_time=NOW() WHERE fax_status='sending'")
-    admin = login(ctx(), 'admin@pittpc.test', 'AdminPass123!')
+    admin = login(ctx(), 'admin@msp.test', 'AdminPass123!')
     expa = expected('1=1')
     gota = {k: tile(admin, l) for k, l in [('in', 'Received'), ('out', 'Sent'), ('failed', 'Failed sends')]}
     check('admin: tiles count every client', gota == {k: expa[k] for k in gota}, (gota, expa))
@@ -195,7 +195,7 @@ with sync_playwright() as p:
     wide = phone.evaluate('document.documentElement.scrollWidth')
     check('phone: no sideways scrolling', wide <= 390, wide)
     phone.screenshot(path='shots/44_dashboard_phone.png', full_page=True)
-    aphone = login(ctx(390), 'admin@pittpc.test', 'AdminPass123!')
+    aphone = login(ctx(390), 'admin@msp.test', 'AdminPass123!')
     check('phone admin: no sideways scrolling', aphone.evaluate('document.documentElement.scrollWidth') <= 390)
     aphone.screenshot(path='shots/45_dashboard_admin_phone.png', full_page=True)
 

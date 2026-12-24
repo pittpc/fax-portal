@@ -40,7 +40,7 @@ function confirmationPdf(array $fax, string $dest): void
     $pdf->SetFont('Helvetica', 'B', 24);
     $pdf->SetXY($left, 92);
     $pdf->Cell($width * 0.7, 30, 'Fax confirmation');
-    // The result, readable without colour: a filled box when it was delivered, an outlined one when it wasn't
+    // The result, readable without color: a filled box when it was delivered, an outlined one when it wasn't
     $pdf->SetFont('Helvetica', 'B', 13);
     $pdf->SetXY($left + $width - 132, 94);
     $delivered ? $pdf->SetFillColor(25, 100, 60) : $pdf->SetFillColor(255, 255, 255);

@@ -20,7 +20,7 @@ NP = {'http': None, 'https': None}  # never through a proxy
 MYSQL = shlex.split(os.environ['FAX_TEST_MYSQL'])
 DB = os.environ['FAX_TEST_DB']
 
-ADMIN = ('admin@pittpc.test', 'AdminPass123!')
+ADMIN = ('admin@msp.test', 'AdminPass123!')
 DANA = ('dana@smithdental.test', 'ClientPass123!')
 LATEST = max(int(f[:4]) for f in os.listdir(APP + '/sql/updates'))
 

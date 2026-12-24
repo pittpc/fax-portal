@@ -30,7 +30,7 @@ with sync_playwright() as p:
     for width, height in [(1360, 900), (390, 800)]:
         page = browser.new_context(viewport={'width': width, 'height': height}).new_page()
         page.goto(BASE + '/login.php')
-        page.fill('#email', 'admin@pittpc.test')
+        page.fill('#email', 'admin@msp.test')
         page.fill('#password', 'AdminPass123!')
         page.click('button[type=submit]')
         page.wait_for_load_state()

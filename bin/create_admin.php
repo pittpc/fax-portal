@@ -1,7 +1,7 @@
 <?php
 /*
- * Creates a PittPC global admin account (or resets an existing one's password).
- *   php bin/create_admin.php you@pittpc.com "Your Name"
+ * Creates a global admin account (or resets an existing one's password).
+ *   php bin/create_admin.php you@example.com "Your Name"
  * On an existing account it also turns two-step sign-in off and removes passkeys, for an admin who lost them.
  */
 

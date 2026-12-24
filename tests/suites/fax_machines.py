@@ -92,7 +92,7 @@ with sync_playwright() as p:
     browser = chrome(p)
     page = browser.new_page(viewport={'width': 1360, 'height': 1000})
     page.goto(BASE + '/login.php')
-    page.fill('#email', 'admin@pittpc.test')
+    page.fill('#email', 'admin@msp.test')
     page.fill('#password', 'AdminPass123!')
     page.click('button[type=submit]')
     page.wait_for_load_state()

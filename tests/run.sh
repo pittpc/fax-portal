@@ -15,7 +15,7 @@ cd "$(dirname "$0")" && TESTS=$PWD && REPO=$(dirname "$TESTS")
 FIRST=(basics passwords)
 SUITES=(lists email_alerts menus keep_for filters pick_dates send_again settings_page dashboard fax_machines help debug_page mark_all
     not_printed carrier_name machine_alerts two_step everyday passkeys impersonate roles encryption providers code_boxes
-    records junk outbox nextcloud notifications backup)
+    records junk outbox nextcloud notifications backup new_install)
 
 export FAX_TEST_DB=${FAX_TEST_DB:-fax_portal_tests}
 export FAX_TEST_MYSQL=${FAX_TEST_MYSQL:-mysql -uroot}      # how to get into MariaDB as someone who may make databases
@@ -77,7 +77,7 @@ wait_for() { # port
 rm -rf "$WORK"; mkdir -p "$WORK"/{logs,shots,tmp,acme,skyetel/files,sessions,cert,php,start,app}
 touch "$WORK/.fax-portal-tests"
 cp -r files "$WORK/files"
-cp -r "$REPO"/{bin,cron,lib,public,sql,src,config.sample.php} "$WORK/app/"
+cp -r "$REPO"/{bin,cron,lib,public,sql,src,config.sample.php,index.php,CHANGELOG.md} "$WORK/app/"
 mkdir -p "$WORK"/app/storage/{faxes,tmp}
 export FAX_TEST_APP=$WORK/app
 
@@ -94,7 +94,7 @@ GRANT ALL ON $FAX_TEST_DB.* TO 'fax_tests'@'%';
 SQL
 $FAX_TEST_MYSQL "$FAX_TEST_DB" <"$REPO/sql/schema.sql" 2>/dev/null || stop "sql/schema.sql couldn't be loaded."
 cd "$WORK" || exit 2
-printf 'AdminPass123!\n' | php app/bin/create_admin.php admin@pittpc.test Johnny >/dev/null || stop "The first admin couldn't be made."
+printf 'AdminPass123!\n' | php app/bin/create_admin.php admin@msp.test Johnny >/dev/null || stop "The first admin couldn't be made."
 
 # The stand-in push service speaks https, so PHP has to trust its certificate too
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout cert/key.pem -out cert/cert.pem 2>/dev/null

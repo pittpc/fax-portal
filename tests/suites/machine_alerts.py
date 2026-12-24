@@ -12,7 +12,7 @@ sql("DELETE FROM faxes WHERE fax_direction='in' AND fax_time > NOW() - INTERVAL 
 st = json.load(open('skyetel/state.json')); st['faxes'] = []; json.dump(st, open('skyetel/state.json', 'w'))
 for d in ('cur', 'new'):
     for f in os.listdir('mail/' + d): os.remove(f'mail/{d}/{f}')
-admin_mails = lambda s: mails('admin@pittpc.test', s)
+admin_mails = lambda s: mails('admin@msp.test', s)
 
 with sync_playwright() as p:
     b = chrome(p)
@@ -102,21 +102,21 @@ with sync_playwright() as p:
     inbound('4125559006', state='SCHEDULED'); poll()
     check('still being passed on: not called fixed', not admin_mails('printing again'))
     inbound('4125559007'); log = poll()
-    check('prints again: PittPC told once', len(admin_mails('printing again')) == 1 and '1 printing again' in log, log)
+    check('prints again: Example IT told once', len(admin_mails('printing again')) == 1 and '1 printing again' in log, log)
     check('office not bothered with that', not mails('dana@', 'printing again'))
     poll()
     check('alert state cleared, no repeats', len(admin_mails('printing again')) == 1 and sql(f"select number_machine_alerted_at is null from fax_numbers where number_id={N1}") == '1')
 
     # ---- Who hears: opt-outs and the helpdesk address
     admin.goto(BASE + '/admin/settings.php?tab=email')
-    admin.fill('#f_alerts_email', 'tickets@pittpc.com')
+    admin.fill('#f_alerts_email', 'tickets@msp.test')
     admin.click('form:has([name=action][value=save]) button[type=submit]'); admin.wait_for_load_state()
     admin.goto(BASE + '/account.php'); admin.uncheck('#notify_problems'); admin.click('form:has([value=profile]) button[type=submit]'); admin.wait_for_load_state()
     dana.goto(BASE + '/account.php'); dana.uncheck('#notify_problems'); dana.screenshot(path='shots/83_account_alerts.png'); dana.click('form:has([value=profile]) button[type=submit]'); dana.wait_for_load_state()
     sql("UPDATE users SET user_notify_problems=0 WHERE user_client_id IS NOT NULL")
     n0, d0 = len(admin_mails("isn't printing")), len(mails('dana@', "isn't printing"))
     off('4125559010'); poll()
-    tk = mails('tickets@pittpc.com', "isn't printing")
+    tk = mails('tickets@msp.test', "isn't printing")
     check('helpdesk address gets it', len(tk) == 1)
     check('admin and Dana opted out: no email', len(admin_mails("isn't printing")) == n0 and len(mails('dana@', "isn't printing")) == d0)
     check('it says nobody at the office was told', tk and 'Nobody at the office was told' in tk[0]['text'], tk and tk[0]['text'])

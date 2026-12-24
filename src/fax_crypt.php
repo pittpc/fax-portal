@@ -24,6 +24,7 @@ function faxKey(): string
 
 function faxKeyFingerprint(): string
 {
+    // This text can't change: installs that already encrypt faxes compare with it
     return substr(sodium_bin2hex(sodium_crypto_generichash('pittpc fax key check', faxKey())), 0, 32);
 }
 

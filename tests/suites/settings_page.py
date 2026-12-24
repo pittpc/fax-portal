@@ -37,13 +37,13 @@ with sync_playwright() as p:
     page = browser.new_context(viewport={'width': 1360, 'height': 1000}).new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    login(page, 'admin@pittpc.test', 'AdminPass123!')
+    login(page, 'admin@msp.test', 'AdminPass123!')
 
     page.click('nav >> text=Admin')
     page.click('.dropdown-menu >> text=Settings')
     page.wait_for_load_state()
     check('Settings in the Admin menu, opens on General', page.url.endswith('/admin/settings.php') and page.locator('.list-group-item.active', has_text='General').count() == 1)
-    check('shows config.php values to start', page.input_value('#f_app_name') == 'PittPC Fax' and page.input_value('#f_timezone') == 'America/New_York')
+    check('shows config.php values to start', page.input_value('#f_app_name') == 'Fax Portal' and page.input_value('#f_timezone') == 'America/New_York')
     check('read-only config.php card', 'Set in config.php' in page.content() and '/usr/bin/qpdf' in page.content())
     page.screenshot(path='shots/35_settings_general.png', full_page=True)
 
@@ -94,7 +94,7 @@ with sync_playwright() as p:
     page.click('form:has(input[name=action][value=save]) button[type=submit]')
     page.wait_for_load_state()
     check('port out of range refused', 'from 1 to 65535' in page.content())
-    page.fill('#f_mail__smtp_port', '1025')
+    page.fill('#f_mail__smtp_port', '18025')
     page.fill('#f_mail__from_name', 'Smith Fax Desk')
     save(page)
     with page.expect_navigation():

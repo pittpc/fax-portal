@@ -13,6 +13,7 @@ if (PHP_SAPI !== 'cli') {
 require dirname(__DIR__) . '/src/bootstrap.php';
 
 $problems = 0;
+echo 'Fax Portal ', APP_VERSION, "\n";
 $line = function (string $what, string $text) {
     echo str_pad($what, 12), $text, "\n";
 };

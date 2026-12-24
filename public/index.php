@@ -78,6 +78,9 @@ if ($admin) {
     $lastRun = setting('poll_last_run');
     $lastError = setting('poll_last_error');
     $providerNames = faxProviderNames();
+    foreach (settingsToFillIn() as [$text, $tab]) {
+        $attention[] = ['warning', 'bi-pencil-square', $text, '/admin/settings.php?tab=' . $tab, 'Settings'];
+    }
     if (!activeFaxProviders()) {
         $attention[] = ['danger', 'bi-key', $providerNames . ' API keys aren\'t set, so no faxes come in or go out.', '/admin/settings.php?tab=' . defaultFaxProvider(), 'Settings'];
     } elseif (!$lastRun) {

@@ -52,7 +52,7 @@ with sync_playwright() as p:
     page = browser.new_context(viewport={'width': 1360, 'height': 900}).new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    login(page, 'admin@pittpc.test', 'AdminPass123!')
+    login(page, 'admin@msp.test', 'AdminPass123!')
 
     # New user window defaults
     page.goto(BASE + '/admin/users.php')
@@ -109,11 +109,11 @@ with sync_playwright() as p:
     check('no audit entry when alerts unchanged', sql("select count(*) from audit_log where log_action='user_email_alerts_changed'") == '2')
 
     # Admin users: received not shown, sent editable
-    open_edit(page, 'admin@pittpc.test')
+    open_edit(page, 'admin@msp.test')
     check('admin edit hides fax-in alert', not page.is_visible('#alertReceived') and page.is_visible('#alertSent'))
     page.uncheck('#alertSent')
     save(page)
-    check('admin sent alert off', sql("select user_notify_sent from users where user_email='admin@pittpc.test'") == '0')
+    check('admin sent alert off', sql("select user_notify_sent from users where user_email='admin@msp.test'") == '0')
 
     # New user with alerts chosen up front
     page.goto(BASE + '/admin/users.php')

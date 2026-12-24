@@ -18,7 +18,8 @@ const QUOTA_COUNTS = [
 /** Runs $do while nobody else can add users or faxes for this client, so two at once can't both take the last place */
 function withClientLock(int $clientId, callable $do): mixed
 {
-    $name = 'pittpc_fax_client_' . $clientId;
+    // Locks count for the whole database server, so the name says which portal it's for
+    $name = 'fax_portal_' . substr(sha1((string) config('db.name')), 0, 12) . '_client_' . $clientId;
     val('SELECT GET_LOCK(?, 10)', [$name]);
     try {
         return $do();
@@ -117,7 +118,7 @@ function quotaBar(array $quota, bool $small = false): string
         . '<div class="progress-bar bg-' . $tone . '" style="width:' . min(100, $quota['percent']) . '%"></div></div></div>';
 }
 
-/** Emails PittPC and the client's admins when a quota reaches 80% and 100%, once each a month. Returns what to log. */
+/** Emails the global admins and the client's admins when a quota reaches 80% and 100%, once each a month. Returns what to log. */
 function alertQuotas(): string
 {
     $told = 0;

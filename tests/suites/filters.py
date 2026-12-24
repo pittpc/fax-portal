@@ -141,7 +141,7 @@ with sync_playwright() as p:
     # Admin: sent-by shows the client name; admin pages compact too when turned on
     admin = browser.new_context(viewport={'width': 1360, 'height': 900}).new_page()
     admin.goto(BASE + '/login.php')
-    admin.fill('#email', 'admin@pittpc.test')
+    admin.fill('#email', 'admin@msp.test')
     admin.fill('#password', 'AdminPass123!')
     admin.click('button[type=submit]')
     admin.wait_for_load_state()

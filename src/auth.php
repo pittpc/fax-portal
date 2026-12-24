@@ -3,7 +3,7 @@
  * Sign-in, roles and what each user may see.
  *
  * Roles
- *   admin         global admin: PittPC staff, every client and every setting
+ *   admin         global admin: the MSP's own staff, every client and every setting
  *   client_admin  someone at a client who also looks after its users (public/users.php), up to its user limit
  *   user          anyone else at a client
  * A client user sees the faxes of their client's numbers, or only the numbers

@@ -1,0 +1,33 @@
+# Changelog
+
+What's new in each release, for the people who run the portal. Versions are the year and month. Update with `git pull && php bin/update_db.php`.
+
+## 26.12
+
+The first release for other MSPs.
+
+**For your clients**
+
+- Send and receive faxes in the browser, from a computer or a phone, with email alerts and notifications.
+- Send to up to 25 people at once, or at a time they pick.
+- Contacts the whole office shares, notes on faxes, and who's handling what.
+- Plain words for why a fax failed, with what to do next.
+- A confirmation page for every sent fax.
+- Blocked senders go to a Junk box.
+
+**For you**
+
+- Every client on one dashboard, with what needs attention.
+- Client admins look after their own users, up to the limit you set. Quotas by pages or faxes a month.
+- Encrypted documents, and how long they're kept, for each client.
+- Two-step sign-in and passkeys, required where you want them.
+- An audit log, monthly usage with a CSV, and using the portal as a client to help them.
+- Alerts when a client's fax machine stops printing, and a status address for your monitoring.
+- Copies of received faxes in a client's Nextcloud.
+- The dashboard lists what a new install still has to have filled in, and System status shows the version.
+
+**For developers**
+
+- Fax carriers are single files in `src/providers/`. Skyetel is the first.
+- The tests run in a real browser against a stand-in carrier, here and on GitHub.
+- Licensed under the AGPL v3.

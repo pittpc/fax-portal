@@ -76,14 +76,14 @@ with sync_playwright() as p:
     bad = []
     for _, msg in mailbox.Maildir('mail', factory=None, create=False).items():
         m = email.message_from_bytes(msg.as_bytes(), policy=policy.default)
-        if 'pittpc.com' in (m['To'] or ''):
+        if 'msp.test' in (m['To'] or ''):
             continue
         text = (m['Subject'] or '') + ' ' + ' '.join(part.get_content() for part in m.walk() if part.get_content_type() in ('text/html', 'text/plain'))
         bad += mentions(text)
     check('emails to clients: no mention of Skyetel', not bad, bad[:3])
 
     # Admins still see it where it helps them
-    admin = login('admin@pittpc.test', 'AdminPass123!')
+    admin = login('admin@msp.test', 'AdminPass123!')
     admin.goto(BASE + f'/fax.php?id={failed}')
     check('admin fax page: Skyetel box and its words', 'Skyetel said:' in admin.content() and admin.locator('.card-header:has-text("Skyetel")').count() == 1)
     admin.goto(BASE + '/admin/numbers.php')

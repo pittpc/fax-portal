@@ -80,7 +80,7 @@ function startSession(): void
 
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
-    session_name('pittpcfax');
+    session_name('pittpcfax'); // an old name; changing it would sign everyone out
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => '/',

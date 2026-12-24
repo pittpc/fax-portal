@@ -1,6 +1,6 @@
 <?php
 /*
- * Help with faxes: plain-language troubleshooting for clients' staff (and PittPC staff helping them).
+ * Help with faxes: plain-language troubleshooting for clients' staff (and the admins helping them).
  * The fax page links here from its "What to do" box. Offices without a fax machine don't see the parts about one.
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
@@ -170,6 +170,9 @@ pageHeader('Help with faxes', 'help');
                 </div>
             </div>
         </div>
+        <?php if (config('source_url')): ?>
+            <p class="small text-body-secondary mt-3 mb-0">This portal is open source software. <a href="<?= e(config('source_url')) ?>" target="_blank" rel="noopener noreferrer">Get its source code</a>.</p>
+        <?php endif; ?>
     </div>
 </div>
 <?php

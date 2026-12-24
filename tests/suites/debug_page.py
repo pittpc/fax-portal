@@ -41,7 +41,7 @@ with sync_playwright() as p:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(BASE + '/login.php')
-    page.fill('#email', 'admin@pittpc.test')
+    page.fill('#email', 'admin@msp.test')
     page.fill('#password', 'AdminPass123!')
     page.click('button[type=submit]')
     page.wait_for_load_state()

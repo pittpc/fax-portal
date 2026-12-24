@@ -1,6 +1,6 @@
 <?php
 /*
- * PittPC Fax Portal configuration.
+ * Fax Portal configuration.
  * Copy to config.php (next to this file, outside the web root) and fill in the first section.
  */
 
@@ -12,8 +12,8 @@ return [
 
     'db' => [
         'host' => 'localhost',
-        'name' => 'pittpc_fax',
-        'user' => 'pittpc_fax',
+        'name' => 'fax_portal',
+        'user' => 'fax_portal',
         'pass' => '',
     ],
 
@@ -22,7 +22,7 @@ return [
     'storage_path' => __DIR__ . '/storage',
 
     // Where secret.key is, if not in the storage folder. With encrypted faxes, keep it apart from them:
-    // on HestiaCP, /home/USER/web/fax.pittpc.com/private/secret.key (move the file there first).
+    // on HestiaCP, /home/USER/web/fax.example.com/private/secret.key (move the file there first).
     'secret_key_path' => '',
 
     // qpdf joins the cover page and documents into one PDF (apt install qpdf)
@@ -34,13 +34,14 @@ return [
 
     // ------------------------------------------------------------------
     // Everything below is set in Admin > Settings once you can sign in.
-    // These are only starting values: anything saved there takes priority.
+    // These are only starting values: anything saved there takes priority. The dashboard lists the ones
+    // that still have to be filled in.
     // ------------------------------------------------------------------
 
-    'app_name'       => 'PittPC Fax',
-    'company_name'   => 'PittPC',
-    'base_url'       => 'https://fax.pittpc.com',
-    'support_email'  => 'support@pittpc.com',
+    'app_name'       => 'Fax Portal',
+    'company_name'   => 'Your Company',
+    'base_url'       => 'https://fax.example.com',
+    'support_email'  => '',
     'support_phone'  => '',
     'timezone'       => 'America/New_York',
 
@@ -53,8 +54,8 @@ return [
     ],
 
     'mail' => [
-        'from_email'  => 'fax@pittpc.com',
-        'from_name'   => 'PittPC Fax',
+        'from_email'  => 'fax@example.com',
+        'from_name'   => 'Fax Portal',
         'smtp_host'   => '',
         'smtp_port'   => 587,
         'smtp_secure' => 'tls',

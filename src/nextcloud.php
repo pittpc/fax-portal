@@ -67,7 +67,7 @@ function nextcloudRequest(array $nc, string $method, string $path, array $header
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_TIMEOUT => 90,
         CURLOPT_HTTPHEADER => array_merge(['OCS-APIRequest: true', 'Expect:'], $headers),
-        CURLOPT_USERAGENT => 'PittPC Fax',
+        CURLOPT_USERAGENT => 'Fax Portal',
     ];
     $in = null;
     if ($uploadFile !== null) {
@@ -139,7 +139,7 @@ function nextcloudTest(string $url, string $user, string $password, string $fold
     }
     $nc['nc_uid'] = rawurldecode($m[1]);
     nextcloudMakeFolder($nc, $folder);
-    $name = $folder . '/PittPC Fax test ' . bin2hex(random_bytes(3)) . '.txt';
+    $name = $folder . '/Fax Portal test ' . bin2hex(random_bytes(3)) . '.txt';
     [$status] = nextcloudRequest($nc, 'PUT', $name, ['Content-Type: text/plain'], null, 'Faxes will be copied to this folder.');
     nextcloudMustBe([201, 204], $status, 'save files in ' . $folder);
     nextcloudRequest($nc, 'DELETE', $name);
