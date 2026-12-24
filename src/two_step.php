@@ -4,7 +4,7 @@
  *
  * Anyone can turn it on under My account. A client can require it for their staff, and Settings > Security
  * can require it for PittPC admins; people it's required for are walked through setting it up before they can
- * open anything else. The secret is stored encrypted (storage/secret.key). Recovery codes and trusted-computer
+ * open anything else. A passkey (src/passkeys.php) does instead of the app. The secret is stored encrypted (storage/secret.key). Recovery codes and trusted-computer
  * cookies are stored as hashes.
  */
 
@@ -100,6 +100,24 @@ function twoStepRequired(array $user): bool
     return $user['user_role'] === 'admin' ? (bool) config('two_step_admins', false) : !empty($user['client_require_two_step']);
 }
 
+/** Is a password not enough to sign in? With the app set up, never. With only a passkey, not where two-step is required. */
+function needsSecondStep(array $user): bool
+{
+    return twoStepOn($user) || (twoStepRequired($user) && hasPasskey($user));
+}
+
+/** Required, and they have neither the app nor a passkey */
+function mustSetUpTwoStep(array $user): bool
+{
+    return twoStepRequired($user) && !needsSecondStep($user);
+}
+
+/** Signed in with their password in the last few minutes, so there's no need to ask for it again */
+function passwordJustTyped(): bool
+{
+    return time() - (int) ($_SESSION['password_at'] ?? 0) < TWO_STEP_PENDING_MINUTES * 60;
+}
+
 /** Turns it on with a secret whose first code was just checked. Returns the recovery codes, to show once. */
 function turnOnTwoStep(int $userId, string $secret, int $step): array
 {
@@ -175,7 +193,7 @@ function startTwoStep(array $user, string $passwordHash): void
     $_SESSION['two_step'] = ['user_id' => (int) $user['user_id'], 'pw_sig' => passwordSignature($passwordHash), 'at' => time()];
 }
 
-/** The user who still has to give a code, or null when there's none (or it took too long, or their account changed) */
+/** The user who still has to give a code or use their passkey, or null when there's none (or it took too long, or their account changed) */
 function twoStepPending(): ?array
 {
     $p = $_SESSION['two_step'] ?? null;
@@ -184,7 +202,7 @@ function twoStepPending(): ?array
         return null;
     }
     $user = signInUser('u.user_id = ?', $p['user_id']);
-    if (!$user || accountOff($user) || !twoStepOn($user) || !hash_equals(passwordSignature((string) $user['user_password_hash']), $p['pw_sig'])) {
+    if (!$user || accountOff($user) || !needsSecondStep($user) || !hash_equals(passwordSignature((string) $user['user_password_hash']), $p['pw_sig'])) {
         unset($_SESSION['two_step']);
         return null;
     }

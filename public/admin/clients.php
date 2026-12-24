@@ -29,7 +29,8 @@ if (isPost()) {
                 $was && (int) $was['client_allow_attachments'] !== $attach ? 'faxes attached to emails ' . ($attach ? 'allowed' : 'not allowed') : '',
             ]);
             audit('client_updated', implode(', ', array_merge([$name], $changes)), null, $id);
-            $toSetUp = $twoStep ? (int) val('SELECT COUNT(*) FROM users WHERE user_client_id = ? AND user_disabled_at IS NULL AND user_totp_enabled_at IS NULL', [$id]) : 0;
+            $toSetUp = $twoStep ? (int) val('SELECT COUNT(*) FROM users WHERE user_client_id = ? AND user_disabled_at IS NULL AND user_totp_enabled_at IS NULL'
+                . (schemaAtLeast(8) ? ' AND NOT EXISTS (SELECT 1 FROM passkeys WHERE passkey_user_id = user_id AND passkey_site = ?)' : ' AND ? IS NOT NULL'), [$id, passkeySite()['id']]) : 0;
             flash('success', 'Saved ' . $name . '.' . ($was && !$was['client_require_two_step'] && $toSetUp
                 ? ' ' . $toSetUp . ' ' . ($toSetUp === 1 ? 'person has' : 'people have') . ' to set up two-step sign-in the next time they open the portal, so let them know.' : ''));
         } else {
@@ -212,7 +213,7 @@ pageHeader('Clients', 'admin');
                 <div class="form-check form-switch mb-2">
                     <input class="form-check-input" type="checkbox" role="switch" name="client_require_two_step" value="1" id="clientTwoStep">
                     <label class="form-check-label" for="clientTwoStep">Require two-step sign-in</label>
-                    <div class="form-text mt-0">Everyone at this client types a code from their phone after their password. They set it up the next time they open the portal.</div>
+                    <div class="form-text mt-0">Everyone at this client uses a passkey, or types a code from their phone after their password. They set it up the next time they open the portal.</div>
                 </div>
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" role="switch" name="client_allow_attachments" value="1" id="clientAttachments">

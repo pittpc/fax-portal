@@ -30,7 +30,7 @@ authCardStart('Sign in');
         <label class="form-label" for="email">Email</label>
         <div class="input-group">
             <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-            <input class="form-control" type="email" id="email" name="email" value="<?= e($email) ?>" autocomplete="username" required autofocus>
+            <input class="form-control" type="email" id="email" name="email" value="<?= e($email) ?>" autocomplete="username webauthn" required autofocus>
         </div>
     </div>
     <div class="mb-3">
@@ -42,7 +42,9 @@ authCardStart('Sign in');
         </div>
     </div>
     <button class="btn btn-primary w-100" type="submit">Sign in</button>
-    <div class="text-center mt-3"><a class="small" href="/forgot.php">Forgot your password?</a></div>
 </form>
+<?= passkeySignInButton('sign_in', $next) ?>
+<div class="text-center mt-3"><a class="small" href="/forgot.php">Forgot your password?</a></div>
+<script src="<?= e(asset('passkeys.js')) ?>" defer></script>
 <?php
 authCardEnd();

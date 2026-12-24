@@ -1,7 +1,7 @@
 <?php
 /*
  * Setting up two-step sign-in: scan, type the first code, save the recovery codes.
- * People it's required for land here until it's done (requireLogin()).
+ * People it's required for land here until it's done (requireLogin()), and can add a passkey instead.
  * The secret lives in the session until a code proves the app has it.
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
@@ -46,6 +46,7 @@ if (isPost()) {
 if (!$codes && twoStepOn($user)) {
     redirect('/account.php');
 }
+$offerPasskey = !$codes && mustSetUpTwoStep($user) && passkeysAvailable();
 if (!$codes && empty($_SESSION['totp_setup'])) {
     $_SESSION['totp_setup'] = newTotpSecret();
 }
@@ -71,6 +72,17 @@ authCardStart($codes ? 'Save your recovery codes' : 'Set up two-step sign-in');
         <div class="alert alert-info small"><?= e(isAdmin($user) ? 'Two-step sign-in is required for ' . config('company_name') . ' admins.' : 'Your office\'s fax account now requires two-step sign-in.') ?>
             It takes about a minute to set up.</div>
     <?php endif; ?>
+    <?php if ($offerPasskey): ?>
+        <h2 class="h6"><i class="bi bi-fingerprint me-1"></i>Quickest: a passkey</h2>
+        <p class="small text-body-secondary">Sign in with this device's fingerprint, face or PIN, or your password manager. No codes to type, and no password.</p>
+        <form method="post" data-passkey-add data-csrf="<?= e(csrfToken()) ?>" data-next="<?= e($next) ?>" data-address="<?= e(passkeySite()['origin']) ?>">
+            <?= passkeyAddFields(true) ?>
+            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-fingerprint me-2"></i>Set up a passkey</button>
+        </form>
+        <div class="or-line"><span>or</span></div>
+        <h2 class="h6"><i class="bi bi-phone me-1"></i>An app on your phone</h2>
+        <script src="<?= e(asset('passkeys.js')) ?>" defer></script>
+    <?php endif; ?>
     <ol class="ps-3 mb-3 two-step-steps">
         <li><strong>Get an authenticator app</strong> on your phone, such as Google Authenticator or Microsoft Authenticator. A password manager that does codes works too.</li>
         <li><strong>Scan this</strong> with the app:
@@ -86,9 +98,9 @@ authCardStart($codes ? 'Save your recovery codes' : 'Set up two-step sign-in');
         <input type="hidden" name="action" value="verify">
         <div class="input-group mb-3">
             <span class="input-group-text"><i class="bi bi-phone"></i></span>
-            <input class="form-control two-step-code" type="text" inputmode="numeric" id="code" name="code" maxlength="7" autocomplete="one-time-code" aria-label="6-digit code" required autofocus>
+            <input class="form-control two-step-code" type="text" inputmode="numeric" id="code" name="code" maxlength="7" autocomplete="one-time-code" aria-label="6-digit code" required<?= $offerPasskey ? '' : ' autofocus' ?>>
         </div>
-        <button class="btn btn-primary w-100" type="submit">Turn on</button>
+        <button class="btn btn-<?= $offerPasskey ? 'outline-primary' : 'primary' ?> w-100" type="submit">Turn on</button>
     </form>
     <div class="text-center mt-3 small">
         <?php if ($required): ?>

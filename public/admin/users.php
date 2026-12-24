@@ -153,8 +153,16 @@ if (isPost()) {
         turnOffTwoStep($id);
         audit('two_step_reset', $target['user_name'] . ' <' . $target['user_email'] . '>', null, $target['user_client_id'] ? (int) $target['user_client_id'] : null);
         $client = $target['user_client_id'] ? one('SELECT * FROM clients WHERE client_id = ?', [$target['user_client_id']]) : [];
-        flash('success', 'Two-step sign-in reset for ' . $target['user_name'] . '. They sign in with their password, ' . (twoStepRequired($target + ($client ?? []))
-            ? 'then set it up again.' : 'and can set it up again under My account.'));
+        flash('success', 'Two-step sign-in reset for ' . $target['user_name'] . '. ' . (hasPasskey($target)
+            ? 'They still have a passkey. Use Remove passkeys too if it was on a lost device.'
+            : 'They sign in with their password, ' . (twoStepRequired($target + ($client ?? [])) ? 'then set it up again.' : 'and can set it up again under My account.')));
+    }
+
+    if ($target && $action === 'passkeys_remove') {
+        if ($gone = removePasskeys($id)) {
+            audit('passkeys_removed_by_admin', $target['user_name'] . ' <' . $target['user_email'] . '>: ' . implode(', ', $gone), null, $target['user_client_id'] ? (int) $target['user_client_id'] : null);
+            flash('success', 'Removed ' . (count($gone) === 1 ? '1 passkey' : count($gone) . ' passkeys') . ' from ' . $target['user_name'] . '. They sign in with their password.');
+        }
     }
 
     if ($target && ($action === 'disable' || $action === 'enable')) {
@@ -224,10 +232,11 @@ $total = (int) val("SELECT COUNT(*) FROM users u LEFT JOIN clients c ON c.client
 $offset = ($page - 1) * $perPage;
 $users = all(
     "SELECT u.*, c.client_name, c.client_allow_attachments, c.client_require_two_step,
+        " . (schemaAtLeast(8) ? '(SELECT COUNT(*) FROM passkeys p WHERE p.passkey_user_id = u.user_id AND p.passkey_site = ?)' : '?') . " AS passkey_count,
         (SELECT GROUP_CONCAT(un.number_id) FROM user_numbers un WHERE un.user_id = u.user_id) AS number_ids
      FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id
      WHERE $whereSql ORDER BY $sortSql $sortDir, u.user_id LIMIT $perPage OFFSET $offset",
-    $params
+    array_merge([schemaAtLeast(8) ? passkeySite()['id'] : 0], $params)
 );
 $numberText = [];
 foreach ($numbersByClient as $list) {
@@ -350,8 +359,11 @@ pageHeader('Users', 'admin');
                             <?php endif; ?>
                             <?php if (twoStepOn($u)): ?>
                                 <div class="small text-body-secondary text-nowrap mt-1"><i class="bi bi-shield-check me-1"></i>Two-step on</div>
-                            <?php elseif (twoStepRequired($u) && !$u['user_disabled_at'] && $u['user_password_hash'] !== null): ?>
+                            <?php elseif (twoStepRequired($u) && !$u['passkey_count'] && !$u['user_disabled_at'] && $u['user_password_hash'] !== null): ?>
                                 <div class="small text-warning-emphasis text-nowrap mt-1"><i class="bi bi-shield-exclamation me-1"></i>Two-step not set up yet</div>
+                            <?php endif; ?>
+                            <?php if ($u['passkey_count']): ?>
+                                <div class="small text-body-secondary text-nowrap mt-1"><i class="bi bi-fingerprint me-1"></i><?= (int) $u['passkey_count'] ?> passkey<?= (int) $u['passkey_count'] === 1 ? '' : 's' ?></div>
                             <?php endif; ?>
                         </td>
                         <td class="text-nowrap small"><?= $u['user_last_login_at'] ? e(fmtDateShort($u['user_last_login_at'])) : '<span class="text-body-secondary">Never</span>' ?></td>
@@ -368,6 +380,16 @@ pageHeader('Users', 'admin');
                                                 <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
                                                 <input type="hidden" name="action" value="two_step_reset">
                                                 <button class="dropdown-item" type="submit"><i class="bi bi-phone me-2"></i>Reset two-step sign-in</button>
+                                            </form>
+                                        </li>
+                                    <?php endif; ?>
+                                    <?php if ($u['passkey_count']): ?>
+                                        <li>
+                                            <form method="post" data-confirm="Remove every passkey <?= e($u['user_name']) ?> has? Do this when a device of theirs is lost, or someone else may have got in. They sign in with their password and can add new ones.">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                                <input type="hidden" name="action" value="passkeys_remove">
+                                                <button class="dropdown-item" type="submit"><i class="bi bi-fingerprint me-2"></i>Remove passkeys</button>
                                             </form>
                                         </li>
                                     <?php endif; ?>
@@ -541,7 +563,7 @@ pageHeader('Users', 'admin');
                     <button class="btn btn-outline-secondary" type="button" data-generate-password="#setPasswordInput">Generate</button>
                 </div>
                 <div class="form-text">At least 10 characters. It replaces their current password, cancels any invite or reset link they haven't used, and signs them out on every device.
-                    It isn't emailed, so give it to them yourself.</div>
+                    It isn't emailed, so give it to them yourself. Their passkeys keep working: use <strong>Remove passkeys</strong> too if someone else may have got in.</div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

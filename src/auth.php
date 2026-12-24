@@ -64,7 +64,16 @@ function requireLogin(bool $settingUp = false): array
         redirect(url('login.php', ['next' => $_SERVER['REQUEST_URI'] ?? '']));
     }
     if (!$settingUp && !twoStepOn($user) && twoStepRequired($user)) {
-        redirect(url('two_step_setup.php', isPost() ? [] : ['next' => $_SERVER['REQUEST_URI'] ?? '']));
+        $next = isPost() ? [] : ['next' => $_SERVER['REQUEST_URI'] ?? ''];
+        if (!hasPasskey($user)) {
+            redirect(url('two_step_setup.php', $next));
+        }
+        if (empty($_SESSION['second_step'])) {
+            // Signed in with only a password, before it was required: their passkey is the second step
+            unset($_SESSION['user_id'], $_SESSION['pw_sig']);
+            startTwoStep($user, (string) $user['user_password_hash']);
+            redirect(url('two_step.php', $next));
+        }
     }
     return $user;
 }
@@ -81,10 +90,12 @@ function requireAdmin(): array
 
 const SIGN_IN_LOCKED = 'Too many failed sign-ins. Wait 15 minutes and try again.';
 const SIGN_IN_NEEDS_CODE = 'code';
+const ACCOUNT_OFF = 'This account is turned off. Contact ';
 
 /**
  * Counts a sign-in try before its password or code is checked, so a burst of tries at once can't get past the limit:
  * 5 failures for one account, or 20 from one address, in 15 minutes. Returns the try's id, or null when it's over.
+ * $email is empty for a passkey on the sign-in page, which doesn't say whose it is until it's checked.
  */
 function countSignInTry(string $email): ?int
 {
@@ -93,7 +104,7 @@ function countSignInTry(string $email): ?int
     $id = lastId();
     $emailFails = (int) val('SELECT COUNT(*) FROM login_attempts WHERE attempt_email = ? AND attempt_success = 0 AND attempt_at > NOW() - INTERVAL 15 MINUTE', [$email]);
     $ipFails = (int) val('SELECT COUNT(*) FROM login_attempts WHERE attempt_ip = ? AND attempt_success = 0 AND attempt_at > NOW() - INTERVAL 15 MINUTE', [$ip]);
-    if ($emailFails > 5 || $ipFails > 20) {
+    if (($email !== '' && $emailFails > 5) || $ipFails > 20) {
         // Not counted, so trying during the lockout doesn't make it longer
         q('DELETE FROM login_attempts WHERE attempt_id = ?', [$id]);
         return null;
@@ -131,7 +142,7 @@ function attemptLogin(string $email, string $password): bool|string
     }
     signInTryPassed($try);
     if (accountOff($user)) {
-        return 'This account is turned off. Contact ' . config('company_name') . ' for help.';
+        return ACCOUNT_OFF . config('company_name') . ' for help.';
     }
 
     $hash = $user['user_password_hash'];
@@ -140,21 +151,25 @@ function attemptLogin(string $email, string $password): bool|string
         q('UPDATE users SET user_password_hash = ? WHERE user_id = ?', [$hash, $user['user_id']]);
     }
 
-    if (twoStepOn($user) && !deviceTrusted((int) $user['user_id'])) {
+    $trusted = twoStepOn($user) && deviceTrusted((int) $user['user_id']);
+    if (needsSecondStep($user) && !$trusted) {
         startTwoStep($user, $hash);
         return SIGN_IN_NEEDS_CODE;
     }
-    completeSignIn($user, $hash, twoStepOn($user) ? 'Two-step code skipped on a trusted computer' : '');
+    completeSignIn($user, $hash, $trusted ? 'Two-step code skipped on a trusted computer' : '', $trusted);
+    $_SESSION['password_at'] = time();
     return true;
 }
 
-function completeSignIn(array $user, string $passwordHash, string $details = ''): void
+/** $secondStep: they gave a code or a passkey (or this computer did before), not just a password */
+function completeSignIn(array $user, string $passwordHash, string $details = '', bool $secondStep = false): void
 {
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int) $user['user_id'];
     $_SESSION['pw_sig'] = passwordSignature($passwordHash);
     $_SESSION['last_activity'] = time();
-    unset($_SESSION['csrf'], $_SESSION['two_step']);
+    $_SESSION['second_step'] = $secondStep;
+    unset($_SESSION['csrf'], $_SESSION['two_step'], $_SESSION['password_at']);
 
     q('UPDATE users SET user_last_login_at = NOW() WHERE user_id = ?', [$user['user_id']]);
     audit('sign_in', $details, null, $user['user_client_id'] ? (int) $user['user_client_id'] : null, (int) $user['user_id']);

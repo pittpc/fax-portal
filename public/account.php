@@ -1,6 +1,6 @@
 <?php
 /*
- * My account: name, email alerts, display, password, two-step sign-in.
+ * My account: name, email alerts, display, password, passkeys, two-step sign-in.
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -74,8 +74,27 @@ if (isPost()) {
             signInTryPassed($try);
             turnOffTwoStep((int) $user['user_id']);
             audit('two_step_off', '', null, $clientId);
-            flash('success', twoStepRequired($user) ? 'Now set up two-step sign-in on your new phone.' : 'Two-step sign-in is off. Your password is all it takes to sign in.');
+            flash('success', !twoStepRequired($user) ? 'Two-step sign-in is off. Your password is all it takes to sign in.'
+                : (hasPasskey($user) ? 'The app is off. Your passkey is your second step now.' : 'Now set up two-step sign-in on your new phone.'));
         }
+    }
+
+    if ($action === 'passkey_rename' && schemaAtLeast(8)) {
+        $name = passkeyName(post('passkey_name'));
+        if ($name === '') {
+            flash('error', 'Enter a name for the passkey.');
+        } elseif (q('UPDATE passkeys SET passkey_name = ? WHERE passkey_id = ? AND passkey_user_id = ?', [$name, (int) post('passkey_id'), $user['user_id']])->rowCount()) {
+            flash('success', 'Renamed to ' . $name . '.');
+        }
+        redirect('/account.php#passkeys');
+    }
+
+    if ($action === 'passkey_remove') {
+        if ($gone = removePasskeys((int) $user['user_id'], (int) post('passkey_id'))) {
+            audit('passkey_removed', $gone[0], null, $user['user_client_id'] ? (int) $user['user_client_id'] : null);
+            flash('success', 'Removed ' . $gone[0] . '. It no longer signs you in. You can delete it from the device or password manager it\'s kept in, too.');
+        }
+        redirect('/account.php#passkeys');
     }
 
     if ($action === 'forget_devices') {
@@ -89,6 +108,8 @@ if (isPost()) {
 $twoStep = twoStepOn($user);
 $codesLeft = $twoStep ? recoveryCodesLeft((int) $user['user_id']) : 0;
 $devices = $twoStep ? (int) val('SELECT COUNT(*) FROM trusted_devices WHERE device_user_id = ? AND device_expires_at > NOW()', [$user['user_id']]) : 0;
+
+$passkeys = passkeysOf((int) $user['user_id']);
 
 $numbers = userNumbers($user);
 pageHeader('My account', 'account');
@@ -225,6 +246,41 @@ pageHeader('My account', 'account');
             <div class="card-footer text-end"><button class="btn btn-primary" type="submit">Change password</button></div>
         </form>
 
+        <?php if (passkeysAvailable()): ?>
+            <div class="card mt-3" id="passkeys">
+                <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                    <span>Passkeys</span>
+                    <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#passkeyModal"><i class="bi bi-plus-lg me-1"></i>Add a passkey</button>
+                </div>
+                <?php if (!$passkeys): ?>
+                    <div class="card-body">
+                        <p class="mb-0">Sign in with your fingerprint, face or PIN instead of your password. A passkey is kept on this device, your phone or your password manager, and counts as two-step sign-in.</p>
+                    </div>
+                <?php else: ?>
+                    <ul class="list-group list-group-flush">
+                        <?php foreach ($passkeys as $p): ?>
+                            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                <span class="text-break"><i class="bi bi-fingerprint me-2 text-body-secondary"></i><?= e($p['passkey_name']) ?>
+                                    <div class="small text-body-secondary">Added <?= e(date('M j, Y', strtotime($p['passkey_created_at']))) ?> ·
+                                        <?= $p['passkey_used_at'] ? 'last used ' . e(timeAgo($p['passkey_used_at'])) : 'not used yet' ?>
+                                        <?php if ($p['passkey_site'] !== passkeySite()['id']): ?><div class="text-warning-emphasis">Made for <?= e($p['passkey_site']) ?>, so it doesn't work here. Remove it and add a new one.</div><?php endif; ?></div></span>
+                                <span class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-outline-secondary" type="button" title="Rename" aria-label="Rename <?= e($p['passkey_name']) ?>" data-bs-toggle="modal" data-bs-target="#passkeyRenameModal"
+                                            data-fill="<?= e(json_encode(['passkey_id' => $p['passkey_id'], 'passkey_name' => $p['passkey_name']])) ?>"><i class="bi bi-pencil"></i></button>
+                                    <form method="post" action="/account.php" data-confirm="Remove <?= e($p['passkey_name']) ?>? It won't sign you in any more.<?= count($passkeys) === 1 && !$twoStep && twoStepRequired($user) ? ' It\'s your only second step, so you set up another one right away.' : '' ?>">
+                                        <?= csrfField() ?>
+                                        <input type="hidden" name="action" value="passkey_remove">
+                                        <input type="hidden" name="passkey_id" value="<?= (int) $p['passkey_id'] ?>">
+                                        <button class="btn btn-sm btn-outline-danger" type="submit" title="Remove" aria-label="Remove <?= e($p['passkey_name']) ?>"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+
         <div class="card mt-3" id="two-step">
             <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
                 <span>Two-step sign-in</span>
@@ -233,6 +289,11 @@ pageHeader('My account', 'account');
             <?php if (!$twoStep): ?>
                 <div class="card-body">
                     <p class="mb-0">After your password, you also type a code from an app on your phone. Someone who gets hold of your password still can't open your faxes.</p>
+                    <?php if (hasPasskey($user)): ?>
+                        <p class="small text-body-secondary mt-2 mb-0"><?= twoStepRequired($user)
+                            ? 'It\'s required for your account, and your passkey already covers it. The app is a second way in if you lose the passkey.'
+                            : 'Signing in with your passkey already counts. This protects your password, which still works too.' ?></p>
+                    <?php endif; ?>
                 </div>
                 <div class="card-footer text-end"><a class="btn btn-primary" href="/two_step_setup.php">Set it up</a></div>
             <?php else: ?>
@@ -266,6 +327,54 @@ pageHeader('My account', 'account');
         </div>
     </div>
 </div>
+
+<?php if (passkeysAvailable()): ?>
+<div class="modal fade" id="passkeyModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" data-passkey-add data-csrf="<?= e(csrfToken()) ?>" data-next="/account.php" data-address="<?= e(passkeySite()['origin']) ?>">
+            <div class="modal-header">
+                <h2 class="modal-title h5">Add a passkey</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-body-secondary">Your browser asks where to keep it (this device, your phone, a security key or your password manager), then for your fingerprint, face or PIN.
+                    Don't add one on a computer other people unlock.</p>
+                <?= passkeyAddFields() ?>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-fingerprint me-2"></i>Add passkey</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="passkeyRenameModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" action="/account.php">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="passkey_rename">
+            <input type="hidden" name="passkey_id" value="">
+            <div class="modal-header">
+                <h2 class="modal-title h5">Rename passkey</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="passkeyNewName">Name</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-tag"></i></span>
+                    <input class="form-control" id="passkeyNewName" name="passkey_name" maxlength="<?= PASSKEY_NAME_MAX ?>" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script src="<?= e(asset('passkeys.js')) ?>" defer></script>
+<?php endif; ?>
 
 <?php if ($twoStep): ?>
 <div class="modal fade" id="twoStepModal" tabindex="-1">

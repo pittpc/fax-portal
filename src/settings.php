@@ -22,7 +22,7 @@ function settingsSchema(): array
             'company_name' => ['label' => 'Company name', 'type' => 'text', 'required' => true, 'max' => 100, 'icon' => 'bi-building',
                 'help' => 'Your company, as clients know it.'],
             'base_url' => ['label' => 'Portal address', 'type' => 'url', 'required' => true, 'icon' => 'bi-link-45deg',
-                'help' => 'The https:// address people use, without a trailing slash. Used in email links.'],
+                'help' => 'The https:// address people use, without a trailing slash. Used in email links. Passkeys only work at this address: change its name and everyone adds theirs again.'],
             'support_email' => ['label' => 'Support email', 'type' => 'email', 'icon' => 'bi-envelope',
                 'help' => 'Shown on the sign-in page and in emails.'],
             'support_phone' => ['label' => 'Support phone', 'type' => 'text', 'max' => 50, 'icon' => 'bi-telephone'],
@@ -70,7 +70,7 @@ function settingsSchema(): array
         'security' => ['label' => 'Security', 'icon' => 'bi-shield-check', 'fields' => [
             'session_idle_minutes' => ['label' => 'Sign people out after', 'type' => 'int', 'min' => 5, 'max' => 1440, 'suffix' => 'idle minutes', 'icon' => 'bi-hourglass'],
             'two_step_admins' => ['label' => 'Two-step sign-in is required for ' . config('company_name', 'PittPC') . ' admins', 'type' => 'bool',
-                'help' => 'Admins without it, you included, set it up on the next page they open. To require it for a client\'s staff, edit the client.'],
+                'help' => 'Admins without it, you included, set it up on the next page they open. A passkey counts. To require it for a client\'s staff, edit the client.'],
             'two_step_remember_days' => ['label' => 'Skip the code on trusted computers for', 'type' => 'int', 'min' => 0, 'max' => 90, 'suffix' => 'days', 'icon' => 'bi-pc-display',
                 'help' => 'People can tick "Don\'t ask on this computer" when they sign in. 0 asks every time.'],
             'trust_this_server' => ['label' => 'Trust a proxy on this server for visitor IP addresses', 'type' => 'bool',

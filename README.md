@@ -7,7 +7,7 @@ A web portal where PittPC's clients send and receive faxes on their Skyetel fax 
 
 Each user can set rows per page and compact tables under My account > Display.
 
-It is a small standalone PHP/MariaDB app: no framework, no Composer, no build step. PHPMailer, FPDF, Bootstrap and a QR code script are in the repo.
+It is a small standalone PHP/MariaDB app: no framework, no Composer, no build step. PHPMailer, FPDF, a passkey library, Bootstrap and a QR code script are in the repo.
 
 ## Requirements
 
@@ -121,16 +121,25 @@ If a number has Skyetel's own fax-to-email notices set up in the Skyetel portal,
 - **I'll handle this** on a received fax puts someone's name on it for the whole office. The first person to press it gets it. **Nobody's handling** in the status filter lists the rest. PittPC admins see who's handling a fax and its note, but can't change them.
 - **Admin > Usage** counts each client's faxes and pages by month, including ones deleted from the portal. A fax from a fax machine counts once, though Skyetel lists it twice. Cost is the total of what Skyetel reports for each fax; number rental isn't in it.
 
+## Passkeys
+
+People can sign in with a fingerprint, face or PIN instead of their password. They add a passkey under **My account > Passkeys** (it takes their password), then use **Sign in with a passkey**, or pick it from the suggestions in the email box. It's kept by their device, phone, security key or password manager. Passwords keep working.
+
+- A passkey counts as two-step sign-in, by itself. Where two-step is required and someone only has a passkey, their password alone doesn't let them in: they're asked for the passkey after it.
+- Everyone gets an email when a passkey is added to their account.
+- **Admin > Users** shows how many each person has. **Remove passkeys** in their row's menu is for a lost device, or when someone else may have got in. Setting a new password doesn't remove them.
+- Passkeys belong to the portal's address (**Settings > General > Portal address**), which has to be `https://`. If its host name changes, everyone adds theirs again.
+
 ## Two-step sign-in
 
 After their password, people type a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, a password manager). Anyone can turn it on under **My account**. To require it:
 
-- **For a client:** Admin > Clients > Edit > **Require two-step sign-in**. Everyone there is walked through setting it up on the next page they open, so tell them first.
+- **For a client:** Admin > Clients > Edit > **Require two-step sign-in**. Everyone there is walked through setting it up on the next page they open (a passkey or an app), so tell them first.
 - **For PittPC admins:** Settings > Security.
 
 **Don't ask on this computer** skips the code for 30 days (Settings > Security changes that; 0 always asks). Changing a password makes every computer ask again.
 
-When someone loses their phone, they use one of the 8 recovery codes they saved. Without those, use **Reset two-step sign-in** in their row under Admin > Users, once you're sure it's really them. If you lock yourself out, `php bin/create_admin.php you@pittpc.com "Your Name"` on the server sets a new password and turns it off for your account.
+When someone loses their phone, they use one of the 8 recovery codes they saved. Without those, use **Reset two-step sign-in** in their row under Admin > Users, once you're sure it's really them. If you lock yourself out, `php bin/create_admin.php you@pittpc.com "Your Name"` on the server sets a new password, turns it off and removes the passkeys on your account.
 
 **Faxes in emails.** Under Admin > Clients > Edit you can stop faxes being attached to a client's alert emails, whatever its users choose. They get a link instead. Do this for medical offices.
 
@@ -168,16 +177,17 @@ src/                  bootstrap, db, auth, Skyetel client, PDF building, mail, p
 cron/poll.php         the every-minute job
 bin/create_admin.php  first admin / admin password reset
 bin/update_db.php     applies pending sql/updates/ files (settings.schema_version tracks the last one)
-lib/                  PHPMailer 7.5, FPDF 1.9
+lib/                  PHPMailer 7.5, FPDF 1.9, report-uri/passkeys-php 2.0.1
 storage/              fax PDFs and work folders (not web-reachable)
 tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 ```
 
-### Signing in (`src/auth.php`, `src/two_step.php`)
+### Signing in (`src/auth.php`, `src/two_step.php`, `src/passkeys.php`)
 
 - Each try is counted before the password or code is checked (`countSignInTry()`), so many tries at once can't get past the limit of 5 failures per account or 20 per address in 15 minutes. Passwords and codes share it.
 - Codes are standard TOTP (SHA-1, 6 digits, 30 seconds), accepted one step either side, and each works once. The secret is encrypted with `storage/secret.key`; recovery codes and trusted-computer cookies are stored as SHA-256 hashes. The QR code is drawn in the browser, so the secret goes nowhere else.
 - `requireLogin()` sends anyone who has to set it up to `two_step_setup.php`, so every page and file is covered.
+- Passkeys: `assets/passkeys.js` talks to `public/passkey.php`. Challenges are kept in the session, work once and last 10 minutes. User verification (fingerprint, face or PIN) is always required, the origin must be exactly the portal's address, and a signature counter that goes backwards is refused. `$_SESSION['second_step']` says whether this session gave more than a password. Only public keys are stored.
 
 ### How the poller works (`src/poller.php`)
 

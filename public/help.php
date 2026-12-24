@@ -80,6 +80,18 @@ $sections = [
     ],
 ];
 
+if (passkeysAvailable()) {
+    $sections['passkeys'] = [
+        'bi-fingerprint', 'Signing in with a passkey',
+        '<p>A passkey signs you in with your fingerprint, face or PIN instead of your password. It\'s kept on your device or in your password manager.</p>',
+        [
+            'To add one, open <a href="/account.php#passkeys">My account</a> and press **Add a passkey**. Then press **Sign in with a passkey** the next time you sign in.',
+            'Your browser doesn\'t find it? It\'s on the device or in the password manager you used when you added it. Sign in with your password, then add another one here.',
+            'Lost the device? Sign in another way and remove its passkey under <a href="/account.php#passkeys">My account</a>.',
+            'Can\'t get in at all? ' . ucfirst(supportContact()) . '.',
+        ],
+    ];
+}
 $sections['two-step'] = [
     'bi-shield-check', 'You can\'t get past two-step sign-in',
     '',

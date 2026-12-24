@@ -442,3 +442,18 @@ body.bare {
     min-width: 9.5rem;
     pointer-events: none;
 }
+
+/* ---- Passkeys */
+.or-line {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin: 1rem 0;
+    color: var(--bs-secondary-color);
+    font-size: .8rem;
+}
+.or-line::before, .or-line::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid #e3e7ee;
+}
