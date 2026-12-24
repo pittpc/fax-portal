@@ -2,7 +2,7 @@
 
 For the MSP's own staff. What clients need to know is in the portal itself, under **Help with faxes** in the user menu.
 
-**Every day**: [Your logo and color](#your-logo-and-color) · [Setting up a client](#setting-up-a-client) · [Who can do what](#who-can-do-what) · [Limits per client](#limits-per-client) · [Sending to several people, and sending later](#sending-to-several-people-and-sending-later) · [Junk faxes](#junk-faxes) · [Confirmation pages](#confirmation-pages) · [How long documents are kept](#how-long-documents-are-kept) · [Contacts, handling and usage](#contacts-handling-and-usage) · [Copies in Nextcloud](#copies-in-nextcloud) · [On a phone, with notifications](#on-a-phone-with-notifications) · [Using the portal as someone else](#using-the-portal-as-someone-else) · [Audit log](#audit-log)
+**Every day**: [Your logo and color](#your-logo-and-color) · [Setting up a client](#setting-up-a-client) · [Who can do what](#who-can-do-what) · [Limits per client](#limits-per-client) · [Sending to several people, and sending later](#sending-to-several-people-and-sending-later) · [Secure links](#secure-links) · [Junk faxes](#junk-faxes) · [Confirmation pages](#confirmation-pages) · [How long documents are kept](#how-long-documents-are-kept) · [Contacts, handling and usage](#contacts-handling-and-usage) · [Copies in Nextcloud](#copies-in-nextcloud) · [On a phone, with notifications](#on-a-phone-with-notifications) · [Using the portal as someone else](#using-the-portal-as-someone-else) · [Audit log](#audit-log)
 
 **Keeping it safe**: [Two-step sign-in](#two-step-sign-in) · [Passkeys](#passkeys) · [Encrypted faxes](#encrypted-faxes)
 
@@ -64,6 +64,30 @@ On **Send a fax**, **Add another recipient** (or **Add** next to a name under Co
 - If the provider can't be reached at that moment, the portal tries again every 5 minutes for about an hour, then marks the fax failed and emails the sender. It only tries again when it's certain the provider never took the fax, so nobody gets it twice.
 - Waiting faxes count toward the quota of the month they're planned for. A fax to several people is accepted whole or not at all.
 
+## Secure links
+
+**Secure link** on a fax's page shares it with someone who doesn't use the portal: another office, an insurer, a patient. They open the document in their browser without an account. Client users can do this for any fax they can see.
+
+| | |
+|---|---|
+| **Works for** | An hour up to 30 days, or until a date and time they pick. 7 days to start with |
+| **Can be opened** | 1 to 100 times. Each time gives 30 minutes to read, print or download it, in that browser |
+| **They call you for a password** | The document stays locked until then. The office checks who's calling and reads the password out. It's never in the email |
+| **No password** | They're asked to call afterwards to confirm they received it |
+| **Email it to** | The portal sends the link. Left empty, whoever makes it gets the link to send themselves |
+
+The email and the page only say which office it's from, how long it works and the number to call. They never mention what the fax is, who sent it or who it's meant for, since an address can be wrong.
+
+**When they call**, open the fax and press **They called** next to the link. The portal lists what to ask first, then shows the password. Who took the call and when goes in the log.
+
+**When it reaches the wrong person**, they can call, or press **This isn't for me**. That turns the link off, and whoever made it gets an email that also says whether the document had been opened. After 5 wrong passwords a link locks, with an email too.
+
+- **Secure links** in the menu under a user's name (under **Admin** for you) lists them all: who made each one, how often it was opened and whether they've called. **Turn off** stops one right away, even while it's open.
+- Links stop by themselves when the fax is deleted, its document is removed or the client is archived.
+- The link is shown once, when it's made. If it gets lost, make a new one and turn the old one off.
+- **Admin > Clients > Edit > Secure links to faxes** allows them, only allows them with a password, or doesn't. For clients with encrypted faxes they always need a password. The office's phone number is there too, and fills itself in with the first one someone uses.
+- Mail filters that open links to check them don't use up views. If one rewrites the address so the button stops working, the email also has a code to paste at the portal's `/shared.php`.
+
 ## Junk faxes
 
 **Block sender**, in the ⋯ menu of a received fax, sends that number's faxes to the client's **Junk** folder: they don't count as new and nobody's emailed. It works for the whole office and moves earlier faxes too. Nothing is refused or deleted, so **Not junk** on a fax, or **Unblock** in the list under Junk, brings everything back.
@@ -119,7 +143,7 @@ To see what a client's user sees, or do something for them, open **Admin > Users
 
 ## Audit log
 
-Everything people do with faxes is logged: opening, downloading, printing, sending, deleting. So are sign-ins that worked, sign-ins that didn't, and every change to users and settings. Nothing removes entries from the log, and a name stays on them after the account is deleted.
+Everything people do with faxes is logged: opening, downloading, printing, sending, sharing, deleting. So is every time a secure link is opened, with the IP address. So are sign-ins that worked, sign-ins that didn't, and every change to users and settings. Nothing removes entries from the log, and a name stays on them after the account is deleted.
 
 | | Where | What they see |
 |---|---|---|

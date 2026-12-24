@@ -44,6 +44,8 @@ require_once __DIR__ . '/alerts.php';
 require_once __DIR__ . '/health.php';
 require_once __DIR__ . '/poller.php';
 require_once __DIR__ . '/send_form.php';
+require_once __DIR__ . '/links.php';
+require_once __DIR__ . '/links_html.php';
 require_once __DIR__ . '/layout/header.php';
 require_once __DIR__ . '/settings.php';
 faxProviders();

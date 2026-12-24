@@ -10,6 +10,7 @@ It works with [Skyetel](https://skyetel.com) fax numbers today. Other carriers c
 
 - **Received and sent faxes in one place**, with search, contacts, notes for the office, and who's handling what. New ones arrive by email, or as a notification on a phone or computer.
 - **Sending from the browser:** PDFs, pictures, and Word or Excel files, with a cover page and a preview. To one person or up to 25, now or later.
+- **Secure links** to share a fax with someone who doesn't use the portal: with a password they call for, an expiry date and a number of views.
 - **Plain help when something goes wrong.** Every failed fax says what happened and what to do about it.
 - **A confirmation page** for each sent fax, with a picture of its first page.
 - **Their fax machine still works.** Faxes it sends and receives show up in the portal too.

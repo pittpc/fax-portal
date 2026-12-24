@@ -78,6 +78,7 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
                             <li><a class="dropdown-item" href="/admin/numbers.php"><i class="bi bi-telephone me-2"></i>Fax numbers</a></li>
                             <li><a class="dropdown-item" href="/admin/users.php"><i class="bi bi-people me-2"></i>Users</a></li>
                             <li><a class="dropdown-item" href="/contacts.php"><i class="bi bi-person-rolodex me-2"></i>Contacts</a></li>
+                            <li><a class="dropdown-item" href="/links.php"><i class="bi bi-link-45deg me-2"></i>Secure links</a></li>
                             <li><a class="dropdown-item" href="/admin/usage.php"><i class="bi bi-bar-chart me-2"></i>Usage</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="/admin/system.php"><i class="bi bi-activity me-2"></i>System status</a></li>
@@ -96,6 +97,9 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
                         <li><span class="dropdown-item-text small text-body-secondary"><?= e($user['client_name'] ?: config('company_name') . ' global admin') ?></span></li>
                         <li><a class="dropdown-item" href="/account.php"><i class="bi bi-person me-2"></i>My account</a></li>
                         <?php if (!isAdmin($user)): ?>
+                            <?php if (linkRule($user) !== LINKS_OFF): ?>
+                                <li><a class="dropdown-item" href="/links.php"><i class="bi bi-link-45deg me-2"></i>Secure links</a></li>
+                            <?php endif; ?>
                             <li><a class="dropdown-item" href="/activity.php"><i class="bi bi-journal-text me-2"></i><?= isClientAdmin($user) ? 'Activity' : 'My activity' ?></a></li>
                         <?php endif; ?>
                         <?php if (isAdmin($user) || isClientAdmin($user)): ?>

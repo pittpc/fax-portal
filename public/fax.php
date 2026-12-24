@@ -1,6 +1,6 @@
 <?php
 /*
- * One fax: the PDF, its details, who's handling it, a note, and actions (download, forward, send again, mark unread, delete).
+ * One fax: the PDF, its details, who's handling it, a note, and actions (download, forward, secure link, send again, mark unread, delete).
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -161,9 +161,13 @@ $saveContactLink = $canSaveContact
         . e(json_encode(['contact_fax' => formatPhone($otherNumber), 'contact_name' => $incoming ? '' : (string) $fax['fax_recipient_name'], 'client_id' => $fax['fax_client_id']]))
         . '"><i class="bi bi-person-plus me-1"></i>Save to contacts</button></div>'
     : '';
+// Sharing it with a link: when there's a document, and the client allows it
+$client = $fax['fax_client_id'] ? one('SELECT * FROM clients WHERE client_id = ?', [$fax['fax_client_id']]) : null;
+$canShare = $client && $path && !$fax['fax_junk'] && linkRule($client) !== LINKS_OFF;
 $title = $incoming ? 'Fax from ' . formatPhone($fax['fax_from']) : 'Fax to ' . formatPhone($fax['fax_to']);
 
 pageHeader($title, $box === 'junk' ? 'received' : $box);
+echo linkBoxes();
 ?>
 <?php if ($fax['fax_junk']): ?>
     <div class="alert alert-secondary d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -192,6 +196,9 @@ pageHeader($title, $box === 'junk' ? 'received' : $box);
             <?php if ($fax['fax_client_id']): ?>
                 <a class="btn btn-outline-secondary" href="/send.php?forward=<?= (int) $fax['fax_id'] ?>&amp;from=<?= (int) $fax['fax_number_id'] ?>"><i class="bi bi-forward me-1"></i>Forward</a>
             <?php endif; ?>
+        <?php endif; ?>
+        <?php if ($canShare): ?>
+            <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#linkModal" data-fill="{}"><i class="bi bi-link-45deg me-1"></i>Secure link</button>
         <?php endif; ?>
         <?php if (canConfirmFax($fax)): ?>
             <a class="btn btn-outline-secondary" href="/confirmation.php?id=<?= (int) $fax['fax_id'] ?>" target="_blank"><i class="bi bi-patch-<?= $fax['fax_status'] === 'delivered' ? 'check' : 'exclamation' ?> me-1"></i>Confirmation</a>
@@ -376,6 +383,7 @@ pageHeader($title, $box === 'junk' ? 'received' : $box);
                 <?php endif; ?>
             </div>
         <?php endif; ?>
+        <?= $client ? linkCard($fax) : '' ?>
         <div class="card">
             <div class="card-body">
                 <dl class="fax-details mb-0">
@@ -452,6 +460,7 @@ pageHeader($title, $box === 'junk' ? 'received' : $box);
         <?php endif; ?>
     </div>
 </div>
+<?= $canShare ? linkModal($fax, $client, $admin) : '' ?>
 <?= $canSaveContact ? contactModal([(int) $fax['fax_client_id'] => (string) $fax['client_name']], '/fax.php?id=' . (int) $fax['fax_id']) : '' ?>
 <?php
 pageFooter();

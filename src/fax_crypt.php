@@ -181,6 +181,31 @@ function faxPlainSize(string $path): int
     return max(0, $sealed - (int) ceil($sealed / (FAX_CRYPT_PIECE + $extra)) * $extra);
 }
 
+/** Ready to stream a stored fax: [size, pieces], checked before anything is sent, so an error page is still possible. Throws when it can't be opened. */
+function openFaxStream(array $fax): array
+{
+    $path = faxFilePath($fax);
+    if (!$path) {
+        throw new RuntimeException('The stored document is missing.');
+    }
+    $pieces = faxPieces($path, (int) $fax['fax_id']);
+    $pieces->current(); // opens it and checks the first piece
+    return [faxPlainSize($path), $pieces];
+}
+
+/** Sends what openFaxStream() opened */
+function streamFax(array $fax, array $stream, bool $download): void
+{
+    [$size, $pieces] = $stream;
+    header('Content-Type: application/pdf');
+    header('Content-Length: ' . $size);
+    header('Content-Disposition: ' . ($download ? 'attachment' : 'inline') . '; filename="' . faxDownloadName($fax) . '"');
+    header('Cache-Control: private, no-store');
+    for (; $pieces->valid(); $pieces->next()) {
+        echo $pieces->current();
+    }
+}
+
 function decryptFaxFile(string $from, string $to, int $faxId): void
 {
     $out = fopen($to, 'xb');

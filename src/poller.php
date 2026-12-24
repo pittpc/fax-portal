@@ -6,6 +6,7 @@
  * 1. Ask each fax provider for its newest faxes, and add or update our copies (src/providers.php)
  * 2. Download the PDFs of received faxes (and of faxes sent outside the portal)
  * 3. Email received-fax alerts, sent-fax results and problems (src/alerts.php)
+ *    and tell people what happened to the links they made (src/links.php)
  * 4. Encrypt or decrypt stored faxes for a client whose setting changed (src/fax_crypt.php)
  * 5. Copy received faxes to clients' Nextcloud (src/nextcloud.php)
  * 6. Once a day: tidy up, and remove old PDFs when retention_days is set
@@ -32,6 +33,7 @@ function runPoll(): array
         'machines' => fn () => alertFaxMachines(),
         'quotas' => fn () => alertQuotas(),
         'notify' => fn () => sendFaxNotifications(),
+        'links' => fn () => tellAboutLinks(),
         'nextcloud' => fn () => copyFaxesToNextcloud(),
         'housekeeping' => fn () => dailyHousekeeping(),
         'encryption' => fn () => convertStoredFaxes(),
@@ -39,7 +41,7 @@ function runPoll(): array
 
     // Between updating the code and running bin/update_db.php, faxes keep coming in and emails wait their turn
     if (pendingSchemaUpdates()) {
-        unset($steps['machines'], $steps['quotas'], $steps['notify']);
+        unset($steps['machines'], $steps['quotas'], $steps['notify'], $steps['links']);
         $errors[] = 'Emails are waiting for a database update. Run: php ' . APP_ROOT . '/bin/update_db.php';
     }
 
@@ -326,6 +328,7 @@ function dailyHousekeeping(): string
     if (schemaAtLeast(6)) {
         q('DELETE FROM trusted_devices WHERE device_expires_at < NOW()');
     }
+    forgetLinkPasswords();
 
     // Leftover work folders
     $tmp = storagePath('tmp');

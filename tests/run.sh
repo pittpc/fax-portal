@@ -15,7 +15,7 @@ cd "$(dirname "$0")" && TESTS=$PWD && REPO=$(dirname "$TESTS")
 FIRST=(basics passwords)
 SUITES=(lists email_alerts menus keep_for filters pick_dates send_again settings_page dashboard fax_machines help debug_page mark_all
     not_printed carrier_name machine_alerts two_step everyday passkeys impersonate roles encryption providers code_boxes
-    records junk outbox nextcloud notifications backup look activity new_install)
+    records junk outbox nextcloud notifications backup look activity links new_install)
 
 export FAX_TEST_DB=${FAX_TEST_DB:-fax_portal_tests}
 export FAX_TEST_MYSQL=${FAX_TEST_MYSQL:-mysql -uroot}      # how to get into MariaDB as someone who may make databases

@@ -10,6 +10,7 @@ The first release for other MSPs.
 
 - Send and receive faxes in the browser, from a computer or a phone, with email alerts and notifications.
 - Send to up to 25 people at once, or at a time they pick.
+- Share a fax by secure link with someone who doesn't use the portal: with a password they call for, an expiry date and a number of views.
 - Contacts the whole office shares, notes on faxes, and who's handling what.
 - Plain words for why a fax failed, with what to do next.
 - A confirmation page for every sent fax.
@@ -21,7 +22,7 @@ The first release for other MSPs.
 - Your own name, logo, icon and color, on every page and in emails.
 - Every client on one dashboard, with what needs attention.
 - Client admins look after their own users, up to the limit you set, and see what everyone in their office did. Quotas by pages or faxes a month.
-- Encrypted documents, and how long they're kept, for each client.
+- Encrypted documents, how long they're kept, and whether secure links are allowed, for each client.
 - Two-step sign-in and passkeys, required where you want them.
 - Invite people by email, or with a link you pass on yourself.
 - An audit log that also has failed sign-ins and keeps names after an account is deleted, monthly usage with a CSV, and using the portal as a client to help them.

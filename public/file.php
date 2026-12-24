@@ -20,9 +20,7 @@ if (!$path) {
 }
 
 try {
-    $size = faxPlainSize($path);
-    $pieces = faxPieces($path, (int) $fax['fax_id']);
-    $pieces->current(); // opens it and checks the first piece, while an error page can still be shown
+    $stream = openFaxStream($fax);
 } catch (RuntimeException $e) {
     error_log('Fax ' . $fax['fax_id'] . ' can\'t be opened: ' . $e->getMessage());
     http_response_code(500);
@@ -37,10 +35,4 @@ if ($download || get('print') === '1') {
 
 session_write_close();
 
-header('Content-Type: application/pdf');
-header('Content-Length: ' . $size);
-header('Content-Disposition: ' . ($download ? 'attachment' : 'inline') . '; filename="' . faxDownloadName($fax) . '"');
-header('Cache-Control: private, no-store');
-for (; $pieces->valid(); $pieces->next()) {
-    echo $pieces->current();
-}
+streamFax($fax, $stream, $download);

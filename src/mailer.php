@@ -61,7 +61,8 @@ function sendMail(string $to, string $subject, string $html, array $attachments 
     }
 }
 
-function emailLayout(string $title, string $bodyHtml): string
+/** $footer replaces the support details at the bottom, for emails to people who aren't clients */
+function emailLayout(string $title, string $bodyHtml, ?string $footer = null): string
 {
     $app = e(config('app_name'));
     $company = e(config('company_name'));
@@ -79,7 +80,7 @@ function emailLayout(string $title, string $bodyHtml): string
         . '<table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px;overflow:hidden">'
         . '<tr><td style="background:' . brandColor() . ';color:' . onBrand() . ';padding:16px 24px;font-size:18px;font-weight:600">' . $app . '</td></tr>'
         . '<tr><td style="padding:24px;font-size:15px;line-height:1.5">' . $bodyHtml . '</td></tr>'
-        . '<tr><td style="padding:16px 24px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px">' . $company . ($supportLine ? ' &middot; ' . $supportLine : '') . '</td></tr>'
+        . '<tr><td style="padding:16px 24px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:12px">' . ($footer !== null ? e($footer) : $company . ($supportLine ? ' &middot; ' . $supportLine : '')) . '</td></tr>'
         . '</table></td></tr></table></body></html>';
 }
 

@@ -70,6 +70,17 @@ $sections = [
             'Ask the sender to check their machine\'s confirmation report. If it says the fax went through, ' . supportContact() . ' with their number and the time they sent it.',
         ],
     ],
+    'link' => [
+        'bi-link-45deg', 'Sharing a fax with someone who doesn\'t use this portal',
+        '<p>Open the fax and press <strong>Secure link</strong>. They open the document in their browser, without an account, until the link expires or its views are used up.</p>',
+        [
+            'Say who it\'s for, and fill in their email address if the portal should send it. Otherwise copy the link and send it yourself.',
+            'Keep the password on for anything private. They call you for it. Never send it along with the link.',
+            'When they call, open the fax and press **They called**. Check who it is first: the window that opens says what to ask. Then read them the password.',
+            'Sent to the wrong address? Press **Turn off** next to the link right away. The fax page shows whether it was opened.',
+            'They\'ve lost the link, or it\'s expired? Make a new one.',
+        ],
+    ],
     'junk' => [
         'bi-slash-circle', 'You keep getting junk faxes',
         '<p>Block the sender. Their faxes go to a Junk folder, and nobody gets an email about them.</p>',
@@ -128,6 +139,9 @@ $sections['two-step'] = [
     ],
 ];
 
+if (!isAdmin($user) && linkRule($user) === LINKS_OFF) {
+    unset($sections['link']);
+}
 if (!$hasMachine) {
     unset($sections['not-sent'], $sections['not-printed'], $sections['machine']);
 }

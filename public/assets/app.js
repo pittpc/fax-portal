@@ -69,12 +69,14 @@
         }
         var gen = e.target.closest('[data-generate-password]');
         if (gen) {
-            var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-            var bytes = new Uint32Array(14);
+            // data-digits: one that's easy to read out over the phone, like 4827-1936
+            var digits = gen.hasAttribute('data-digits');
+            var chars = digits ? '0123456789' : 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+            var bytes = new Uint32Array(digits ? 8 : 14);
             window.crypto.getRandomValues(bytes);
             var pw = '';
             for (var i = 0; i < bytes.length; i++) {
-                pw += chars[bytes[i] % chars.length];
+                pw += (digits && i === 4 ? '-' : '') + chars[bytes[i] % chars.length];
             }
             var field = document.querySelector(gen.getAttribute('data-generate-password'));
             field.value = pw;
@@ -594,6 +596,43 @@
             applyAttachRule();
         });
         limit.addEventListener('change', renderNumbers);
+    }
+
+    // Secure links: the window that makes one
+    var linkModal = document.getElementById('linkModal');
+    if (linkModal) {
+        var linkExpiry = document.getElementById('linkExpiry');
+        var linkEmail = document.getElementById('linkEmail');
+        var linkPassword = document.getElementById('linkPassword');
+        var linkOpen = document.getElementById('linkOpen');
+        var applyLinkChoices = function () {
+            var open = !!linkOpen && linkOpen.checked;
+            document.getElementById('linkUntil').classList.toggle('d-none', linkExpiry.value !== 'pick');
+            document.getElementById('linkPasswordWrap').classList.toggle('d-none', open);
+            linkPassword.required = !open;
+            if (linkOpen) {
+                document.getElementById('linkOpenWarning').classList.toggle('d-none', !open);
+            }
+            document.getElementById('linkSubmit').textContent = linkEmail.value.trim() === '' ? 'Make link' : 'Make link and email it';
+        };
+        linkModal.addEventListener('change', applyLinkChoices);
+        linkEmail.addEventListener('input', applyLinkChoices);
+        linkModal.addEventListener('filled', function () {
+            linkModal.querySelector('[data-generate-password]').click(); // a new password every time
+            applyLinkChoices();
+        });
+        linkModal.addEventListener('shown.bs.modal', function () { document.getElementById('linkFor').focus(); });
+        linkModal.querySelector('form').addEventListener('submit', function () {
+            var button = linkModal.querySelector('button[type=submit]');
+            setTimeout(function () { button.disabled = true; }, 0); // a double click would make two
+        });
+    }
+    // Secure links: someone called about one
+    var calledModal = document.getElementById('calledModal');
+    if (calledModal) {
+        calledModal.addEventListener('show.bs.modal', function (e) {
+            document.getElementById('calledSubmit').textContent = e.relatedTarget.getAttribute('data-password-link') === '1' ? 'Show the password' : 'Write it down';
+        });
     }
 
     // A link that means "open this window": /users.php?invite=1

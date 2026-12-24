@@ -28,6 +28,15 @@ tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 - `requireLogin()` sends anyone who has to set it up to `two_step_setup.php`, so every page and file is covered.
 - Passkeys: `assets/passkeys.js` talks to `public/passkey.php`. Challenges are kept in the session, work once and last 10 minutes. User verification (fingerprint, face or PIN) is always required, the origin must be exactly the portal's address, and a signature counter that goes backwards is refused. `$_SESSION['second_step']` says whether this session gave more than a password. Only public keys are stored.
 
+## Secure links (`src/links.php`, `public/shared.php`)
+
+- The link's code is 160 random bits, stored as a SHA-256 hash. It's after the `#` of the address, which browsers don't send, so it's in no server log or referrer. `assets/shared.js` posts it, and `shared.php` answers with the part of the page that changes. Without JavaScript the code can be pasted, and the same forms load whole pages.
+- A plain GET never shows anything or counts as a view. Pressing **Open the document** does: one `UPDATE` takes the view only if the link still works (`linkActiveSql()`), so many at once can't get more than allowed. The browser gets a random key in a cookie for `/shared.php` only (HttpOnly, SameSite=Strict), stored hashed in `fax_link_views`, good for 30 minutes.
+- Passwords are hashed for checking. A copy encrypted with `secret.key` is kept so the office can read it out, and goes when the link is over. Tries are counted before the password is checked.
+- `linkState()` says why a link stopped, and `linkActiveSql()` is the same test in SQL. Change them together.
+- `shared.php` doesn't use the portal's session, and its CSP allows scripts from the portal only.
+- What happens through a link is logged with nobody as the user and "Link for ..." as the name.
+
 ## Notifications (`src/push.php`)
 
 - Standard Web Push: the message is encrypted for one browser (RFC 8291) and signed with the portal's own key pair (VAPID, RFC 8292). The pair is made the first time someone turns notifications on and kept in `settings` as `push_keys`, the private half encrypted with `secret.key`. If `secret.key` is lost for good, people turn notifications on again.

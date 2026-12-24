@@ -22,6 +22,11 @@ if (isPost()) {
         $quotaStops = post('client_quota_stops') === '0' ? 0 : 1;
         $encrypt = post('client_encrypt_faxes') === '1' ? 1 : 0;
         $was = $id ? one('SELECT * FROM clients WHERE client_id = ?', [$id]) : null;
+        $phone = post('client_phone') !== '' ? officePhone(post('client_phone')) : null;
+        $links = in_array(post('client_links'), ['0', '1', '2'], true) ? (int) post('client_links') : LINKS_ON;
+        if ($encrypt && $links === LINKS_ON) {
+            $links = LINKS_WITH_PASSWORD; // the only choice besides none, and it stays that way if encryption is turned off later
+        }
         // Empty follows the setting for everyone; 0 is forever
         $keep = ctype_digit(post('client_retention_days')) ? min(3650, (int) post('client_retention_days')) : null;
         if ($encrypt && $was) {
@@ -39,10 +44,12 @@ if (isPost()) {
         }
         $fields = [
             'client_name' => $name,
+            'client_phone' => $phone,
             'client_cover_notice' => $notice !== '' ? $notice : null,
             'client_require_two_step' => $twoStep,
             'client_allow_attachments' => $attach,
             'client_encrypt_faxes' => $encrypt,
+            'client_links' => $links,
             'client_retention_days' => $keep,
             'client_user_limit' => $userLimit,
             'client_quota' => $quotaLimit,
@@ -51,6 +58,8 @@ if (isPost()) {
         ];
         if ($name === '') {
             flash('error', 'Enter the client\'s name.');
+        } elseif (post('client_phone') !== '' && $phone === null) {
+            flash('error', 'Nothing was saved: enter their phone number with its area code, or leave it empty.');
         } elseif ($keyProblem) {
             flash('error', 'Nothing was saved, because encryption can\'t be turned ' . ($encrypt ? 'on' : 'off') . ' right now: ' . $keyProblem);
         } elseif ($id) {
@@ -59,6 +68,7 @@ if (isPost()) {
                 $was && (int) $was['client_require_two_step'] !== $twoStep ? 'two-step sign-in ' . ($twoStep ? 'required' : 'optional') : '',
                 $was && (int) $was['client_allow_attachments'] !== $attach ? 'faxes attached to emails ' . ($attach ? 'allowed' : 'not allowed') : '',
                 $was && (int) $was['client_encrypt_faxes'] !== $encrypt ? 'stored faxes ' . ($encrypt ? 'encrypted' : 'not encrypted') : '',
+                $was && linkRule($was) !== $links ? 'secure links ' . [LINKS_OFF => 'off', LINKS_ON => 'on', LINKS_WITH_PASSWORD => 'only with a password'][$links] : '',
                 $was && (string) $was['client_retention_days'] !== (string) $keep
                     ? 'documents kept ' . ($keep === null ? 'as long as everyone\'s' : ($keep ? $keep . ' days' : 'forever')) : '',
                 $was && (int) $was['client_user_limit'] !== (int) $userLimit ? 'user limit ' . ($userLimit ?? 'none') : '',
@@ -164,7 +174,7 @@ pageHeader('Clients', 'admin');
 ?>
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <h1 class="h3 mb-0">Clients</h1>
-    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="New client" data-fill="<?= e(json_encode(['client_allow_attachments' => true, 'client_quota_counts' => 'pages', 'client_quota_stops' => '1'])) ?>">
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="New client" data-fill="<?= e(json_encode(['client_allow_attachments' => true, 'client_links' => '1', 'client_quota_counts' => 'pages', 'client_quota_stops' => '1'])) ?>">
         <i class="bi bi-plus-lg me-1"></i>New client
     </button>
 </div>
@@ -212,6 +222,7 @@ pageHeader('Clients', 'admin');
                         <td>
                             <span class="fw-semibold"><?= e($c['client_name']) ?></span>
                             <?php $rules = array_filter([$c['client_require_two_step'] ? 'Two-step sign-in required' : '', $c['client_encrypt_faxes'] ? 'Stored faxes encrypted' : ($c['client_allow_attachments'] ? '' : 'No faxes in emails'),
+                                [LINKS_OFF => 'No secure links', LINKS_ON => '', LINKS_WITH_PASSWORD => 'Links need a password'][linkRule($c)],
                                 $c['client_retention_days'] === null ? '' : 'Documents kept ' . ((int) $c['client_retention_days'] ? (int) $c['client_retention_days'] . ' days' : 'forever')]); ?>
                             <?php if ($rules): ?><div class="small text-body-secondary"><?= e(implode(' · ', $rules)) ?></div><?php endif; ?>
                             <?php if (($nc = $nextclouds[(int) $c['client_id']] ?? null) && $nc['nc_on']): ?>
@@ -234,7 +245,8 @@ pageHeader('Clients', 'admin');
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#clientModal" data-title="Edit client"
                                                 data-fill="<?= e(json_encode(['client_id' => $c['client_id'], 'client_name' => $c['client_name'], 'client_cover_notice' => $c['client_cover_notice'] ?? '',
-                                                    'client_require_two_step' => (bool) $c['client_require_two_step'], 'client_allow_attachments' => (bool) $c['client_allow_attachments'], 'client_encrypt_faxes' => (bool) $c['client_encrypt_faxes'], 'client_retention_days' => $c['client_retention_days'] ?? '',
+                                                    'client_require_two_step' => (bool) $c['client_require_two_step'], 'client_allow_attachments' => (bool) $c['client_allow_attachments'], 'client_encrypt_faxes' => (bool) $c['client_encrypt_faxes'],
+                                                    'client_phone' => $c['client_phone'] ?? '', 'client_links' => (string) linkRule($c), 'client_retention_days' => $c['client_retention_days'] ?? '',
                                                     'client_user_limit' => $c['client_user_limit'] ?? '', 'client_quota' => $c['client_quota'] ?? '', 'client_quota_counts' => $c['client_quota_counts'],
                                                     'client_quota_stops' => (string) $c['client_quota_stops']])) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#nextcloudModal" data-title="Nextcloud copy for <?= e($c['client_name']) ?>"
@@ -283,6 +295,14 @@ pageHeader('Clients', 'admin');
                         <input class="form-control" name="client_name" maxlength="200" required>
                     </div>
                     <div class="form-text">Shown at the top of their cover pages.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="clientPhone">Phone number <span class="text-body-secondary small">(optional)</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                        <input class="form-control" type="tel" id="clientPhone" name="client_phone" maxlength="40" placeholder="(412) 555-0100">
+                    </div>
+                    <div class="form-text">Their office's, not a fax number. People who get a secure link from them are told to call it.</div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Cover page notice <span class="text-body-secondary small">(optional)</span></label>
@@ -343,6 +363,18 @@ pageHeader('Clients', 'admin');
                     <div class="form-text mt-0" id="clientAttachmentsHelp"><?= config('allow_pdf_attachments')
                         ? 'Each user still chooses. Turn off for medical offices and others whose faxes shouldn\'t be in email: they get a link instead.'
                         : 'Attachments are turned off for everyone under Settings > Faxes, so this has no effect.' ?></div>
+                </div>
+                <div class="mt-3">
+                    <label class="form-label" for="clientLinks">Secure links to faxes</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
+                        <select class="form-select" id="clientLinks" name="client_links">
+                            <option value="1">Allowed, with or without a password</option>
+                            <option value="2">Allowed, always with a password</option>
+                            <option value="0">Not allowed</option>
+                        </select>
+                    </div>
+                    <div class="form-text">For sharing a fax with someone who doesn't use the portal. A change applies to links they've already made, too. With encrypted faxes, links always need a password.</div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -424,17 +456,22 @@ pageHeader('Clients', 'admin');
 document.getElementById('nextcloudModal').addEventListener('filled', function () {
     document.getElementById('ncFields').classList.toggle('d-none', !document.getElementById('ncOn').checked);
 });
-// Encryption: show the key warning, and that attaching to emails doesn't go with it
+// Encryption: show the key warning, and that attaching to emails and links without a password don't go with it
 document.addEventListener('DOMContentLoaded', function () {
     var modal = document.getElementById('clientModal');
     var encrypt = document.getElementById('clientEncrypt');
     var attach = document.getElementById('clientAttachments');
+    var links = document.getElementById('clientLinks');
     var wasOn = false;
     var apply = function () {
         document.getElementById('clientEncryptWarning').classList.toggle('d-none', !encrypt.checked || wasOn);
         document.getElementById('clientAttachmentsOff').classList.toggle('d-none', !encrypt.checked);
         document.getElementById('clientAttachmentsHelp').classList.toggle('d-none', encrypt.checked);
         attach.disabled = encrypt.checked;
+        links.querySelector('[value="1"]').disabled = encrypt.checked;
+        if (encrypt.checked && links.value === '1') {
+            links.value = '2';
+        }
     };
     encrypt.addEventListener('change', apply);
     modal.addEventListener('filled', function () {

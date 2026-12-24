@@ -632,3 +632,31 @@ body.bare {
 .send-at {
     max-width: 24rem;
 }
+
+/* ---- Secure links, as the person who gets one sees them */
+.share-wrap {
+    margin: 0 auto;
+    padding: 6vh 1rem 2rem;
+}
+
+.share-card {
+    margin: 0 auto;
+    max-width: 480px;
+}
+
+.share-card.is-open {
+    max-width: 960px;
+}
+
+.share-card .fax-viewer {
+    height: 70vh;
+}
+
+.share-note {
+    color: var(--app-on-brand);
+    opacity: .85;
+}
+
+.link-password {
+    max-width: 22rem;
+}
