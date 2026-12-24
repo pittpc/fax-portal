@@ -42,6 +42,7 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
     <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
 </head>
 <body class="<?= $bare ? 'bare' : (!empty($user['user_compact_tables']) ? 'compact-tables' : '') ?>">
+<?= !$bare && $user && impersonating() ? impersonationBar($user) : '' ?>
 <?php if (!$bare && $user): ?>
 <nav class="navbar navbar-expand-lg navbar-dark app-navbar">
     <div class="container-xl">
@@ -116,6 +117,18 @@ function renderFlashes(): void
         echo '<div class="alert alert-' . e($type) . ' alert-dismissible fade show" role="alert">' . e($f['message'])
             . '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>';
     }
+}
+
+/**
+ * Six boxes for a 6-digit code. It's one real text box underneath, so pasting, password managers and phones that
+ * offer the code from a message all work. app.js draws the boxes and sends the form once all six are in.
+ * $wrong: the last one was refused, so they start out red.
+ */
+function codeBoxes(bool $autofocus = true, bool $wrong = false): string
+{
+    return '<div class="code-boxes' . ($wrong ? ' wrong' : '') . '" data-code-boxes>'
+        . '<input class="form-control two-step-code" type="text" inputmode="numeric" id="code" name="code" autocomplete="one-time-code" aria-label="6-digit code" required' . ($autofocus ? ' autofocus' : '') . '>'
+        . '<div class="code-cells" aria-hidden="true">' . str_repeat('<span></span>', 6) . '</div></div>';
 }
 
 /**

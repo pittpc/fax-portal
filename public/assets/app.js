@@ -84,6 +84,60 @@
         }
     });
 
+    // 6-digit codes: six boxes over one real text box, sent as soon as the last digit is in
+    document.querySelectorAll('[data-code-boxes]').forEach(function (wrap) {
+        var input = wrap.querySelector('input');
+        var cells = wrap.querySelectorAll('.code-cells span');
+        var sent = false;
+        wrap.classList.add('on');
+
+        var draw = function () {
+            var focused = document.activeElement === input;
+            cells.forEach(function (cell, i) {
+                cell.textContent = input.value[i] || '';
+                cell.classList.toggle('filled', i < input.value.length);
+                cell.classList.toggle('active', focused && i === Math.min(input.value.length, 5));
+            });
+        };
+        var toEnd = function () {
+            var n = input.value.length;
+            if (input.selectionStart !== n || input.selectionEnd !== n) {
+                input.setSelectionRange(n, n);
+            }
+        };
+        input.addEventListener('input', function () {
+            input.value = input.value.replace(/\D/g, '').slice(0, 6);
+            wrap.classList.remove('wrong');
+            draw();
+            if (input.value.length === 6 && !sent) {
+                sent = true;
+                var button = input.form.querySelector('button[type=submit]');
+                setTimeout(function () { input.form.requestSubmit(button); }, 120); // long enough to see the last digit land
+            }
+        });
+        input.form.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) {
+                return;
+            }
+            var button = input.form.querySelector('button[type=submit]');
+            setTimeout(function () {
+                button.disabled = true;
+                button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Checking...';
+            }, 0);
+        });
+        // One digit after another: the caret stays at the end wherever someone clicks
+        input.addEventListener('focus', function () { setTimeout(function () { toEnd(); draw(); }, 0); });
+        input.addEventListener('blur', draw);
+        input.addEventListener('click', toEnd);
+        input.addEventListener('keyup', toEnd);
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) { // "Back" to this page: ready for another try
+                window.location.reload();
+            }
+        });
+        draw();
+    });
+
     // Two-step setup: the QR code is drawn here, so the secret isn't sent to anyone else to draw it
     var qr = document.getElementById('qr');
     if (qr && window.qrcode) {

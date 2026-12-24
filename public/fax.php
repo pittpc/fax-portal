@@ -90,8 +90,8 @@ if (isPost()) {
     redirect('/fax.php?id=' . $fax['fax_id']);
 }
 
-// Opening a received fax marks it read for the client (PittPC staff looking at it doesn't)
-if (!$admin && $fax['fax_direction'] === 'in' && $fax['fax_status'] === 'received' && !$fax['fax_read_at']) {
+// Opening a received fax marks it read for the client (PittPC staff looking at it doesn't, as themselves or as someone there)
+if (!$admin && !impersonating() && $fax['fax_direction'] === 'in' && $fax['fax_status'] === 'received' && !$fax['fax_read_at']) {
     q('UPDATE faxes SET fax_read_at = NOW(), fax_read_by_user_id = ? WHERE fax_id = ?', [$user['user_id'], $fax['fax_id']]);
     $fax['fax_read_at'] = now();
 }

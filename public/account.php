@@ -10,6 +10,12 @@ if (isPost()) {
     csrfCheck();
     $action = post('action');
 
+    // An admin using the portal as this user: how they sign in is theirs to change (or Admin > Users)
+    if (impersonating() && !in_array($action, ['profile', 'display'], true)) {
+        flash('error', 'You can\'t change how ' . $user['user_name'] . ' signs in from here. Use Admin > Users.');
+        redirect('/account.php');
+    }
+
     if ($action === 'profile') {
         $name = mb_substr(post('name'), 0, 200);
         if ($name === '') {
@@ -212,6 +218,9 @@ pageHeader('My account', 'account');
             <div class="card-footer text-end"><button class="btn btn-primary" type="submit">Save</button></div>
         </form>
 
+        <?php if (impersonating()): ?>
+            <div class="alert alert-secondary small mb-0"><?= e($user['user_name']) ?>'s password, passkeys and two-step sign-in aren't shown while you're using the portal as them. Change those under Admin > Users.</div>
+        <?php else: ?>
         <form class="card" method="post" action="/account.php">
             <?= csrfField() ?>
             <input type="hidden" name="action" value="password">
@@ -325,10 +334,11 @@ pageHeader('My account', 'account');
                 </ul>
             <?php endif; ?>
         </div>
+        <?php endif; ?>
     </div>
 </div>
 
-<?php if (passkeysAvailable()): ?>
+<?php if (passkeysAvailable() && !impersonating()): ?>
 <div class="modal fade" id="passkeyModal" tabindex="-1">
     <div class="modal-dialog">
         <form class="modal-content" method="post" data-passkey-add data-csrf="<?= e(csrfToken()) ?>" data-next="/account.php" data-address="<?= e(passkeySite()['origin']) ?>">

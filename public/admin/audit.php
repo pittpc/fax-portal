@@ -22,8 +22,8 @@ if ($actionFilter !== '') {
     $params[] = $actionFilter;
 }
 if ($search !== '') {
-    $where[] = '(l.log_details LIKE ? OR u.user_name LIKE ? OR u.user_email LIKE ? OR l.log_ip LIKE ?)';
-    array_push($params, '%' . $search . '%', '%' . $search . '%', '%' . $search . '%', '%' . $search . '%');
+    $where[] = '(l.log_details LIKE ? OR u.user_name LIKE ? OR u.user_email LIKE ? OR l.log_ip LIKE ? OR au.user_name LIKE ?)';
+    array_push($params, '%' . $search . '%', '%' . $search . '%', '%' . $search . '%', '%' . $search . '%', '%' . $search . '%');
 }
 $whereSql = implode(' AND ', $where);
 
@@ -34,13 +34,14 @@ $whereSql = implode(' AND ', $where);
     'client' => 'c.client_name',
 ], 'time');
 
-$joins = 'LEFT JOIN users u ON u.user_id = l.log_user_id LEFT JOIN clients c ON c.client_id = l.log_client_id';
+$joins = 'LEFT JOIN users u ON u.user_id = l.log_user_id LEFT JOIN clients c ON c.client_id = l.log_client_id'
+    . (schemaAtLeast(9) ? ' LEFT JOIN users au ON au.user_id = l.log_admin_user_id' : ' LEFT JOIN users au ON 1 = 0');
 $perPage = perPage();
 $page = currentPage();
 $total = (int) val("SELECT COUNT(*) FROM audit_log l $joins WHERE $whereSql", $params);
 $offset = ($page - 1) * $perPage;
 $rows = all(
-    "SELECT l.*, u.user_name, u.user_email, c.client_name FROM audit_log l $joins
+    "SELECT l.*, u.user_name, u.user_email, c.client_name, au.user_name AS admin_name FROM audit_log l $joins
      WHERE $whereSql ORDER BY $sortSql $sortDir, l.log_id DESC LIMIT $perPage OFFSET $offset",
     $params
 );
@@ -98,7 +99,8 @@ pageHeader('Audit log', 'admin');
                 <?php foreach ($rows as $r): ?>
                     <tr>
                         <td class="text-nowrap small"><?= e(fmtDate($r['log_created_at'])) ?></td>
-                        <td class="small"><?= e($r['user_name'] ?? ($r['log_user_id'] ? 'Deleted user #' . $r['log_user_id'] : 'System')) ?></td>
+                        <td class="small"><?= e($r['user_name'] ?? ($r['log_user_id'] ? 'Deleted user #' . $r['log_user_id'] : 'System')) ?>
+                            <?php if (!empty($r['log_admin_user_id'])): ?><div class="text-body-secondary">really <?= e($r['admin_name'] ?? 'a deleted admin') ?></div><?php endif; ?></td>
                         <td class="small"><?= e(ucfirst(str_replace('_', ' ', $r['log_action']))) ?></td>
                         <td class="small"><?= e($r['client_name'] ?? '') ?></td>
                         <td class="small">

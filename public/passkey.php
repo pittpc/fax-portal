@@ -62,6 +62,9 @@ try {
     // ---- Adding one: takes the password, unless they just typed it to sign in and are setting up two-step
     if ($action === 'create_options' || $action === 'create') {
         $user = currentUser();
+        if ($user && impersonating()) {
+            answer(['error' => 'Passkeys are for ' . $user['user_name'] . ' to add.'], 403);
+        }
         if (!$user) {
             answer(['error' => 'You\'re signed out. Sign in again.', 'next' => '/login.php'], 401);
         }

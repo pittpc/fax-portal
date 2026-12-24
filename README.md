@@ -130,9 +130,13 @@ People can sign in with a fingerprint, face or PIN instead of their password. Th
 - **Admin > Users** shows how many each person has. **Remove passkeys** in their row's menu is for a lost device, or when someone else may have got in. Setting a new password doesn't remove them.
 - Passkeys belong to the portal's address (**Settings > General > Portal address**), which has to be `https://`. If its host name changes, everyone adds theirs again.
 
+## Using the portal as someone else
+
+To see what a client's user sees, or do something for them, open **Admin > Users** and choose **Use the portal as ...** in their row's menu. A yellow bar shows who you are until you press **Stop**. The audit log records everything under both names ("Dana, really Johnny"). Opening faxes this way doesn't mark them read, and their password, passkeys and two-step sign-in can't be changed. It isn't available for other admins, and it ends if your own account is turned off or your password changes.
+
 ## Two-step sign-in
 
-After their password, people type a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, a password manager). Anyone can turn it on under **My account**. To require it:
+After their password, people type a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, a password manager). It's sent by itself after the last digit. Anyone can turn it on under **My account**. To require it:
 
 - **For a client:** Admin > Clients > Edit > **Require two-step sign-in**. Everyone there is walked through setting it up on the next page they open (a passkey or an app), so tell them first.
 - **For PittPC admins:** Settings > Security.

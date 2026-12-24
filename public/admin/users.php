@@ -231,7 +231,7 @@ $page = currentPage();
 $total = (int) val("SELECT COUNT(*) FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id WHERE $whereSql", $params);
 $offset = ($page - 1) * $perPage;
 $users = all(
-    "SELECT u.*, c.client_name, c.client_allow_attachments, c.client_require_two_step,
+    "SELECT u.*, c.client_name, c.client_archived_at, c.client_allow_attachments, c.client_require_two_step,
         " . (schemaAtLeast(8) ? '(SELECT COUNT(*) FROM passkeys p WHERE p.passkey_user_id = u.user_id AND p.passkey_site = ?)' : '?') . " AS passkey_count,
         (SELECT GROUP_CONCAT(un.number_id) FROM user_numbers un WHERE un.user_id = u.user_id) AS number_ids
      FROM users u LEFT JOIN clients c ON c.client_id = u.user_client_id
@@ -372,6 +372,16 @@ pageHeader('Users', 'admin');
                                 <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Actions"><i class="bi bi-three-dots"></i></button>
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#userModal" data-title="Edit <?= e($u['user_name']) ?>" data-fill="<?= e(json_encode($fill)) ?>"><i class="bi bi-pencil me-2"></i>Edit</button></li>
+                                    <?php if ($u['user_role'] !== 'admin' && !$u['user_disabled_at'] && !$u['client_archived_at']): ?>
+                                        <li>
+                                            <form method="post" action="/impersonate.php">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                                <input type="hidden" name="back" value="<?= e(queryWith([])) ?>">
+                                                <button class="dropdown-item" type="submit"><i class="bi bi-person-badge me-2"></i>Use the portal as <?= e(explode(' ', $u['user_name'])[0]) ?></button>
+                                            </form>
+                                        </li>
+                                    <?php endif; ?>
                                     <li><button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#passwordModal" data-title="Set password for <?= e($u['user_name']) ?>" data-fill="<?= e(json_encode(['user_id' => $u['user_id']])) ?>"><i class="bi bi-key me-2"></i>Set password</button></li>
                                     <?php if (twoStepOn($u)): ?>
                                         <li>

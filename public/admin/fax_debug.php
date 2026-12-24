@@ -193,10 +193,11 @@ $add = function (?string $at, string $what, string $who = '', string $where = ''
 $add($fax['fax_time'], $fax['fax_direction'] === 'in' ? 'Fax came in at Skyetel' : 'Fax started at Skyetel');
 $add($fax['fax_created_at'], 'Added to the portal');
 foreach (all(
-    'SELECT l.log_created_at, l.log_action, l.log_details, l.log_ip, u.user_name FROM audit_log l LEFT JOIN users u ON u.user_id = l.log_user_id WHERE l.log_fax_id = ? ORDER BY l.log_id',
+    'SELECT l.*, u.user_name, ' . (schemaAtLeast(9) ? 'au.user_name' : 'NULL') . ' AS admin_name FROM audit_log l LEFT JOIN users u ON u.user_id = l.log_user_id '
+        . (schemaAtLeast(9) ? 'LEFT JOIN users au ON au.user_id = l.log_admin_user_id ' : '') . 'WHERE l.log_fax_id = ? ORDER BY l.log_id',
     [$id]
 ) as $l) {
-    $add($l['log_created_at'], $l['log_action'] . ($l['log_details'] ? ': ' . $l['log_details'] : ''), (string) ($l['user_name'] ?? 'System'), (string) $l['log_ip']);
+    $add($l['log_created_at'], $l['log_action'] . ($l['log_details'] ? ': ' . $l['log_details'] : ''), ($l['user_name'] ?? 'System') . ($l['admin_name'] !== null ? ' (really ' . $l['admin_name'] . ')' : ''), (string) $l['log_ip']);
 }
 $add($fax['fax_notified_at'], 'Alerts handled');
 $add($fax['fax_read_at'], 'First opened', (string) ($fax['read_by_name'] ?? ''));

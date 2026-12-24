@@ -15,6 +15,7 @@ if (!$user) {
 }
 $app = twoStepOn($user); // without it, their passkey is the only second step
 $recovery = $app && (get('recovery') ?: post('recovery')) === '1';
+$wrong = false;
 
 if (isPost()) {
     csrfCheck();
@@ -41,6 +42,7 @@ if (isPost()) {
         }
         redirect($next);
     }
+    $wrong = true;
     flash('error', $try === null ? SIGN_IN_LOCKED : ($recovery
         ? 'That recovery code isn\'t right, or it was already used.'
         : 'That code isn\'t right. Codes change every 30 seconds and work once, so use the one showing now.'));
@@ -71,23 +73,24 @@ $days = trustedDeviceDays();
     <?= csrfField() ?>
     <input type="hidden" name="next" value="<?= e($next) ?>">
     <input type="hidden" name="recovery" value="<?= $recovery ? '1' : '' ?>">
-    <div class="mb-3">
-        <label class="form-label" for="code"><?= $recovery ? 'Recovery code' : 'Code' ?></label>
-        <div class="input-group">
-            <span class="input-group-text"><i class="bi bi-<?= $recovery ? 'life-preserver' : 'phone' ?>"></i></span>
-            <?php if ($recovery): ?>
+    <?php if ($recovery): ?>
+        <div class="mb-3">
+            <label class="form-label" for="code">Recovery code</label>
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-life-preserver"></i></span>
                 <input class="form-control font-monospace" type="text" id="code" name="code" maxlength="20" placeholder="abcd-efgh-jkmn" autocomplete="off" autocapitalize="none" spellcheck="false" required autofocus>
-            <?php else: ?>
-                <input class="form-control two-step-code" type="text" inputmode="numeric" id="code" name="code" maxlength="7" autocomplete="one-time-code" required autofocus>
-            <?php endif; ?>
+            </div>
         </div>
-    </div>
-    <?php if ($days && !$recovery): ?>
-        <div class="form-check mb-3">
-            <input class="form-check-input" type="checkbox" name="trust" value="1" id="trust">
-            <label class="form-check-label" for="trust">Don't ask on this computer for <?= $days ?> day<?= $days === 1 ? '' : 's' ?></label>
-            <div class="form-text mt-0">Leave off on a computer other people use.</div>
-        </div>
+    <?php else: ?>
+<?php // Above the boxes: the form goes by itself after the sixth digit, so there's no ticking it afterwards ?>
+        <?php if ($days): ?>
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="trust" value="1" id="trust" <?= post('trust') === '1' ? 'checked' : '' ?>>
+                <label class="form-check-label" for="trust">Don't ask on this computer for <?= $days ?> day<?= $days === 1 ? '' : 's' ?></label>
+                <div class="form-text mt-0">Leave off on a computer other people use.</div>
+            </div>
+        <?php endif; ?>
+        <div class="mb-3"><?= codeBoxes(true, $wrong) ?></div>
     <?php endif; ?>
     <button class="btn btn-primary w-100" type="submit">Sign in</button>
 </form>

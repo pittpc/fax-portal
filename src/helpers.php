@@ -360,10 +360,20 @@ function audit(string $action, string $details = '', ?int $faxId = null, ?int $c
     if ($userId === null && PHP_SAPI !== 'cli') {
         $userId = $_SESSION['user_id'] ?? null;
     }
-    q(
-        'INSERT INTO audit_log (log_user_id, log_client_id, log_fax_id, log_action, log_details, log_ip, log_created_at) VALUES (?, ?, ?, ?, ?, ?, NOW())',
-        [$userId, $clientId, $faxId, $action, mb_substr($details, 0, 500), PHP_SAPI === 'cli' ? null : clientIp()]
-    );
+    $row = [
+        'log_user_id' => $userId,
+        'log_client_id' => $clientId,
+        'log_fax_id' => $faxId,
+        'log_action' => $action,
+        'log_details' => mb_substr($details, 0, 500),
+        'log_ip' => PHP_SAPI === 'cli' ? null : clientIp(),
+        'log_created_at' => now(),
+    ];
+    // An admin using the portal as someone else: who it really was
+    if (!empty($_SESSION['impersonator']) && schemaAtLeast(9)) {
+        $row['log_admin_user_id'] = $_SESSION['impersonator']['user_id'];
+    }
+    q('INSERT INTO audit_log (' . implode(', ', array_keys($row)) . ') VALUES (' . placeholders($row) . ')', array_values($row));
 }
 
 // ---------------------------------------------------------------- lists: paging and sorting

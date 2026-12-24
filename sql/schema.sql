@@ -194,6 +194,7 @@ CREATE TABLE login_attempts (
 CREATE TABLE audit_log (
     log_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     log_user_id INT UNSIGNED NULL,
+    log_admin_user_id INT UNSIGNED NULL,
     log_client_id INT UNSIGNED NULL,
     log_fax_id INT UNSIGNED NULL,
     log_action VARCHAR(50) NOT NULL,
@@ -214,4 +215,4 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- This file already includes every update in sql/updates/ up to this number
-INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '8');
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '9');

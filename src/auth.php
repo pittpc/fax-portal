@@ -22,6 +22,16 @@ function currentUser(): ?array
 
     $row = signInUser('u.user_id = ?', (int) $_SESSION['user_id']);
 
+    // An admin using the portal as this user: it's the admin's own sign-in that has to hold up
+    if (impersonating()) {
+        if (!$row || accountOff($row) || !impersonator()) {
+            $_SESSION = [];
+            return null;
+        }
+        $user = $row;
+        return $user;
+    }
+
     if (!$row || $row['user_password_hash'] === null || accountOff($row)
         // Password changed since this session signed in (by an admin, a reset, or on another device)
         || !hash_equals(passwordSignature($row['user_password_hash']), (string) ($_SESSION['pw_sig'] ?? ''))) {
@@ -63,7 +73,7 @@ function requireLogin(bool $settingUp = false): array
     if (!$user) {
         redirect(url('login.php', ['next' => $_SERVER['REQUEST_URI'] ?? '']));
     }
-    if (!$settingUp && !twoStepOn($user) && twoStepRequired($user)) {
+    if (!$settingUp && !impersonating() && !twoStepOn($user) && twoStepRequired($user)) {
         $next = isPost() ? [] : ['next' => $_SERVER['REQUEST_URI'] ?? ''];
         if (!hasPasskey($user)) {
             redirect(url('two_step_setup.php', $next));

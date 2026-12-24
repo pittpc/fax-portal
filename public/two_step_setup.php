@@ -7,6 +7,10 @@
 require dirname(__DIR__) . '/src/bootstrap.php';
 
 $user = requireLogin(true);
+if (impersonating()) {
+    flash('info', 'Two-step sign-in is for ' . $user['user_name'] . ' to set up.');
+    redirect('/account.php');
+}
 $userId = (int) $user['user_id'];
 $required = twoStepRequired($user);
 $next = safeNext(get('next') ?: post('next'), '/account.php');
@@ -26,6 +30,7 @@ if (isPost()) {
         $secret = (string) ($_SESSION['totp_setup'] ?? '');
         $step = totpMatch($secret, preg_replace('/\s+/', '', post('code')));
         if ($step === null) {
+            $_SESSION['totp_wrong'] = true;
             flash('error', 'That code isn\'t right. Use the one the app shows now. If it keeps failing, check that the phone\'s time is set automatically.');
         } else {
             try {
@@ -51,6 +56,8 @@ if (!$codes && empty($_SESSION['totp_setup'])) {
     $_SESSION['totp_setup'] = newTotpSecret();
 }
 
+$wrong = !empty($_SESSION['totp_wrong']);
+unset($_SESSION['totp_wrong']);
 authCardStart($codes ? 'Save your recovery codes' : 'Set up two-step sign-in');
 ?>
 <?php if ($codes): ?>
@@ -96,10 +103,7 @@ authCardStart($codes ? 'Save your recovery codes' : 'Set up two-step sign-in');
         <?= csrfField() ?>
         <input type="hidden" name="next" value="<?= e($next) ?>">
         <input type="hidden" name="action" value="verify">
-        <div class="input-group mb-3">
-            <span class="input-group-text"><i class="bi bi-phone"></i></span>
-            <input class="form-control two-step-code" type="text" inputmode="numeric" id="code" name="code" maxlength="7" autocomplete="one-time-code" aria-label="6-digit code" required<?= $offerPasskey ? '' : ' autofocus' ?>>
-        </div>
+        <div class="mb-3"><?= codeBoxes(!$offerPasskey, $wrong) ?></div>
         <button class="btn btn-<?= $offerPasskey ? 'outline-primary' : 'primary' ?> w-100" type="submit">Turn on</button>
     </form>
     <div class="text-center mt-3 small">
