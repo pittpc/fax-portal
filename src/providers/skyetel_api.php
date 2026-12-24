@@ -7,7 +7,7 @@
  * Auth headers:   X-AUTH-SID, X-AUTH-SECRET. Rate limit 120 requests a minute.
  */
 
-class SkyetelException extends RuntimeException
+class SkyetelException extends FaxProviderException
 {
 }
 

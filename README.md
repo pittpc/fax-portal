@@ -77,6 +77,8 @@ php bin/update_db.php
 ```
 It does nothing when there's nothing to apply, so it's safe to run every time. System status shows a warning when an update is waiting.
 
+Some updates change tables the code can't do without. Until they're applied, everyone sees a "Back in a minute" page (global admins see the command to run), and new faxes wait at the provider. So run both together: `git apply the.patch && php bin/update_db.php`.
+
 An existing `config.php` keeps working. Its values are what **Admin > Settings** shows until you save something there; a saved value then takes priority. Only the database, storage folder, qpdf and LibreOffice paths stay in `config.php` only, since changing them needs server access anyway.
 
 ## Monitoring
@@ -222,7 +224,8 @@ config.sample.php     copy to config.php (database and server paths; the rest is
 sql/schema.sql        tables for a new install (already includes every update)
 sql/updates/          numbered database changes, applied by bin/update_db.php
 public/               web root (pages, admin/, assets/; Bootstrap 5.3, Bootstrap Icons 1.13 and qrcode-generator 2.0 are in assets/vendor/)
-src/                  bootstrap, db, auth, Skyetel client, PDF building, mail, poller, layout
+src/                  bootstrap, db, auth, PDF building, mail, poller, layout
+src/providers/        one file per fax provider: SkyetelProvider.php, and Skyetel's API in skyetel_api.php
 cron/poll.php         the every-minute job
 bin/create_admin.php  first admin / admin password reset
 bin/update_db.php     applies pending sql/updates/ files (settings.schema_version tracks the last one)
@@ -238,7 +241,9 @@ tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 - `requireLogin()` sends anyone who has to set it up to `two_step_setup.php`, so every page and file is covered.
 - Passkeys: `assets/passkeys.js` talks to `public/passkey.php`. Challenges are kept in the session, work once and last 10 minutes. User verification (fingerprint, face or PIN) is always required, the origin must be exactly the portal's address, and a signature counter that goes backwards is refused. `$_SESSION['second_step']` says whether this session gave more than a password. Only public keys are stored.
 
-### How the poller works (`src/poller.php`)
+### How the poller works (`src/poller.php`, `src/providers/SkyetelProvider.php`)
+
+Each provider that's set up is checked in turn. These are Skyetel's steps 1, 2 and 4; the rest is the same for all.
 
 1. `GET /vfaxes?sort=-id` page by page until it reaches a fax id it has already seen (up to 10 pages). If Skyetel refuses the sort, or lists oldest first, it reads every page (up to 50) and System status says so. Faxes still in progress that fell off those pages are looked up one at a time with `filter[id]`.
 2. Each record is matched to a fax sent from the portal by `callid` (from the send response), or by from/to within two hours when there was no callid. Otherwise it's new. It's inbound when the "to" number is one of ours, outbound when the "from" number is.
@@ -248,6 +253,31 @@ tests/mock_skyetel.php  stand-in Skyetel API for trying it without real faxes
 6. Once a day it clears old sign-in attempts, expired links and work folders, and removes PDFs past the retention setting.
 
 A Skyetel outage in step 1 doesn't stop steps 3 to 6. Errors show on System status. Runs are locked with `flock`, so a slow run never overlaps the next one.
+
+### Adding another fax provider
+
+The portal is built for more than one, though Skyetel is the only one it comes with. To add one, write a class that extends `FaxProvider` and put it in `src/providers/`, named after itself: `AcmeProvider.php` with `class AcmeProvider extends FaxProvider`. Its key is then `acme`. Nothing else has to change: it gets a tab under Admin > Settings with a test button, and once that's filled in it's checked every minute.
+
+`src/providers.php` explains each method. These are required:
+
+| Method | What it does |
+|---|---|
+| `name()` | What admins see it called |
+| `configured()` | Whether its settings are filled in |
+| `settings()` | The fields on its Settings tab, such as `acme.token` with type `secret` |
+| `test()` | Checks the settings and returns a sentence |
+| `send($from, $to, $pdf)` | Sends a PDF and returns its id for the fax |
+| `poll()` | Gets new and changed faxes and hands each one to `saveFaxRecord('acme', [...])` |
+| `download($id, $dest)` | Saves a fax's PDF |
+
+`numbers()`, `turnOnFax()`, `find()`, `read()`, `tidy()`, `facts()` and `notice()` are optional. Without `numbers()`, people type the number when adding it.
+
+What happens once a second one is set up:
+
+- **Admin > Fax numbers** asks which provider a number is with, and shows it in the list. Faxes from a number go out through its provider. When a number moves to another one, change it there; past faxes stay with the provider that carried them.
+- Lists, contacts, quotas, usage, encryption and emails work the same for every provider. Fax machine help (faxes that didn't print, hand-offs) is based on what Skyetel's fax ATAs report, so it stays Skyetel's.
+- Clients still never see a name: `carrierless()` takes out every provider's.
+- Leave a provider's file in place after you stop using it, since its past faxes refer to it. Clearing its key turns it off.
 
 ### Security
 
@@ -265,7 +295,7 @@ A Skyetel outage in step 1 doesn't stop steps 3 to 6. Errors show on System stat
 - Encrypted fax documents (`src/fax_crypt.php`) use libsodium's secretstream under a key made from `secret.key`, in 64 KB pieces tied to the fax's id, so a changed, cut short or swapped file is refused. `fax_encrypted` marks them and their names end in `.pdf.enc`. Code that needs the PDF calls `openFaxPdf()` (a readable copy, removed when the request ends) or `faxPieces()` (streamed), never the stored path. The poller's encryption step converts files after a setting changes: the new copy is written, read back and compared before the old one goes.
 - `src/fax_help.php` turns a fax's status and Skyetel's error text into plain help (`faxHelp()`: what happened, numbered steps, a short version for hover text). Skyetel doesn't document its error texts, so the cause (busy, no answer, number not in service, refused, pages didn't get through, call dropped, network) comes from keywords; anything else quotes Skyetel's reason. Admins also see Skyetel's own words on the fax page. Send again records the new fax on the failed one (`fax_resent_fax_id`), which then shows as Sent again and drops out of the dashboard warnings.
 - An incoming fax came in when Skyetel's `fax_status` is a success, or when it has pages and its error isn't about the call itself (`FAX_RECEPTION_ERRORS`: dropped, timed out, could not complete...): Skyetel marks the whole fax FAILED, error "Not Found", when it can't pass it on to an unregistered fax box (`statusFromSkyetel()`). On numbers with a fax machine (`fax_numbers.number_has_machine`), such faxes get the not-printed note (`faxNotPrinted()`, `faxMachinesNotPrinting()`). Each check also recovers ones stored as Not received within the keep-for period (`recoverIncomingFaxes()`), leaving their alerts as already handled.
-- Clients never see the carrier's name. Anything they can read (pages, hover text, help, emails, error messages, the shared `app.js`) says "the fax service", and text that comes from Skyetel goes through `carrierless()`. Skyetel is named only on admin pages, and admin-only scripts live in those pages rather than in `app.js`.
+- Clients never see a carrier's name. Anything they can read (pages, hover text, help, emails, error messages, the shared `app.js`) says "the fax service", and text that comes from Skyetel goes through `carrierless()`. Skyetel is named only on admin pages, and admin-only scripts live in those pages rather than in `app.js`.
 - Received-fax emails carry a link, not the PDF, unless the user turns attachments on and **Settings > Faxes** allows it.
 
 ### Trying it without Skyetel

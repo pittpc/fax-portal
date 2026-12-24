@@ -118,7 +118,7 @@ function emailMachineNotPrinting(array $m): void
 
     // PittPC
     $error = val(
-        'SELECT f.fax_skyetel_error FROM faxes f WHERE f.fax_number_id = ? AND ' . faxNotPrintedSql('f') . ' ORDER BY f.fax_time DESC, f.fax_id DESC LIMIT 1',
+        'SELECT f.fax_remote_error FROM faxes f WHERE f.fax_number_id = ? AND ' . faxNotPrintedSql('f') . ' ORDER BY f.fax_time DESC, f.fax_id DESC LIMIT 1',
         [$m['number_id']]
     );
     $html = '<p>' . e($m['client_name']) . '\'s fax machine isn\'t printing. Its fax box (ATA) is probably offline.</p>'
@@ -127,7 +127,7 @@ function emailMachineNotPrinting(array $m): void
             'Number' => numberText($m),
             'Not printed' => $n . ' fax' . ($n === 1 ? '' : 'es'),
             'Since' => fmtDate($m['since']),
-            'Skyetel says' => (string) $error,
+            'Skyetel says' => (string) $error, // only its fax ATAs report on fax machines
         ]))
         . '<p>' . ($office
             ? 'Also told: ' . e(implode(', ', array_column($office, 'user_name'))) . '.'

@@ -285,7 +285,7 @@ pageHeader('Clients', 'admin');
                 <div class="form-check form-switch mb-3">
                     <input class="form-check-input" type="checkbox" role="switch" name="client_encrypt_faxes" value="1" id="clientEncrypt">
                     <label class="form-check-label" for="clientEncrypt">Encrypt stored faxes</label>
-                    <div class="form-text mt-0">Their fax documents are encrypted on this server, so a copied disk or backup can't be read without the key. Using the portal stays the same. Skyetel keeps its own copy, which this doesn't change.</div>
+                    <div class="form-text mt-0">Their fax documents are encrypted on this server, so a copied disk or backup can't be read without the key. Using the portal stays the same. <?= e(faxProviderNames()) ?> <?= severalFaxProviders() ? 'keep their own copies' : 'keeps its own copy' ?>, which this doesn't change.</div>
                     <div class="alert alert-warning small py-2 px-3 mt-2 mb-0 d-none" id="clientEncryptWarning"><i class="bi bi-key me-1"></i><strong>Back up the key first:</strong> <code class="text-break"><?= e(secretKeyPath()) ?></code>. Keep the copy somewhere other than this server and its backups. If it's lost, nobody can open these faxes again.</div>
                 </div>
                 <div class="form-check form-switch">

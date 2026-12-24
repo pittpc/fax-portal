@@ -36,16 +36,14 @@ if (isPost()) {
         $old = $_POST; // show what they typed next to the errors
     }
 
-    if ($action === 'test_skyetel') {
+    if ($action === 'test_provider' && isset(faxProviders()[post('tab')])) {
+        $provider = faxProvider(post('tab'));
         try {
-            $api = new Skyetel();
-            $numbers = $api->listPhoneNumbers();
-            $faxNumbers = count(array_filter($numbers, fn ($n) => !empty($n['vfax_enabled']) && $n['vfax_enabled'] !== '0'));
-            flash('success', 'Skyetel answered. ' . count($numbers) . ' numbers on the account, ' . $faxNumbers . ' routed to Skyetel fax.');
+            flash('success', $provider->name() . ' answered. ' . $provider->test());
         } catch (Throwable $e) {
-            flash('error', 'Skyetel test failed: ' . $e->getMessage());
+            flash('error', $provider->name() . ' test failed: ' . $e->getMessage());
         }
-        redirect('/admin/settings.php?tab=skyetel');
+        redirect('/admin/settings.php?tab=' . post('tab'));
     }
 
     if ($action === 'test_email') {
@@ -94,7 +92,7 @@ function settingField(string $key, array $f, ?array $old, array $errors, array $
         case 'secret':
             $has = (string) config($key) !== '';
             $note = in_array($key, $unreadable, true)
-                ? '<div class="form-text text-danger">The saved value can\'t be read (storage/secret.key was lost or replaced). Enter it again.</div>'
+                ? '<div class="form-text text-danger">The saved value can\'t be read (secret.key was lost or replaced). Enter it again.</div>'
                 : '<div class="form-text">' . ($has ? 'Saved. Leave blank to keep it.' : 'Not set.') . ' It\'s stored encrypted and never shown again.</div>';
             return '<div class="mb-3">' . $label . '<div class="input-group">' . $icon
                 . '<input class="form-control' . $invalid . '" type="password" id="' . $id . '" name="' . $name . '" autocomplete="new-password" placeholder="' . ($has ? '••••••••' : '') . '" data-password>'
@@ -166,14 +164,15 @@ pageHeader('Settings', 'admin');
             </div>
         </form>
 
-        <?php if ($tab === 'skyetel' || $tab === 'email'): ?>
+        <?php $provider = faxProviders()[$tab] ?? null; ?>
+        <?php if ($provider || $tab === 'email'): ?>
             <form class="card mt-3" method="post" action="/admin/settings.php">
                 <?= csrfField() ?>
                 <input type="hidden" name="tab" value="<?= e($tab) ?>">
-                <input type="hidden" name="action" value="<?= $tab === 'skyetel' ? 'test_skyetel' : 'test_email' ?>">
+                <input type="hidden" name="action" value="<?= $provider ? 'test_provider' : 'test_email' ?>">
                 <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <span class="small text-body-secondary"><?= $tab === 'skyetel' ? 'Check the saved API keys against Skyetel.' : 'Send a test email to ' . e($me['user_email']) . ' with the saved settings.' ?></span>
-                    <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-<?= $tab === 'skyetel' ? 'plug' : 'envelope' ?> me-1"></i><?= $tab === 'skyetel' ? 'Test Skyetel' : 'Send a test email' ?></button>
+                    <span class="small text-body-secondary"><?= $provider ? 'Check the saved settings against ' . e($provider->name()) . '.' : 'Send a test email to ' . e($me['user_email']) . ' with the saved settings.' ?></span>
+                    <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-<?= $provider ? 'plug' : 'envelope' ?> me-1"></i><?= $provider ? 'Test ' . e($provider->name()) : 'Send a test email' ?></button>
                 </div>
             </form>
         <?php endif; ?>

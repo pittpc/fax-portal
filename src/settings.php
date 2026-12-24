@@ -15,6 +15,11 @@ function settingsSchema(): array
 {
     $zones = array_combine(timezone_identifiers_list(), timezone_identifiers_list());
 
+    $providers = [];
+    foreach (faxProviders() as $key => $provider) {
+        $providers[$key] = ['label' => $provider->name()] + $provider->settings();
+    }
+
     return [
         'general' => ['label' => 'General', 'icon' => 'bi-building', 'fields' => [
             'app_name' => ['label' => 'Portal name', 'type' => 'text', 'required' => true, 'max' => 100, 'icon' => 'bi-printer',
@@ -28,20 +33,7 @@ function settingsSchema(): array
             'support_phone' => ['label' => 'Support phone', 'type' => 'text', 'max' => 50, 'icon' => 'bi-telephone'],
             'timezone' => ['label' => 'Time zone', 'type' => 'select', 'options' => $zones, 'required' => true, 'icon' => 'bi-clock'],
         ]],
-        'skyetel' => ['label' => 'Skyetel', 'icon' => 'bi-cloud', 'fields' => [
-            'skyetel.sid' => ['label' => 'API SID', 'type' => 'text', 'required' => true, 'max' => 200, 'icon' => 'bi-key',
-                'help' => 'Skyetel Portal > Settings > API Keys.'],
-            'skyetel.secret' => ['label' => 'API secret', 'type' => 'secret', 'icon' => 'bi-shield-lock'],
-            'skyetel.number_format' => ['label' => 'Number format', 'type' => 'select', 'icon' => 'bi-123', 'required' => true,
-                'options' => ['11' => '14125551234 (11 digits)', '10' => '4125551234 (10 digits)', 'e164' => '+14125551234 (E.164)'],
-                'help' => 'How fax numbers are sent to Skyetel. Change it if sending fails over the number.'],
-            'skyetel.timezone' => ['label' => 'Time zone of Skyetel\'s times', 'type' => 'select', 'options' => $zones, 'required' => true, 'icon' => 'bi-clock',
-                'help' => 'Used when Skyetel returns a time without an offset. If fax times are off by hours, change this.'],
-            'skyetel.base_url' => ['label' => 'API address', 'type' => 'url', 'required' => true, 'icon' => 'bi-link-45deg',
-                'help' => 'Leave as https://api.skyetel.com/v1 unless you are testing.'],
-            'initial_import_pages' => ['label' => 'First import', 'type' => 'int', 'min' => 1, 'max' => 50, 'suffix' => 'pages of 100 faxes', 'icon' => 'bi-download',
-                'help' => 'How much fax history the very first check brings in from Skyetel (no email alerts for it).'],
-        ]],
+        ...$providers,
         'email' => ['label' => 'Email', 'icon' => 'bi-envelope', 'fields' => [
             'mail.from_email' => ['label' => 'Send from address', 'type' => 'email', 'required' => true, 'icon' => 'bi-envelope'],
             'mail.from_name' => ['label' => 'Send from name', 'type' => 'text', 'max' => 100, 'icon' => 'bi-person'],

@@ -15,7 +15,7 @@ try {
         http_response_code(404);
         exit('Not found');
     }
-    $status = portalStatus();
+    $status = schemaAtLeast(SCHEMA_NEEDED) ? portalStatus() : ['status' => 'critical', 'problems' => ['Everything is waiting for a database update']];
 } catch (Throwable $e) {
     // Usually the database being down, so the key can't be checked: say no more than that
     error_log('Status page: ' . $e->getMessage());

@@ -2,9 +2,9 @@
 /*
  * Plain-language help for faxes that didn't go as planned: what happened, and what to do next.
  * Used on the fax page, as hover text in the lists, in failed-fax emails and on the dashboard.
- * Skyetel doesn't document its error texts, so the cause is worked out from keywords in them.
+ * Providers don't agree on error texts (and Skyetel doesn't document its own), so the cause is worked out from keywords.
  * Clients don't know which carrier PittPC uses: everything here calls it "the fax service", and any
- * text that comes from Skyetel goes through carrierless(). Only admins see Skyetel's own words.
+ * text that comes from a provider goes through carrierless(). Only admins see its own words.
  */
 
 // A fax machine's hand-off with no delivery record after this long is marked Not sent.
@@ -14,10 +14,16 @@ const MACHINE_HANDOFF_TIMEOUT_MINUTES = 15;
 /** Skyetel's record of a fax machine handing a fax over to it (see hideAtaHandoffs()) */
 function isMachineHandoff(array $fax): bool
 {
-    return str_starts_with((string) ($fax['fax_skyetel_detail'] ?? ''), 'Submitted by');
+    return $fax['fax_provider'] === 'skyetel' && str_starts_with((string) ($fax['fax_remote_detail'] ?? ''), 'Submitted by');
 }
 
-/** How a sent fax left: 'portal', 'machine' (fax machine through Skyetel's fax ATA) or 'other' (Skyetel portal, email) */
+/** The same in SQL, on faxes aliased $alias. Never null, so NOT works on it. */
+function handoffSql(string $alias = 'f'): string
+{
+    return "($alias.fax_provider = 'skyetel' AND COALESCE($alias.fax_remote_detail, '') LIKE 'Submitted by%')";
+}
+
+/** How a sent fax left: 'portal', 'machine' (fax machine through Skyetel's fax ATA) or 'other' (the provider's portal, email) */
 function faxSource(array $fax): string
 {
     if (!empty($fax['fax_sent_by_user_id'])) {
@@ -44,13 +50,13 @@ function numberHasMachine(mixed $numberId): bool
 
 /**
  * A received fax that couldn't be passed on to the client's fax machine (it was off or disconnected).
- * Only on numbers with a fax machine: on the rest there's nothing to pass it on to, so the portal is where it's read.
+ * Only Skyetel's fax ATAs report this, in delivery_state, and it only matters on numbers with a fax machine: on the rest there's nothing to pass it on to, so the portal is where it's read.
  */
 function faxNotPrinted(array $fax): bool
 {
-    return $fax['fax_direction'] === 'in' && $fax['fax_status'] === 'received'
-        && (in_array(strtoupper(trim((string) ($fax['fax_skyetel_state'] ?? ''))), SKYETEL_FAILED_STATUSES, true)
-            || in_array(strtoupper(trim((string) ($fax['fax_skyetel_status'] ?? ''))), SKYETEL_FAILED_STATUSES, true))
+    return $fax['fax_provider'] === 'skyetel' && $fax['fax_direction'] === 'in' && $fax['fax_status'] === 'received'
+        && (in_array(strtoupper(trim((string) ($fax['fax_remote_state'] ?? ''))), SKYETEL_FAILED_STATUSES, true)
+            || in_array(strtoupper(trim((string) ($fax['fax_remote_status'] ?? ''))), SKYETEL_FAILED_STATUSES, true))
         && numberHasMachine($fax['fax_number_id'] ?? null);
 }
 
@@ -58,7 +64,7 @@ function faxNotPrinted(array $fax): bool
 function faxNotPrintedSql(string $alias = 'f'): string
 {
     $failed = "('" . implode("', '", SKYETEL_FAILED_STATUSES) . "')";
-    return "$alias.fax_direction = 'in' AND $alias.fax_status = 'received' AND (UPPER($alias.fax_skyetel_state) IN $failed OR UPPER($alias.fax_skyetel_status) IN $failed)";
+    return "$alias.fax_provider = 'skyetel' AND $alias.fax_direction = 'in' AND $alias.fax_status = 'received' AND (UPPER($alias.fax_remote_state) IN $failed OR UPPER($alias.fax_remote_status) IN $failed)";
 }
 
 /** SQL for "fax $later came in on the same number after fax $fax, and was printed". Same-second faxes go by arrival order. */
@@ -67,7 +73,7 @@ function faxPrintedAfterSql(string $later, string $fax): string
     $ok = "('" . implode("', '", SKYETEL_OK_STATUSES) . "')";
     $failed = "('" . implode("', '", SKYETEL_FAILED_STATUSES) . "')";
     return "$later.fax_number_id = $fax.fax_number_id AND $later.fax_direction = 'in' AND $later.fax_status = 'received'
-        AND UPPER($later.fax_skyetel_state) IN $ok AND UPPER(COALESCE($later.fax_skyetel_status, '')) NOT IN $failed
+        AND UPPER($later.fax_remote_state) IN $ok AND UPPER(COALESCE($later.fax_remote_status, '')) NOT IN $failed
         AND ($later.fax_time > $fax.fax_time OR ($later.fax_time = $fax.fax_time AND $later.fax_id > $fax.fax_id))";
 }
 
@@ -139,25 +145,28 @@ function whenText(?string $dt): string
     return date('Y-m-d', $ts) === date('Y-m-d') ? 'at ' . date('g:i A', $ts) : 'on ' . date('M j', $ts) . ' at ' . date('g:i A', $ts);
 }
 
-/** Text from Skyetel (an error, a reason) made fit for clients: the carrier isn't named */
+/** Text from a provider (an error, a reason) made fit for clients: no carrier is named */
 function carrierless(string $text): string
 {
     $text = preg_replace('/\s*\(Admin >[^)]*\)/', '', $text);
-    $text = preg_replace('/\b(your|our|a|the)\s+Skyetel\b/i', '$1 fax service', $text);
-    $text = preg_replace("/\bSkyetel(?:'s)?\s+portal\b/i", 'the fax service', $text);
-    $text = preg_replace("/\bSkyetel's\b/i", "the fax service's", $text);
-    $text = preg_replace('/\bSkyetel\b/i', 'the fax service', $text);
+    foreach (faxProviders() as $key => $provider) {
+        $name = '(?:' . preg_quote($provider->name(), '/') . '|' . preg_quote($key, '/') . ')';
+        $text = preg_replace("/\b(your|our|a|the)\s+$name\b/i", '$1 fax service', $text);
+        $text = preg_replace("/\b$name(?:'s)?\s+portal\b/i", 'the fax service', $text);
+        $text = preg_replace("/\b$name's\b/i", "the fax service's", $text);
+        $text = preg_replace("/\b$name\b/i", 'the fax service', $text);
+    }
     return preg_replace_callback('/(^|[.!?:]\s+)the fax service/', fn ($m) => $m[1] . 'The fax service', $text);
 }
 
-/** What went wrong, from Skyetel's error and detail text */
+/** What went wrong, from the provider's error and detail text */
 function faxCause(array $fax): string
 {
-    $error = (string) ($fax['fax_skyetel_error'] ?? '');
-    if (str_starts_with($error, 'Skyetel never reported')) {
+    $error = (string) ($fax['fax_remote_error'] ?? '');
+    if (str_contains($error, ' never reported on this fax')) {
         return 'lost';
     }
-    $text = ' ' . strtoupper(trim(preg_replace('/[^A-Za-z0-9]+/', ' ', $error . ' ' . ($fax['fax_skyetel_detail'] ?? '')))) . ' ';
+    $text = ' ' . strtoupper(trim(preg_replace('/[^A-Za-z0-9]+/', ' ', $error . ' ' . ($fax['fax_remote_detail'] ?? '')))) . ' ';
     $has = function (array $words) use ($text): bool {
         foreach ($words as $w) {
             if (str_contains($text, $w)) {
@@ -186,7 +195,7 @@ function faxCause(array $fax): string
  *   steps  what to do next, in order (**bold** allowed)
  *   short  one or two sentences for hover text and emails' subject lines
  *   link   [href, label] to follow, or null
- *   raw    Skyetel's own words, for admins
+ *   raw    the provider's own words, for admins, and says: whose they are
  * $resendBlocker: why Send again isn't available here (faxResendBlocker()), or null when it is.
  */
 function faxHelp(array $fax, ?string $resendBlocker = null): ?array
@@ -195,9 +204,9 @@ function faxHelp(array $fax, ?string $resendBlocker = null): ?array
     $status = $fax['fax_status'];
     $to = formatPhone($fax['fax_to']);
     $from = formatPhone($fax['fax_from']);
-    $raw = trim(implode(' / ', array_filter([(string) ($fax['fax_skyetel_error'] ?? ''), (string) ($fax['fax_skyetel_detail'] ?? '')])), ' /');
+    $raw = trim(implode(' / ', array_filter([(string) ($fax['fax_remote_error'] ?? ''), (string) ($fax['fax_remote_detail'] ?? '')])), ' /');
     $help = fn (string $tone, string $title, string $what, array $steps, string $short, ?array $link = null) =>
-        ['tone' => $tone, 'title' => $title, 'what' => $what, 'steps' => array_values(array_filter($steps)), 'short' => $short, 'link' => $link, 'raw' => $raw];
+        ['tone' => $tone, 'title' => $title, 'what' => $what, 'steps' => array_values(array_filter($steps)), 'short' => $short, 'link' => $link, 'raw' => $raw, 'says' => $fax['fax_provider'] ?? ''];
 
     // ---- Received
     if (!$out) {
@@ -288,7 +297,7 @@ function faxHelp(array $fax, ?string $resendBlocker = null): ?array
 
     if ($status === 'failed') {
         $cause = faxCause($fax);
-        $reason = trim((string) ($fax['fax_skyetel_error'] ?: $fax['fax_skyetel_detail']));
+        $reason = trim((string) ($fax['fax_remote_error'] ?: $fax['fax_remote_detail']));
         [$what, $short, $steps] = match ($cause) {
             'busy' => [
                 'The other fax line was busy every time we tried.',
@@ -344,15 +353,15 @@ function faxHelp(array $fax, ?string $resendBlocker = null): ?array
     }
 
     if ($status === 'sending') {
-        $left = (int) ($fax['fax_skyetel_retries_left'] ?? 0);
-        if (!empty($fax['fax_skyetel_error']) && $left > 0) {
+        $left = (int) ($fax['fax_remote_retries_left'] ?? 0);
+        if (!empty($fax['fax_remote_error']) && $left > 0) {
             $why = rtrim(match (faxCause($fax)) {
                 'busy' => 'the line was busy',
                 'noanswer' => 'no fax machine answered',
                 'dropped' => 'the call dropped',
                 'pages' => 'the pages didn\'t get through',
                 'network' => 'of a phone network problem',
-                default => 'of a problem (' . carrierless((string) $fax['fax_skyetel_error']) . ')',
+                default => 'of a problem (' . carrierless((string) $fax['fax_remote_error']) . ')',
             });
             return $help(
                 'warning',
@@ -410,7 +419,7 @@ function faxHelpBox(array $help, bool $admin): string
         $html .= '<a class="small alert-link" href="/help.php">More help with faxes</a>';
     }
     if ($admin && $help['raw'] !== '') {
-        $html .= '<div class="small mt-2 opacity-75">Skyetel said: ' . e($help['raw']) . '</div>';
+        $html .= '<div class="small mt-2 opacity-75">' . e(faxProviderName($help['says'])) . ' said: ' . e($help['raw']) . '</div>';
     }
     return $html . '</div></div></div>';
 }

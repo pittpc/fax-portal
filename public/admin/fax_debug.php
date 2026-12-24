@@ -1,7 +1,7 @@
 <?php
 /*
  * Admin: everything about one fax, for working out why it shows what it shows.
- * Skyetel's live record (fetched when the page opens), how the portal reads it, related faxes
+ * The provider's live record (fetched when the page opens), how the portal reads it, related faxes
  * (fax machine hand-off and delivery, sent again), every stored field, and a timeline with the audit log.
  * Opens hidden and deleted faxes too.
  */
@@ -27,76 +27,72 @@ if (!$fax) {
     exit;
 }
 $self = '/admin/fax_debug.php?id=' . $id;
-$api = new Skyetel();
+$provider = faxProviders()[$fax['fax_provider']] ?? null;
+$by = faxProviderName($fax['fax_provider']);
 
 if (isPost()) {
     csrfCheck();
     $action = post('action');
 
-    if ($action === 'recheck' && $fax['fax_skyetel_id']) {
+    if ($action === 'recheck' && $fax['fax_remote_id']) {
         try {
-            $recs = array_values(array_filter($api->listFaxes(5, 0, null, ['id' => (int) $fax['fax_skyetel_id']]), fn ($r) => (int) ($r['id'] ?? 0) === (int) $fax['fax_skyetel_id']));
-            if (!$recs) {
-                flash('error', 'Skyetel has no fax ' . $fax['fax_skyetel_id'] . '.');
+            $rec = faxProvider($fax['fax_provider'])->find($fax['fax_remote_id']);
+            if (!$rec) {
+                flash('error', $by . ' has no fax ' . $fax['fax_remote_id'] . '.');
             } else {
-                $result = syncSkyetelRecord($recs[0]);
-                $merged = hideAtaHandoffs();
-                $unsent = markUnsentHandoffs();
-                audit('fax_debug_recheck', 'Checked fax ' . $fax['fax_skyetel_id'] . ' with Skyetel: ' . $result, $id, $fax['fax_client_id'] ? (int) $fax['fax_client_id'] : null);
-                flash('success', 'Checked with Skyetel: ' . ($result === 'same' ? 'nothing changed' : 'updated')
-                    . ($merged ? ', ' . $merged . ' fax machine hand-off merged' : '') . ($unsent ? ', ' . $unsent . ' marked not sent' : '') . '.');
+                $result = saveFaxRecord($fax['fax_provider'], $provider->read($rec));
+                $tidied = $provider->tidy();
+                audit('fax_debug_recheck', 'Checked fax ' . $fax['fax_remote_id'] . ' with ' . $by . ': ' . $result, $id, $fax['fax_client_id'] ? (int) $fax['fax_client_id'] : null);
+                flash('success', 'Checked with ' . $by . ': ' . implode(', ', array_merge([$result === 'same' ? 'nothing changed' : 'updated'], $tidied)) . '.');
             }
         } catch (Throwable $e) {
-            flash('error', 'Skyetel didn\'t answer: ' . $e->getMessage());
+            flash('error', $by . ' didn\'t answer: ' . $e->getMessage());
         }
     }
 
-    if ($action === 'download' && $fax['fax_skyetel_id'] && !$fax['fax_file'] && !$fax['fax_purged_at']) {
-        $ok = fetchFaxFile($api, $fax);
-        audit('fax_debug_download', ($ok ? 'Downloaded' : 'Download failed for') . ' fax ' . $fax['fax_skyetel_id'] . ' from Skyetel', $id, $fax['fax_client_id'] ? (int) $fax['fax_client_id'] : null);
-        $ok ? flash('success', 'Downloaded the PDF from Skyetel.')
+    if ($action === 'download' && $fax['fax_remote_id'] && !$fax['fax_file'] && !$fax['fax_purged_at']) {
+        $ok = fetchFaxFile($fax);
+        audit('fax_debug_download', ($ok ? 'Downloaded' : 'Download failed for') . ' fax ' . $fax['fax_remote_id'] . ' from ' . $by, $id, $fax['fax_client_id'] ? (int) $fax['fax_client_id'] : null);
+        $ok ? flash('success', 'Downloaded the PDF from ' . $by . '.')
             : flash('error', 'The download failed: ' . val('SELECT fax_download_error FROM faxes WHERE fax_id = ?', [$id]));
     }
 
     redirect($self);
 }
 
-// ---- Skyetel's live record
+// ---- The provider's live record
 $live = null;
 $liveError = null;
-if ($fax['fax_skyetel_id'] && $api->configured()) {
+if ($fax['fax_remote_id'] && $provider && $provider->configured()) {
     try {
-        foreach ($api->listFaxes(5, 0, null, ['id' => (int) $fax['fax_skyetel_id']]) as $r) {
-            if ((int) ($r['id'] ?? 0) === (int) $fax['fax_skyetel_id']) {
-                $live = $r;
-            }
-        }
+        $live = $provider->find($fax['fax_remote_id']);
         if (!$live) {
-            $liveError = 'Skyetel has no fax ' . $fax['fax_skyetel_id'] . '.';
+            $liveError = $by . ' has no fax ' . $fax['fax_remote_id'] . '.';
         }
     } catch (Throwable $e) {
         $liveError = $e->getMessage();
     }
 }
 
-// Stored fields next to what Skyetel says now
+// Stored fields next to what the provider says now
 $diffs = [];
 if ($live) {
+    $now = $provider->read($live);
     $compare = [
-        'Our status' => [$fax['fax_status'], statusFromSkyetel($fax['fax_direction'], $live)],
-        'fax_status' => [$fax['fax_skyetel_status'], $live['fax_status'] ?? null],
-        'delivery_state' => [$fax['fax_skyetel_state'], $live['delivery_state'] ?? null],
-        'fax_detail' => [$fax['fax_skyetel_detail'], $live['fax_detail'] ?? null],
-        'fax_error' => [$fax['fax_skyetel_error'], $live['fax_error'] ?? null],
-        'retries_left' => [$fax['fax_skyetel_retries_left'], $live['retries_left'] ?? null],
-        'fax_pages' => [$fax['fax_pages'], $live['fax_pages'] ?? null],
+        'Our status' => [$fax['fax_status'], $now['status'] instanceof Closure ? $now['status']($fax['fax_direction']) : $now['status']],
+        'Status' => [$fax['fax_remote_status'], $now['remote_status'] ?? null],
+        'Delivery state' => [$fax['fax_remote_state'], $now['remote_state'] ?? null],
+        'Detail' => [$fax['fax_remote_detail'], $now['detail'] ?? null],
+        'Error' => [$fax['fax_remote_error'], $now['error'] ?? null],
+        'Retries left' => [$fax['fax_remote_retries_left'], $now['retries_left'] ?? null],
+        'Pages' => [$fax['fax_pages'], $now['pages'] ?? null],
     ];
     foreach ($compare as $label => [$ours, $theirs]) {
         if ((string) $ours !== (string) $theirs) {
             $diffs[$label] = [$ours, $theirs];
         }
     }
-    // A Not sent hand-off is failed here on purpose while Skyetel keeps it SCHEDULED
+    // A Not sent hand-off is failed here on purpose while the provider keeps it SCHEDULED
     if (isset($diffs['Our status']) && faxNotSent($fax)) {
         $diffs['Our status'][] = 'Expected: marked Not sent here after ' . MACHINE_HANDOFF_TIMEOUT_MINUTES . ' minutes with no delivery.';
     }
@@ -104,14 +100,14 @@ if ($live) {
 
 // ---- Related faxes: hand-off and delivery (same rule as hideAtaHandoffs()), and sent again
 $related = [];
-if ($fax['fax_direction'] === 'out' && $fax['fax_skyetel_id'] && !$fax['fax_sent_by_user_id']) {
+if ($fax['fax_provider'] === 'skyetel' && $fax['fax_direction'] === 'out' && $fax['fax_remote_id'] && !$fax['fax_sent_by_user_id']) {
     $handoff = isMachineHandoff($fax);
     $partner = $handoff
-        ? "(o.fax_skyetel_detail IS NULL OR o.fax_skyetel_detail NOT LIKE 'Submitted by%') AND o.fax_skyetel_id > ? AND o.fax_time BETWEEN ? AND ? + INTERVAL 30 MINUTE"
-        : "o.fax_skyetel_detail LIKE 'Submitted by%' AND o.fax_skyetel_id < ? AND ? BETWEEN o.fax_time AND o.fax_time + INTERVAL 30 MINUTE";
-    $partnerParams = $handoff ? [$fax['fax_skyetel_id'], $fax['fax_time'], $fax['fax_time']] : [$fax['fax_skyetel_id'], $fax['fax_time']];
+        ? "o.fax_provider = 'skyetel' AND NOT " . handoffSql('o') . " AND CAST(o.fax_remote_id AS UNSIGNED) > ? AND o.fax_time BETWEEN ? AND ? + INTERVAL 30 MINUTE"
+        : handoffSql('o') . " AND CAST(o.fax_remote_id AS UNSIGNED) < ? AND ? BETWEEN o.fax_time AND o.fax_time + INTERVAL 30 MINUTE";
+    $partnerParams = $handoff ? [(int) $fax['fax_remote_id'], $fax['fax_time'], $fax['fax_time']] : [(int) $fax['fax_remote_id'], $fax['fax_time']];
     foreach (all(
-        "SELECT o.fax_id, o.fax_skyetel_id, o.fax_status, o.fax_time, o.fax_deleted_at, o.fax_skyetel_detail FROM faxes o
+        "SELECT o.fax_id, o.fax_remote_id, o.fax_status, o.fax_time, o.fax_deleted_at, o.fax_remote_detail FROM faxes o
          WHERE o.fax_id <> ? AND o.fax_direction = 'out' AND o.fax_sent_by_user_id IS NULL AND o.fax_from = ? AND o.fax_to = ?
            AND (o.fax_pages = ? OR o.fax_pages IS NULL OR ? IS NULL) AND $partner
          ORDER BY o.fax_time",
@@ -121,12 +117,12 @@ if ($fax['fax_direction'] === 'out' && $fax['fax_skyetel_id'] && !$fax['fax_sent
     }
 }
 if ($fax['fax_resent_fax_id']) {
-    $o = one('SELECT fax_id, fax_skyetel_id, fax_status, fax_time, fax_deleted_at, fax_skyetel_detail FROM faxes WHERE fax_id = ?', [$fax['fax_resent_fax_id']]);
+    $o = one('SELECT fax_id, fax_remote_id, fax_status, fax_time, fax_deleted_at, fax_remote_detail FROM faxes WHERE fax_id = ?', [$fax['fax_resent_fax_id']]);
     if ($o) {
         $related[] = ['Sent again as', $o];
     }
 }
-foreach (all('SELECT fax_id, fax_skyetel_id, fax_status, fax_time, fax_deleted_at, fax_skyetel_detail FROM faxes WHERE fax_resent_fax_id = ?', [$id]) as $o) {
+foreach (all('SELECT fax_id, fax_remote_id, fax_status, fax_time, fax_deleted_at, fax_remote_detail FROM faxes WHERE fax_resent_fax_id = ?', [$id]) as $o) {
     $related[] = ['Sent again from', $o];
 }
 
@@ -152,25 +148,25 @@ $reading = [
 if ($fax['fax_direction'] === 'out') {
     $reading['Sent by'] = $fax['sent_by_name'] ? $fax['sent_by_name'] . ' (portal)' : faxSourceLabel($fax);
     if (isMachineHandoff($fax)) {
-        $reading['Record type'] = 'Fax machine hand-off: the machine giving the fax to Skyetel, not the delivery';
+        $reading['Record type'] = 'Fax machine hand-off: the machine giving the fax to ' . $by . ', not the delivery';
     }
     $reading['Send again'] = $fax['fax_client_id'] ? (faxResendBlocker($fax, $myNumberIds) ?? 'Available') : 'No (unassigned)';
 }
 if (faxNotSent($fax)) {
-    $reading['Cause'] = 'No delivery record from Skyetel within ' . MACHINE_HANDOFF_TIMEOUT_MINUTES . ' minutes of the hand-off';
-} elseif ($fax['fax_status'] === 'failed' || !empty($fax['fax_skyetel_error'])) {
-    $reading['Cause read from Skyetel'] = faxCause($fax) . ($fax['fax_skyetel_error'] ? ' (from "' . $fax['fax_skyetel_error'] . '")' : '');
+    $reading['Cause'] = 'No delivery record from ' . $by . ' within ' . MACHINE_HANDOFF_TIMEOUT_MINUTES . ' minutes of the hand-off';
+} elseif ($fax['fax_status'] === 'failed' || !empty($fax['fax_remote_error'])) {
+    $reading['Cause read from ' . $by] = faxCause($fax) . ($fax['fax_remote_error'] ? ' (from "' . $fax['fax_remote_error'] . '")' : '');
 }
 $reading['Help shown'] = $help ? $help['title'] . ': ' . $help['short'] : 'None (nothing wrong)';
-$recheck = in_array($fax['fax_status'], ['sending', 'receiving'], true) && $fax['fax_skyetel_id'] && !$fax['fax_deleted_at'];
-$reading['Checked with Skyetel'] = $recheck
+$recheck = in_array($fax['fax_status'], ['sending', 'receiving'], true) && $fax['fax_remote_id'] && !$fax['fax_deleted_at'];
+$reading['Checked with ' . $by] = $recheck
     ? 'Every minute while it\'s on the newest page, otherwise every 5 minutes until it finishes'
     : 'No longer (it\'s finished' . ($fax['fax_deleted_at'] ? ' or hidden' : '') . ')';
 if ($fax['fax_file']) {
     $reading['Document'] = 'Stored' . (!empty($fax['fax_encrypted']) ? ' encrypted' : '') . ', ' . humanBytes((int) $fax['fax_file_size']) . (faxRemovalTime($fax) ? ', kept until ' . faxRemovalDateText($fax) : '');
 } elseif ($fax['fax_purged_at']) {
     $reading['Document'] = 'Removed ' . whenText($fax['fax_purged_at']) . ' (retention)';
-} elseif ($fax['fax_skyetel_id']) {
+} elseif ($fax['fax_remote_id']) {
     $reading['Document'] = (int) $fax['fax_download_attempts'] >= 10
         ? 'Download gave up after 10 tries'
         : ((int) $fax['fax_download_attempts'] ? (int) $fax['fax_download_attempts'] . ' download tries so far' : 'Not downloaded')
@@ -190,7 +186,7 @@ $add = function (?string $at, string $what, string $who = '', string $where = ''
         $events[] = ['at' => $at, 'what' => $what, 'who' => $who, 'where' => $where];
     }
 };
-$add($fax['fax_time'], $fax['fax_direction'] === 'in' ? 'Fax came in at Skyetel' : 'Fax started at Skyetel');
+$add($fax['fax_time'], $fax['fax_direction'] === 'in' ? 'Fax came in at ' . $by : 'Fax started at ' . $by);
 $add($fax['fax_created_at'], 'Added to the portal');
 foreach (all(
     'SELECT l.*, u.user_name, ' . (schemaAtLeast(9) ? 'au.user_name' : 'NULL') . ' AS admin_name FROM audit_log l LEFT JOIN users u ON u.user_id = l.log_user_id '
@@ -220,19 +216,19 @@ pageHeader('Debug: fax #' . $id, 'admin');
         <h1 class="h3 mb-0">Debug: fax #<?= $id ?></h1>
         <div class="text-body-secondary small">
             <?= e(($fax['fax_direction'] === 'in' ? 'From ' . formatPhone($fax['fax_from']) . ' to ' : 'To ' . formatPhone($fax['fax_to']) . ' from ') . formatPhone($fax['fax_direction'] === 'in' ? $fax['fax_to'] : $fax['fax_from'])) ?>
-            · <?= e($debugTime($fax['fax_time'])) ?><?= $fax['fax_skyetel_id'] ? ' · Skyetel fax ' . e($fax['fax_skyetel_id']) : '' ?>
+            · <?= e($debugTime($fax['fax_time'])) ?><?= $fax['fax_remote_id'] ? ' · ' . e($by) . ' fax ' . e($fax['fax_remote_id']) : '' ?>
         </div>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <?php if ($fax['fax_skyetel_id']): ?>
+        <?php if ($fax['fax_remote_id']): ?>
             <form method="post" action="/admin/fax_debug.php">
                 <?= csrfField() ?>
                 <input type="hidden" name="id" value="<?= $id ?>">
                 <input type="hidden" name="action" value="recheck">
-                <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-arrow-clockwise me-1"></i>Check with Skyetel now</button>
+                <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-arrow-clockwise me-1"></i>Check with <?= e($by) ?> now</button>
             </form>
         <?php endif; ?>
-        <?php if ($fax['fax_skyetel_id'] && !$fax['fax_file'] && !$fax['fax_purged_at']): ?>
+        <?php if ($fax['fax_remote_id'] && !$fax['fax_file'] && !$fax['fax_purged_at']): ?>
             <form method="post" action="/admin/fax_debug.php">
                 <?= csrfField() ?>
                 <input type="hidden" name="id" value="<?= $id ?>">
@@ -267,7 +263,7 @@ pageHeader('Debug: fax #' . $id, 'admin');
                     <?php foreach ($related as [$how, $o]): ?>
                         <li class="list-group-item d-flex justify-content-between gap-2">
                             <span><?= e($how) ?>: <a href="/admin/fax_debug.php?id=<?= (int) $o['fax_id'] ?>">fax #<?= (int) $o['fax_id'] ?></a>
-                                <span class="text-body-secondary">(Skyetel <?= e($o['fax_skyetel_id'] ?? 'none') ?>, <?= e($o['fax_status']) ?><?= $o['fax_deleted_at'] ? ', hidden' : '' ?>)</span></span>
+                                <span class="text-body-secondary">(<?= e($by) ?> <?= e($o['fax_remote_id'] ?? 'none') ?>, <?= e($o['fax_status']) ?><?= $o['fax_deleted_at'] ? ', hidden' : '' ?>)</span></span>
                             <span class="text-body-secondary text-nowrap"><?= e($debugTime($o['fax_time'])) ?></span>
                         </li>
                     <?php endforeach; ?>
@@ -296,23 +292,25 @@ pageHeader('Debug: fax #' . $id, 'admin');
     <div class="col-lg-6">
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span class="fw-semibold"><i class="bi bi-cloud me-2"></i>Skyetel's record, live</span>
+                <span class="fw-semibold"><i class="bi bi-cloud me-2"></i><?= e($by) ?>'s record, live</span>
                 <?php if ($live): ?>
                     <button class="btn btn-sm btn-outline-secondary" type="button" data-copy="#liveJson"><i class="bi bi-clipboard me-1"></i>Copy</button>
                 <?php endif; ?>
             </div>
             <div class="card-body">
-                <?php if (!$fax['fax_skyetel_id']): ?>
-                    <div class="text-body-secondary small">This fax has no Skyetel record yet<?= $fax['fax_direction'] === 'out' ? ' (Skyetel hasn\'t reported on it)' : '' ?>.</div>
-                <?php elseif (!$api->configured()): ?>
-                    <div class="text-body-secondary small">Skyetel API keys aren't set.</div>
+                <?php if (!$fax['fax_remote_id']): ?>
+                    <div class="text-body-secondary small">This fax has no <?= e($by) ?> record yet<?= $fax['fax_direction'] === 'out' ? ' (' . e($by) . ' hasn\'t reported on it)' : '' ?>.</div>
+                <?php elseif (!$provider): ?>
+                    <div class="text-body-secondary small">There's no code for <?= e($by) ?> in src/providers any more.</div>
+                <?php elseif (!$provider->configured()): ?>
+                    <div class="text-body-secondary small"><?= e($by) ?> API keys aren't set.</div>
                 <?php elseif ($liveError): ?>
                     <div class="alert alert-warning small mb-0">Couldn't get it: <?= e($liveError) ?></div>
                 <?php else: ?>
                     <?php if ($diffs): ?>
                         <div class="small fw-semibold mb-1">Different from what's stored here</div>
                         <table class="table table-sm small mb-3">
-                            <thead><tr><th></th><th>Stored</th><th>Skyetel now</th></tr></thead>
+                            <thead><tr><th></th><th>Stored</th><th><?= e($by) ?> now</th></tr></thead>
                             <tbody>
                             <?php foreach ($diffs as $k => $d): ?>
                                 <tr>

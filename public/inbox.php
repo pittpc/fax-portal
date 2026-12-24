@@ -1,7 +1,7 @@
 <?php
 /*
  * Fax lists: Received (default), Sent, All (both together), and for admins Unassigned
- * (faxes on Skyetel numbers not yet given to a client).
+ * (faxes on numbers not yet given to a client).
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -192,7 +192,7 @@ pageHeader($titles[$box], $box);
 <?php endif; ?>
 
 <?php if ($box === 'unassigned'): ?>
-    <div class="alert alert-info small">These came in on (or went out from) Skyetel numbers that aren't set up here yet. Add the number under
+    <div class="alert alert-info small">These came in on (or went out from) <?= e(faxProviderNames('or')) ?> numbers that aren't set up here yet. Add the number under
         <a href="/admin/numbers.php">Fax numbers</a> and its faxes move to that client.</div>
 <?php endif; ?>
 

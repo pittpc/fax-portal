@@ -75,14 +75,15 @@ if ($admin) {
     $attention = [];
     $lastRun = setting('poll_last_run');
     $lastError = setting('poll_last_error');
-    if (!(new Skyetel())->configured()) {
-        $attention[] = ['danger', 'bi-key', 'Skyetel API keys aren\'t set, so no faxes come in or go out.', '/admin/settings.php?tab=skyetel', 'Settings'];
+    $providerNames = faxProviderNames();
+    if (!activeFaxProviders()) {
+        $attention[] = ['danger', 'bi-key', $providerNames . ' API keys aren\'t set, so no faxes come in or go out.', '/admin/settings.php?tab=' . defaultFaxProvider(), 'Settings'];
     } elseif (!$lastRun) {
-        $attention[] = ['danger', 'bi-clock-history', 'Skyetel hasn\'t been checked for faxes yet. Add the cron job.', '/admin/system.php', 'System status'];
+        $attention[] = ['danger', 'bi-clock-history', $providerNames . ' hasn\'t been checked for faxes yet. Add the cron job.', '/admin/system.php', 'System status'];
     } elseif (strtotime($lastRun) < time() - 300) {
-        $attention[] = ['danger', 'bi-clock-history', 'Skyetel was last checked ' . timeAgo($lastRun) . '. The cron job may have stopped.', '/admin/system.php', 'System status'];
+        $attention[] = ['danger', 'bi-clock-history', $providerNames . ' was last checked ' . timeAgo($lastRun) . '. The cron job may have stopped.', '/admin/system.php', 'System status'];
     } elseif ($lastError) {
-        $attention[] = ['warning', 'bi-exclamation-triangle', 'The last Skyetel check had errors.', '/admin/system.php', 'System status'];
+        $attention[] = ['warning', 'bi-exclamation-triangle', 'The last ' . $providerNames . ' check had errors.', '/admin/system.php', 'System status'];
     }
     if (faxEncryptionInUse() && faxKeyProblem()) {
         $attention[] = ['danger', 'bi-lock', 'The key for encrypted faxes is missing or wrong, so those clients can\'t send, get or open faxes.', '/admin/system.php', 'System status'];
@@ -107,7 +108,7 @@ if ($admin) {
         $attention[] = ['warning', 'bi-question-circle', $counts['unassigned'] . ' fax' . ($counts['unassigned'] === 1 ? '' : 'es') . ' on numbers that aren\'t set up for a client.', '/inbox.php?box=unassigned', 'View'];
     }
     if ($counts['download_failed']) {
-        $attention[] = ['warning', 'bi-file-earmark-x', $counts['download_failed'] . ' received fax' . ($counts['download_failed'] === 1 ? '' : 'es') . ' couldn\'t be downloaded from Skyetel.', '/admin/system.php', 'System status'];
+        $attention[] = ['warning', 'bi-file-earmark-x', $counts['download_failed'] . ' received fax' . ($counts['download_failed'] === 1 ? '' : 'es') . ' couldn\'t be downloaded from ' . faxProviderNames('or') . '.', '/admin/system.php', 'System status'];
     }
     if (mailFailedLately()) {
         $attention[] = ['warning', 'bi-envelope-exclamation', 'An email failed to send in the last 24 hours.', '/admin/system.php', 'System status'];
@@ -120,10 +121,10 @@ if ($admin) {
     $recentIn = all("$faxSelect WHERE $base AND f.fax_direction = 'in' ORDER BY f.fax_time DESC, f.fax_id DESC LIMIT 5", $scopeParams);
     $recentOut = all("$faxSelect WHERE $base AND f.fax_direction = 'out' ORDER BY f.fax_time DESC, f.fax_id DESC LIMIT 5", $scopeParams);
 
-    // Faxes from the fax machine that Skyetel never sent on: the machine printed a confirmation, so nobody knows
+    // Faxes from the fax machine that were never sent on: the machine printed a confirmation, so nobody knows
     $unsent = all(
         "SELECT f.fax_id, f.fax_to, f.fax_time FROM faxes f
-         WHERE $base AND f.fax_direction = 'out' AND f.fax_status = 'failed' AND f.fax_skyetel_detail LIKE 'Submitted by%'
+         WHERE $base AND f.fax_direction = 'out' AND f.fax_status = 'failed' AND " . handoffSql('f') . "
            AND f.fax_resent_fax_id IS NULL AND f.fax_time >= NOW() - INTERVAL 7 DAY
          ORDER BY f.fax_time DESC",
         $scopeParams
@@ -385,7 +386,7 @@ pageHeader('Dashboard', 'dashboard');
                 <?php else: ?>
                     <div class="card-body d-flex gap-2 align-items-start">
                         <i class="bi bi-check-circle-fill text-success mt-1"></i>
-                        <div class="small">Nothing needs attention. Skyetel was checked for faxes <?= e(timeAgo($lastRun)) ?>.</div>
+                        <div class="small">Nothing needs attention. <?= e($providerNames) ?> was checked for faxes <?= e(timeAgo($lastRun)) ?>.</div>
                     </div>
                 <?php endif; ?>
             </div>

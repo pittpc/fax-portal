@@ -1,7 +1,7 @@
 <?php
 /*
  * Admin: usage by client and month, for billing. ?month=YYYY-MM, ?csv=1 downloads it.
- * Faxes deleted from the portal still count: they were sent or received, and Skyetel charged for them.
+ * Faxes deleted from the portal still count: they were sent or received, and the provider charged for them.
  */
 require dirname(__DIR__, 2) . '/src/bootstrap.php';
 
@@ -18,7 +18,7 @@ $start = new DateTimeImmutable($month . '-01');
 $end = $start->modify('+1 month');
 
 // A fax from a fax machine is two records at Skyetel: the hidden hand-off isn't counted as a fax, but its cost is
-$fax = "NOT (f.fax_direction = 'out' AND f.fax_deleted_at IS NOT NULL AND COALESCE(f.fax_skyetel_detail, '') LIKE 'Submitted by%')";
+$fax = "NOT (f.fax_direction = 'out' AND f.fax_deleted_at IS NOT NULL AND " . handoffSql('f') . ')';
 $rows = all(
     "SELECT f.fax_client_id AS client_id, c.client_name, c.client_archived_at,
         COALESCE(SUM(f.fax_direction = 'in' AND f.fax_status = 'received'), 0) AS received,
@@ -26,14 +26,14 @@ $rows = all(
         COALESCE(SUM($fax AND f.fax_direction = 'out' AND f.fax_status = 'delivered'), 0) AS sent,
         COALESCE(SUM(CASE WHEN $fax AND f.fax_direction = 'out' AND f.fax_status = 'delivered' THEN f.fax_pages END), 0) AS pages_out,
         COALESCE(SUM($fax AND f.fax_status = 'failed'), 0) AS failed,
-        COALESCE(SUM(f.fax_skyetel_cost), 0) AS cost
+        COALESCE(SUM(f.fax_remote_cost), 0) AS cost
      FROM faxes f LEFT JOIN clients c ON c.client_id = f.fax_client_id
      WHERE f.fax_time >= ? AND f.fax_time < ?
      GROUP BY f.fax_client_id, c.client_name, c.client_archived_at",
     [$start->format('Y-m-d H:i:s'), $end->format('Y-m-d H:i:s')]
 );
 
-$cols = ['received' => 'Received', 'pages_in' => 'Pages in', 'sent' => 'Sent', 'pages_out' => 'Pages out', 'failed' => 'Failed', 'cost' => 'Skyetel cost'];
+$cols = ['received' => 'Received', 'pages_in' => 'Pages in', 'sent' => 'Sent', 'pages_out' => 'Pages out', 'failed' => 'Failed', 'cost' => severalFaxProviders() ? 'Cost' : faxProviderNames() . ' cost'];
 [$sortKey, $sortDir] = sortParams(['client' => ''] + array_fill_keys(array_keys($cols), ''), 'client', 'ASC');
 usort($rows, function ($a, $b) use ($sortKey, $sortDir) {
     if (($a['client_id'] === null) !== ($b['client_id'] === null)) {
@@ -125,7 +125,7 @@ pageHeader('Usage', 'admin');
 </div>
 <p class="small text-body-secondary mt-3 mb-0">
     Sent counts delivered faxes. Failed counts both directions. Faxes deleted from the portal are included.
-    Cost is what Skyetel reports for each fax, so number rental and its other charges aren't in it.
+    Cost is what <?= e(faxProviderNames('or')) ?> reports for each fax, so number rental and its other charges aren't in it.
     <?php if ($month <= $firstMonth): ?><strong>The portal's records start on <?= e(date('M j, Y', strtotime($first))) ?>,</strong> so this month may be missing earlier faxes.<?php endif; ?>
 </p>
 <?php

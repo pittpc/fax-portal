@@ -211,7 +211,7 @@ pageHeader($title, $box);
                         Someone tried to send a fax but it didn't come through completely. Ask the sender to try again.
                     <?php elseif ($incoming): ?>
                         This fax is still coming in.
-                    <?php elseif ($fax['fax_skyetel_id'] && (int) $fax['fax_download_attempts'] < 10 && in_array($fax['fax_status'], ['delivered', 'failed'], true)): ?>
+                    <?php elseif ($fax['fax_remote_id'] && (int) $fax['fax_download_attempts'] < 10 && in_array($fax['fax_status'], ['delivered', 'failed'], true)): ?>
                         Getting a copy of this fax from the fax service. Check back in a minute.
                     <?php elseif ($fax['fax_status'] === 'sending' && !$fax['fax_sent_by_user_id']): ?>
                         This fax is still being sent. A copy shows up here once it's delivered or fails.
@@ -330,18 +330,18 @@ pageHeader($title, $box);
         <?php if ($admin): ?>
             <div class="card mt-3">
                 <div class="card-header small d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold">Skyetel</span>
+                    <span class="fw-semibold"><?= e(faxProviderName($fax['fax_provider'])) ?></span>
                     <a class="small" href="/admin/fax_debug.php?id=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-bug me-1"></i>Debug view</a>
                 </div>
                 <div class="card-body small">
                     <dl class="fax-details mb-0">
-                        <dt>Fax id</dt><dd><?= e($fax['fax_skyetel_id'] ?? 'none yet') ?></dd>
-                        <dt>Call id</dt><dd class="text-break"><?= e($fax['fax_skyetel_callid'] ?? '') ?></dd>
-                        <dt>Status</dt><dd><?= e(trim(($fax['fax_skyetel_status'] ?? '') . ' / ' . ($fax['fax_skyetel_state'] ?? ''), ' /')) ?></dd>
-                        <?php if ($fax['fax_skyetel_detail']): ?><dt>Detail</dt><dd><?= e($fax['fax_skyetel_detail']) ?></dd><?php endif; ?>
-                        <?php if ($fax['fax_skyetel_error']): ?><dt>Error</dt><dd><?= e($fax['fax_skyetel_error']) ?></dd><?php endif; ?>
-                        <?php if ($fax['fax_skyetel_retries_left'] !== null): ?><dt>Retries left</dt><dd><?= (int) $fax['fax_skyetel_retries_left'] ?></dd><?php endif; ?>
-                        <?php if ($fax['fax_skyetel_cost'] !== null): ?><dt>Cost</dt><dd>$<?= e(rtrim(rtrim($fax['fax_skyetel_cost'], '0'), '.') ?: '0') ?></dd><?php endif; ?>
+                        <dt>Fax id</dt><dd><?= e($fax['fax_remote_id'] ?? 'none yet') ?></dd>
+                        <dt>Call id</dt><dd class="text-break"><?= e($fax['fax_remote_callid'] ?? '') ?></dd>
+                        <dt>Status</dt><dd><?= e(trim(($fax['fax_remote_status'] ?? '') . ' / ' . ($fax['fax_remote_state'] ?? ''), ' /')) ?></dd>
+                        <?php if ($fax['fax_remote_detail']): ?><dt>Detail</dt><dd><?= e($fax['fax_remote_detail']) ?></dd><?php endif; ?>
+                        <?php if ($fax['fax_remote_error']): ?><dt>Error</dt><dd><?= e($fax['fax_remote_error']) ?></dd><?php endif; ?>
+                        <?php if ($fax['fax_remote_retries_left'] !== null): ?><dt>Retries left</dt><dd><?= (int) $fax['fax_remote_retries_left'] ?></dd><?php endif; ?>
+                        <?php if ($fax['fax_remote_cost'] !== null): ?><dt>Cost</dt><dd>$<?= e(rtrim(rtrim($fax['fax_remote_cost'], '0'), '.') ?: '0') ?></dd><?php endif; ?>
                         <dt>File</dt><dd><?= $path ? e(humanBytes((int) $fax['fax_file_size'])) . (!empty($fax['fax_encrypted']) ? ', encrypted' : '') : 'none' ?></dd>
                     </dl>
                 </div>

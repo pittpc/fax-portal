@@ -12,7 +12,7 @@ function portalCounts(): array
             (SELECT COUNT(*) FROM faxes WHERE fax_client_id IS NULL AND fax_deleted_at IS NULL) AS unassigned,
             (SELECT COUNT(*) FROM faxes WHERE fax_file IS NULL AND fax_purged_at IS NULL AND fax_deleted_at IS NULL AND fax_download_attempts >= 10) AS download_failed,
             (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'out' AND fax_status = 'sending' AND fax_deleted_at IS NULL AND fax_client_id IS NOT NULL AND fax_time < NOW() - INTERVAL 1 HOUR) AS stuck,
-            (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'out' AND fax_status = 'failed' AND fax_skyetel_detail LIKE 'Submitted by%' AND fax_resent_fax_id IS NULL
+            (SELECT COUNT(*) FROM faxes WHERE fax_direction = 'out' AND fax_status = 'failed' AND " . handoffSql('faxes') . " AND fax_resent_fax_id IS NULL
                 AND fax_deleted_at IS NULL AND fax_client_id IS NOT NULL AND fax_time >= NOW() - INTERVAL 7 DAY) AS unsent"
     ));
 }
@@ -26,7 +26,7 @@ function mailFailedLately(): bool
 
 /**
  * The status page's answer. status is:
- *   critical  no faxes are coming in or going out: the check stopped, keeps failing, can't sign in to Skyetel, or the
+ *   critical  no faxes are coming in or going out: the check stopped, keeps failing, no provider is set up, or the
  *             key for encrypted faxes is gone (for the clients who have them)
  *   warning   something needs a look, but faxes are moving
  *   ok
@@ -47,7 +47,7 @@ function portalStatus(): array
     if ($noKey) {
         $critical[] = 'The key for encrypted faxes is missing or wrong';
     }
-    if (!(new Skyetel())->configured()) {
+    if (!activeFaxProviders()) {
         $critical[] = 'API keys are not set';
     }
     if ($lastRun === null) {

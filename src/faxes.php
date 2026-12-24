@@ -1,31 +1,11 @@
 <?php
 /*
- * Fax records: statuses, stored PDFs, sending, and matching Skyetel's records to ours.
+ * Fax records: statuses, stored PDFs, sending, and matching the providers' records to ours.
  *
  * Local statuses
  *   out: sending -> delivered | failed
  *   in:  receiving -> received | failed
  */
-
-const SKYETEL_OK_STATUSES = ['SUCCESS', 'DELIVERED', 'COMPLETED', 'COMPLETE', 'RECEIVED', 'SENT', 'DONE'];
-const SKYETEL_FAILED_STATUSES = ['FAILED', 'FAILURE', 'ERROR', 'CANCELED', 'CANCELLED', 'BUSY', 'NO_ANSWER', 'NOANSWER', 'REJECTED', 'ABORTED'];
-// Errors on an incoming fax that are about the call itself (nothing, or only part, came in). Any other failure
-// on a fax with pages is Skyetel passing it on to the fax machine: "Not Found" when the fax box isn't registered.
-const FAX_RECEPTION_ERRORS = ['DROPPED', 'PREMATURE', 'COULD NOT COMPLETE', 'TIMED OUT', 'TIMEOUT', 'UNEXPECTED', 'DISCONNECT', 'INVALID RESPONSE',
-    'NO RESPONSE', 'FAR END', 'DCN', 'TRAINING', 'COMPATIB', 'RESOLUTION', 'NEGOTIAT', 'MODEM', 'PAGE', 'ECM', 'T.30', 'T30', 'HANG'];
-
-function isReceptionError(string $error): bool
-{
-    $error = strtoupper($error);
-    foreach (FAX_RECEPTION_ERRORS as $word) {
-        if (str_contains($error, $word)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-const SKYETEL_PENDING_STATES = ['SCHEDULED', 'QUEUED', 'PENDING', 'SENDING', 'IN_PROGRESS', 'INPROGRESS', 'PROCESSING', 'RETRY', 'RETRYING', 'RECEIVING', 'ACTIVE', 'DIALING'];
 
 function faxStatus(array $fax): array
 {
@@ -45,10 +25,10 @@ function faxStatus(array $fax): array
             }
             return [faxNotSent($fax) ? 'Not sent' : 'Failed', 'text-bg-danger'];
         default:
-            if (!empty($fax['fax_skyetel_error']) && (int) $fax['fax_skyetel_retries_left'] > 0) {
+            if (!empty($fax['fax_remote_error']) && (int) $fax['fax_remote_retries_left'] > 0) {
                 return ['Retrying', 'text-bg-warning'];
             }
-            if (strtoupper((string) $fax['fax_skyetel_state']) === 'SCHEDULED' || empty($fax['fax_skyetel_id'])) {
+            if (strtoupper((string) $fax['fax_remote_state']) === 'SCHEDULED' || empty($fax['fax_remote_id'])) {
                 return ['Queued', 'text-bg-info'];
             }
             return ['Sending', 'text-bg-info'];
@@ -71,71 +51,17 @@ function faxStatusBadge(array $fax, bool $unread = false): string
 /** Why a fax failed, or why it's being retried. Null when nothing went wrong. */
 function faxProblem(array $fax): ?string
 {
-    $error = trim((string) ($fax['fax_skyetel_error'] ?? ''));
-    $detail = trim((string) ($fax['fax_skyetel_detail'] ?? ''));
+    $error = trim((string) ($fax['fax_remote_error'] ?? ''));
+    $detail = trim((string) ($fax['fax_remote_detail'] ?? ''));
 
     if ($fax['fax_status'] === 'failed') {
         return $error !== '' ? $error : ($detail !== '' ? $detail : 'No reason was given.');
     }
     if ($fax['fax_status'] === 'sending' && $error !== '') {
-        $left = (int) ($fax['fax_skyetel_retries_left'] ?? 0);
+        $left = (int) ($fax['fax_remote_retries_left'] ?? 0);
         return $error . ($left > 0 ? ' (' . $left . ' more ' . ($left === 1 ? 'try' : 'tries') . ' left)' : '');
     }
     return null;
-}
-
-/** Our status for a Skyetel fax record */
-function statusFromSkyetel(string $direction, array $rec): string
-{
-    $status = strtoupper(trim((string) ($rec['fax_status'] ?? '')));
-    $state = strtoupper(trim((string) ($rec['delivery_state'] ?? '')));
-    $error = trim((string) ($rec['fax_error'] ?? ''));
-    $retries = isset($rec['retries_left']) && is_numeric($rec['retries_left']) ? (int) $rec['retries_left'] : null;
-
-    // An incoming fax's own status says whether it came in. delivery_state is Skyetel passing it on to the
-    // client's fax machine (fax ATA): when that fails - the machine or its fax box was off - the fax is still
-    // here, just not printed (faxNotPrinted())
-    if ($direction === 'in' && in_array($status, SKYETEL_OK_STATUSES, true)) {
-        return 'received';
-    }
-    // Skyetel marks the whole fax FAILED when the fax machine can't be reached, though its pages came in
-    if ($direction === 'in' && (int) ($rec['fax_pages'] ?? 0) > 0 && !isReceptionError($error)
-        && (in_array($status, SKYETEL_FAILED_STATUSES, true) || in_array($state, SKYETEL_FAILED_STATUSES, true))) {
-        return 'received';
-    }
-    if (in_array($status, SKYETEL_FAILED_STATUSES, true) || in_array($state, SKYETEL_FAILED_STATUSES, true)) {
-        return 'failed';
-    }
-    if (in_array($status, SKYETEL_OK_STATUSES, true)) {
-        // An outbound fax can report SUCCESS while still scheduled for delivery
-        if ($direction === 'out' && in_array($state, SKYETEL_PENDING_STATES, true)) {
-            return 'sending';
-        }
-        return $direction === 'in' ? 'received' : 'delivered';
-    }
-    if ($error !== '' && $retries !== null && $retries <= 0) {
-        return 'failed';
-    }
-    return $direction === 'in' ? 'receiving' : 'sending';
-}
-
-function parseSkyetelTime(mixed $value): ?string
-{
-    if ($value === null || $value === '') {
-        return null;
-    }
-    try {
-        $value = (string) $value;
-        if (ctype_digit($value)) {
-            $dt = new DateTime('@' . $value);
-        } else {
-            $dt = new DateTime($value, new DateTimeZone((string) config('skyetel.timezone', 'UTC')));
-        }
-        $dt->setTimezone(new DateTimeZone(date_default_timezone_get()));
-        return $dt->format('Y-m-d H:i:s');
-    } catch (Throwable) {
-        return null;
-    }
 }
 
 // ---------------------------------------------------------------- how long PDFs are kept (retention_days)
@@ -265,7 +191,7 @@ function assignUnassignedFaxes(array $number): int
          WHERE fax_client_id IS NULL AND ((fax_direction = 'in' AND fax_to = ?) OR (fax_direction = 'out' AND fax_from = ?))",
         [$number['number_client_id'], $number['number_id'], $number['number_digits'], $number['number_digits']]
     )->rowCount();
-    if ($moved && val("SELECT 1 FROM faxes WHERE fax_number_id = ? AND fax_direction = 'out' AND fax_skyetel_detail LIKE 'Submitted by%ATA%' LIMIT 1", [$number['number_id']])) {
+    if ($moved && val("SELECT 1 FROM faxes WHERE fax_number_id = ? AND fax_direction = 'out' AND fax_provider = 'skyetel' AND fax_remote_detail LIKE 'Submitted by%ATA%' LIMIT 1", [$number['number_id']])) {
         noteFaxMachine($number);
     }
     return $moved;
@@ -299,12 +225,17 @@ function sendFax(array $user, array $number, string $toDigits, string $pdfPath, 
     $faxId = withClientLock((int) $number['number_client_id'], function () use ($user, $number, $toDigits, $pages, $meta): int {
         checkQuota((int) $number['number_client_id'], $pages);
         checkFaxKey((int) $number['number_client_id']);
+        if (!isset(faxProviders()[$number['number_provider']])) {
+            throw new FaxRefused(isAdmin()
+                ? 'This number is with ' . faxProviderName($number['number_provider']) . ', and there\'s no code for it in src/providers.'
+                : 'Faxes can\'t be sent from this number right now because of a problem on our side. Please ' . supportContact() . '.');
+        }
         q(
-            "INSERT INTO faxes (fax_client_id, fax_number_id, fax_direction, fax_status, fax_from, fax_to, fax_recipient_name, fax_subject,
+            "INSERT INTO faxes (fax_provider, fax_client_id, fax_number_id, fax_direction, fax_status, fax_from, fax_to, fax_recipient_name, fax_subject,
                 fax_pages, fax_sent_by_user_id, fax_time, fax_created_at, fax_updated_at)
-             VALUES (?, ?, 'out', 'sending', ?, ?, ?, ?, ?, ?, NOW(), NOW(), NOW())",
+             VALUES (?, ?, ?, 'out', 'sending', ?, ?, ?, ?, ?, ?, NOW(), NOW(), NOW())",
             [
-                $number['number_client_id'], $number['number_id'], $number['number_digits'], $toDigits,
+                $number['number_provider'], $number['number_client_id'], $number['number_id'], $number['number_digits'], $toDigits,
                 ($meta['recipient_name'] ?? '') !== '' ? mb_substr($meta['recipient_name'], 0, 200) : null,
                 ($meta['subject'] ?? '') !== '' ? mb_substr($meta['subject'], 0, 200) : null,
                 $pages, $user['user_id'],
@@ -318,22 +249,23 @@ function sendFax(array $user, array $number, string $toDigits, string $pdfPath, 
     $desc = 'To ' . formatPhone($toDigits) . ' from ' . formatPhone($number['number_digits']) . ', ' . $pages . ' page' . ($pages === 1 ? '' : 's');
 
     try {
-        $resp = (new Skyetel())->sendFax($number['number_digits'], $toDigits, openFaxPdf(['fax_id' => $faxId, 'fax_file' => $file]));
+        $resp = faxProvider($number['number_provider'])->send($number['number_digits'], $toDigits, openFaxPdf(['fax_id' => $faxId, 'fax_file' => $file]));
         q(
-            'UPDATE faxes SET fax_skyetel_callid = ?, fax_skyetel_status = ?, fax_skyetel_detail = ?, fax_updated_at = NOW() WHERE fax_id = ?',
+            'UPDATE faxes SET fax_remote_id = ?, fax_remote_callid = ?, fax_remote_status = ?, fax_remote_detail = ?, fax_updated_at = NOW() WHERE fax_id = ?',
             [
+                ($resp['id'] ?? '') !== '' ? (string) $resp['id'] : null,
                 ($resp['callid'] ?? '') !== '' ? (string) $resp['callid'] : null,
-                isset($resp['fax_status']) ? mb_substr((string) $resp['fax_status'], 0, 50) : null,
-                isset($resp['fax_detail']) ? mb_substr((string) $resp['fax_detail'], 0, 500) : null,
+                isset($resp['status']) ? mb_substr((string) $resp['status'], 0, 50) : null,
+                isset($resp['detail']) ? mb_substr((string) $resp['detail'], 0, 500) : null,
                 $faxId,
             ]
         );
         audit('fax_sent', $desc, $faxId, (int) $number['number_client_id']);
         return ['fax_id' => $faxId, 'error' => null];
     } catch (Throwable $e) {
-        $msg = $e instanceof SkyetelException ? $e->getMessage() : 'Unexpected error: ' . $e->getMessage();
+        $msg = $e instanceof FaxProviderException ? $e->getMessage() : 'Unexpected error: ' . $e->getMessage();
         q(
-            "UPDATE faxes SET fax_status = 'failed', fax_skyetel_error = ?, fax_notified_at = NOW(), fax_updated_at = NOW() WHERE fax_id = ?",
+            "UPDATE faxes SET fax_status = 'failed', fax_remote_error = ?, fax_notified_at = NOW(), fax_updated_at = NOW() WHERE fax_id = ?",
             [mb_substr($msg, 0, 500), $faxId]
         );
         audit('fax_send_failed', $desc . ': ' . $msg, $faxId, (int) $number['number_client_id']);
@@ -354,7 +286,7 @@ function faxResendBlocker(array $fax, array $allowedNumberIds): ?string
         if ($fax['fax_purged_at']) {
             return 'Its document was removed on ' . date('M j, Y', strtotime($fax['fax_purged_at'])) . ', so it can\'t be sent again. Send it as a new fax.';
         }
-        if ($fax['fax_skyetel_id'] && (int) $fax['fax_download_attempts'] < 10 && in_array($fax['fax_status'], ['delivered', 'failed'], true)) {
+        if ($fax['fax_remote_id'] && (int) $fax['fax_download_attempts'] < 10 && in_array($fax['fax_status'], ['delivered', 'failed'], true)) {
             return 'Still getting a copy of this fax from the fax service. Try again in a few minutes.';
         }
         return 'No copy of this fax is stored here, so it can\'t be sent again. Send it as a new fax.';
@@ -379,72 +311,83 @@ function deleteFax(array $fax): void
     audit('fax_deleted', ucfirst($fax['fax_direction'] === 'in' ? 'received' : 'sent') . ' fax ' . $other . ' (' . fmtDate($fax['fax_time']) . ')', (int) $fax['fax_id'], $fax['fax_client_id'] ? (int) $fax['fax_client_id'] : null);
 }
 
-// ---------------------------------------------------------------- syncing from Skyetel
+// ---------------------------------------------------------------- records from providers
 
-/** Finds the fax we sent that a Skyetel record belongs to */
-function matchLocalOutbound(string $callid, string $from, string $to): ?array
+/** Finds the fax we sent that a provider's record belongs to */
+function matchLocalOutbound(string $provider, string $callid, string $from, string $to): ?array
 {
     if ($callid !== '') {
         $fax = one(
-            "SELECT * FROM faxes WHERE fax_direction = 'out' AND fax_skyetel_id IS NULL AND fax_skyetel_callid = ? ORDER BY fax_id DESC LIMIT 1",
-            [$callid]
+            "SELECT * FROM faxes WHERE fax_provider = ? AND fax_direction = 'out' AND fax_remote_id IS NULL AND fax_remote_callid = ? ORDER BY fax_id DESC LIMIT 1",
+            [$provider, $callid]
         );
         if ($fax) {
             return $fax;
         }
     }
-    // Fallback for when Skyetel gave no call id at send time
+    // Fallback for when the provider gave no call id at send time
     return one(
-        "SELECT * FROM faxes WHERE fax_direction = 'out' AND fax_skyetel_id IS NULL AND fax_skyetel_callid IS NULL
+        "SELECT * FROM faxes WHERE fax_provider = ? AND fax_direction = 'out' AND fax_remote_id IS NULL AND fax_remote_callid IS NULL
            AND fax_status = 'sending' AND fax_from = ? AND fax_to = ? AND fax_created_at > NOW() - INTERVAL 2 HOUR
          ORDER BY fax_id ASC LIMIT 1",
-        [$from, $to]
+        [$provider, $from, $to]
     );
 }
 
 /**
- * Adds or updates our copy of one Skyetel fax record.
- * $quiet = imported without email alerts (first import).
+ * Adds or updates our copy of one fax a provider told us about.
+ * $rec: id, from, to (10 digits) and status are needed; the rest when the provider has it.
+ *   id            its id for the fax
+ *   callid        the reference it gave when we sent the fax, to find that one by
+ *   status        ours (sending, delivered, receiving, received, failed), or a function that works it out from 'in' or 'out'
+ *   direction     'in' or 'out', or null when it doesn't say: then it's worked out from whose numbers they are
+ *   direction_word  what it says instead, which is learned from the faxes we send
+ *   pages, time ('Y-m-d H:i:s', portal time), cost, retries_left
+ *   remote_status, remote_state, detail, error   in its own words
+ *   via_machine   sent from a fax machine; has_machine: which shows there's one on the number
+ * $quiet: imported without email alerts (first import).
  * Returns 'new', 'updated', 'same' or 'skip'.
  */
-function syncSkyetelRecord(array $rec, bool $quiet = false): string
+function saveFaxRecord(string $provider, array $rec, bool $quiet = false): string
 {
-    $sid = (int) ($rec['id'] ?? 0);
-    if ($sid <= 0) {
+    $remoteId = (string) ($rec['id'] ?? '');
+    if ($remoteId === '') {
         return 'skip';
     }
 
-    $callid = trim((string) ($rec['callid'] ?? ''));
-    $from = normalizeNumber((string) ($rec['src_route'] ?? ''));
-    $to = normalizeNumber((string) ($rec['dst_route'] ?? ''));
-    $dirRaw = array_key_exists('direction', $rec) ? json_encode($rec['direction']) : null;
-    $pages = isset($rec['fax_pages']) && is_numeric($rec['fax_pages']) ? (int) $rec['fax_pages'] : null;
+    $callid = (string) ($rec['callid'] ?? '');
+    $from = (string) ($rec['from'] ?? '');
+    $to = (string) ($rec['to'] ?? '');
+    $word = isset($rec['direction_word']) ? mb_substr((string) $rec['direction_word'], 0, 10) : null;
+    $pages = isset($rec['pages']) ? (int) $rec['pages'] : null;
+    $statusFor = fn (string $direction): string => $rec['status'] instanceof Closure ? $rec['status']($direction) : (string) $rec['status'];
+    $text = fn (string $key, int $max): ?string => (string) ($rec[$key] ?? '') !== '' ? mb_substr((string) $rec[$key], 0, $max) : null;
 
     $fields = [
-        'fax_skyetel_id' => $sid,
-        'fax_skyetel_callid' => $callid !== '' ? mb_substr($callid, 0, 100) : null,
-        'fax_skyetel_status' => isset($rec['fax_status']) ? mb_substr((string) $rec['fax_status'], 0, 50) : null,
-        'fax_skyetel_state' => isset($rec['delivery_state']) ? mb_substr((string) $rec['delivery_state'], 0, 50) : null,
-        'fax_skyetel_detail' => ($rec['fax_detail'] ?? '') !== '' ? mb_substr((string) $rec['fax_detail'], 0, 500) : null,
-        'fax_skyetel_error' => ($rec['fax_error'] ?? '') !== '' ? mb_substr((string) $rec['fax_error'], 0, 500) : null,
-        'fax_skyetel_retries_left' => isset($rec['retries_left']) && is_numeric($rec['retries_left']) ? (int) $rec['retries_left'] : null,
-        'fax_skyetel_cost' => isset($rec['cost']) && is_numeric($rec['cost']) ? number_format((float) $rec['cost'], 4, '.', '') : null,
-        'fax_skyetel_direction' => $dirRaw !== null ? mb_substr($dirRaw, 0, 10) : null,
+        'fax_remote_id' => $remoteId,
+        'fax_remote_callid' => $text('callid', 100),
+        'fax_remote_status' => isset($rec['remote_status']) ? mb_substr((string) $rec['remote_status'], 0, 50) : null,
+        'fax_remote_state' => isset($rec['remote_state']) ? mb_substr((string) $rec['remote_state'], 0, 50) : null,
+        'fax_remote_detail' => $text('detail', 500),
+        'fax_remote_error' => $text('error', 500),
+        'fax_remote_retries_left' => is_numeric($rec['retries_left'] ?? null) ? (int) $rec['retries_left'] : null,
+        'fax_remote_cost' => is_numeric($rec['cost'] ?? null) ? number_format((float) $rec['cost'], 4, '.', '') : null,
+        'fax_remote_direction' => $word,
     ];
+    $handoff = isMachineHandoff(['fax_provider' => $provider] + $fields);
 
-    $fax = one('SELECT * FROM faxes WHERE fax_skyetel_id = ?', [$sid]);
+    $fax = one('SELECT * FROM faxes WHERE fax_provider = ? AND fax_remote_id = ?', [$provider, $remoteId]);
     if (!$fax) {
-        $fax = matchLocalOutbound($callid, $from, $to);
-        if ($fax && $dirRaw !== null) {
-            // Skyetel doesn't document which "direction" value means outbound, so learn it from our own sends
-            setSetting('skyetel_direction_out', $dirRaw);
+        $fax = matchLocalOutbound($provider, $callid, $from, $to);
+        if ($fax && $word !== null) {
+            setSetting($provider . '_direction_out', $word);
         }
     }
 
     if ($fax) {
-        $fields['fax_status'] = statusFromSkyetel($fax['fax_direction'], $rec);
+        $fields['fax_status'] = $statusFor($fax['fax_direction']);
         // A fax machine's hand-off stays SCHEDULED at Skyetel for good; Not sent (hideAtaHandoffs) is ours to keep
-        if ($fax['fax_status'] === 'failed' && $fields['fax_status'] === 'sending' && isMachineHandoff(['fax_skyetel_detail' => $rec['fax_detail'] ?? ''])) {
+        if ($fax['fax_status'] === 'failed' && $fields['fax_status'] === 'sending' && $handoff) {
             $fields['fax_status'] = 'failed';
         }
         if ($pages && ($fax['fax_direction'] === 'in' || !$fax['fax_pages'])) {
@@ -464,31 +407,35 @@ function syncSkyetelRecord(array $rec, bool $quiet = false): string
         return 'updated';
     }
 
-    // A fax we haven't seen: received, or sent some other way (Skyetel portal, email to fax)
+    // A fax we haven't seen: received, or sent some other way (the provider's own portal, email to fax)
     $fromNumber = numberByDigits($from);
     $toNumber = numberByDigits($to);
-    if ($toNumber && !$fromNumber) {
+    if (!empty($rec['direction'])) {
+        $direction = $rec['direction'];
+    } elseif ($toNumber && !$fromNumber) {
         $direction = 'in';
     } elseif ($fromNumber && !$toNumber) {
         $direction = 'out';
     } else {
-        $learned = setting('skyetel_direction_out');
-        $direction = ($learned !== null && $dirRaw !== null && $dirRaw === $learned) ? 'out' : 'in';
+        $learned = setting($provider . '_direction_out');
+        $direction = ($learned !== null && $word !== null && $word === $learned) ? 'out' : 'in';
     }
     $number = $direction === 'in' ? $toNumber : $fromNumber;
 
-    $time = parseSkyetelTime($rec['start_time'] ?? null) ?? parseSkyetelTime($rec['insert_time'] ?? null) ?? now();
+    $time = $rec['time'] ?? now();
     $stale = strtotime($time) < time() - 86400;
+    $viaMachine = $direction === 'out' && !empty($rec['via_machine']);
 
-    $fields['fax_status'] = statusFromSkyetel($direction, $rec);
+    $fields['fax_status'] = $statusFor($direction);
     $fields += [
+        'fax_provider' => $provider,
         'fax_client_id' => $number['number_client_id'] ?? null,
         'fax_number_id' => $number['number_id'] ?? null,
         'fax_direction' => $direction,
         'fax_from' => mb_substr($from, 0, 20),
         'fax_to' => mb_substr($to, 0, 20),
         'fax_pages' => $pages,
-        'fax_via_machine' => $direction === 'out' && isMachineHandoff(['fax_skyetel_detail' => $rec['fax_detail'] ?? '']) ? 1 : 0,
+        'fax_via_machine' => $viaMachine ? 1 : 0,
         'fax_time' => $time,
         'fax_notified_at' => ($quiet || $stale) ? now() : null,
         'fax_created_at' => now(),
@@ -497,7 +444,7 @@ function syncSkyetelRecord(array $rec, bool $quiet = false): string
 
     $cols = implode(', ', array_keys($fields));
     q("INSERT INTO faxes ($cols) VALUES (" . placeholders($fields) . ')', array_values($fields));
-    if ($number && $fields['fax_via_machine'] && str_contains((string) $fields['fax_skyetel_detail'], 'ATA')) {
+    if ($number && $viaMachine && !empty($rec['has_machine'])) {
         noteFaxMachine($number);
     }
     return 'new';

@@ -23,7 +23,7 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/impersonate.php';
 require_once __DIR__ . '/two_step.php';
 require_once __DIR__ . '/passkeys.php';
-require_once __DIR__ . '/skyetel.php';
+require_once __DIR__ . '/providers.php';
 require_once __DIR__ . '/pdf.php';
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/faxes.php';
@@ -38,6 +38,7 @@ require_once __DIR__ . '/poller.php';
 require_once __DIR__ . '/send_form.php';
 require_once __DIR__ . '/layout/header.php';
 require_once __DIR__ . '/settings.php';
+faxProviders();
 
 // Settings saved on Admin > Settings take priority over config.php
 applySavedSettings();
@@ -47,5 +48,6 @@ if (PHP_SAPI !== 'cli') {
     sendSecurityHeaders();
     if (!defined('NO_SESSION')) {
         startSession();
+        waitForDatabaseUpdate();
     }
 }

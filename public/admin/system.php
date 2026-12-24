@@ -1,6 +1,6 @@
 <?php
 /*
- * Admin: is everything working? Poller, Skyetel, email, server setup.
+ * Admin: is everything working? Poller, fax providers, email, server setup.
  */
 require dirname(__DIR__, 2) . '/src/bootstrap.php';
 
@@ -11,14 +11,12 @@ if (isPost()) {
     $action = post('action');
 
     if ($action === 'test_api') {
-        try {
-            $api = new Skyetel();
-            $faxes = $api->listFaxes(5, 0);
-            $numbers = $api->listPhoneNumbers();
-            $faxNumbers = count(array_filter($numbers, fn ($n) => !empty($n['vfax_enabled']) && $n['vfax_enabled'] !== '0'));
-            flash('success', 'Skyetel answered. ' . count($numbers) . ' numbers on the account, ' . $faxNumbers . ' routed to Skyetel fax. Latest fax id: ' . ($faxes[0]['id'] ?? 'none') . '.');
-        } catch (Throwable $e) {
-            flash('error', 'Skyetel test failed: ' . $e->getMessage());
+        foreach (activeFaxProviders() ?: [faxProvider(defaultFaxProvider())] as $provider) {
+            try {
+                flash('success', $provider->name() . ' answered. ' . $provider->test());
+            } catch (Throwable $e) {
+                flash('error', $provider->name() . ' test failed: ' . $e->getMessage());
+            }
         }
     }
 
@@ -36,7 +34,7 @@ if (isPost()) {
             if ($result['errors']) {
                 flash('error', 'Check finished with errors: ' . implode(' | ', $result['errors']));
             } else {
-                flash('success', 'Checked Skyetel. ' . ($result['log'] ? implode('; ', $result['log']) : 'Nothing new.'));
+                flash('success', 'Checked ' . faxProviderNames() . '. ' . ($result['log'] ? implode('; ', $result['log']) : 'Nothing new.'));
             }
         } else {
             flash('info', 'A check is running right now. Try again in a moment.');
@@ -94,7 +92,7 @@ $pendingUpdates = pendingSchemaUpdates();
 $checks = [
     ['Visitor IP addresses', !$untrustedProxy, 'Every visitor shows up as ' . $remoteAddr . ', so the audit log and sign-in lockout can\'t tell people apart: ' . $proxyFix],
     ['Database is up to date', !$pendingUpdates, count($pendingUpdates) . ' update' . (count($pendingUpdates) === 1 ? '' : 's') . ' waiting. Run: php ' . APP_ROOT . '/bin/update_db.php'],
-    ['Skyetel API keys', (new Skyetel())->configured(), 'Enter the API SID and secret under Settings > Skyetel.'],
+    [faxProviderNames() . ' API keys', (bool) activeFaxProviders(), 'Fill in Settings > ' . faxProviderName(defaultFaxProvider()) . '.'],
     ['qpdf (joins cover pages and documents)', qpdfBinary() !== null, function_exists('proc_open') ? 'Install it (apt install qpdf) and check qpdf_path in config.php.' : 'PHP\'s proc_open is turned off for this site. Remove it from disable_functions.'],
     ['Office and TIFF files (LibreOffice)', $sofficeVersion !== null, config('soffice_path') ? 'soffice_path is set but LibreOffice won\'t run. Check the path, or clear soffice_path.' : 'Optional. Install LibreOffice and set soffice_path to accept Word, Excel and TIFF.'],
     ['PHP zip (downloads several faxes at once)', class_exists('ZipArchive'), 'Install PHP\'s zip extension for this site\'s PHP version (apt install php8.3-zip, for example).'],
@@ -127,7 +125,7 @@ pageHeader('System status', 'admin');
     <div class="col-lg-7">
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span class="fw-semibold">Checking Skyetel for faxes</span>
+                <span class="fw-semibold">Checking <?= e(faxProviderNames()) ?> for faxes</span>
                 <form method="post" class="d-inline">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="poll">
@@ -147,15 +145,16 @@ pageHeader('System status', 'admin');
                 <?php if ($lastError): ?>
                     <div class="alert alert-warning small mb-2"><strong>Last error:</strong> <?= e($lastError) ?></div>
                 <?php endif; ?>
-                <?php if (setting('poll_order') === 'ascending'): ?>
-                    <div class="alert alert-info small mb-2">Skyetel ignored the newest-first sort, so each check reads every page (up to 50 pages of 100). Fine for normal volumes, but checks will slow down as the fax history grows.</div>
-                <?php endif; ?>
+                <?php foreach (array_filter(array_map(fn ($p) => $p->notice(), activeFaxProviders())) as $notice): ?>
+                    <div class="alert alert-info small mb-2"><?= e($notice) ?></div>
+                <?php endforeach; ?>
                 <dl class="row small mb-0">
-                    <dt class="col-sm-5">Newest Skyetel fax id seen</dt><dd class="col-sm-7"><?= e(setting('poll_max_id', 'none')) ?></dd>
                     <dt class="col-sm-5">In progress</dt><dd class="col-sm-7"><?= (int) $stats['in_progress'] ?></dd>
                     <dt class="col-sm-5">Waiting to download</dt><dd class="col-sm-7"><?= (int) $stats['downloading'] ?></dd>
-                    <dt class="col-sm-5">Gave up downloading</dt><dd class="col-sm-7"><?= (int) $stats['download_failed'] ?><?= $stats['download_failed'] ? ' <span class="text-body-secondary">(open them in the Skyetel portal)</span>' : '' ?></dd>
-                    <dt class="col-sm-5">"direction" value for sent faxes</dt><dd class="col-sm-7"><?= e(setting('skyetel_direction_out', 'not learned yet (send a fax)')) ?></dd>
+                    <dt class="col-sm-5">Gave up downloading</dt><dd class="col-sm-7"><?= (int) $stats['download_failed'] ?><?= $stats['download_failed'] ? ' <span class="text-body-secondary">(open them in the ' . e(faxProviderNames('or')) . ' portal)</span>' : '' ?></dd>
+                    <?php foreach (activeFaxProviders() as $provider): foreach ($provider->facts() as $label => $value): ?>
+                        <dt class="col-sm-5"><?= e($label) ?></dt><dd class="col-sm-7"><?= e($value) ?></dd>
+                    <?php endforeach; endforeach; ?>
                 </dl>
             </div>
         </div>
@@ -174,7 +173,7 @@ pageHeader('System status', 'admin');
                 <form method="post">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="test_api">
-                    <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-plug me-1"></i>Test Skyetel</button>
+                    <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-plug me-1"></i>Test <?= e(faxProviderNames()) ?></button>
                 </form>
                 <form method="post">
                     <?= csrfField() ?>

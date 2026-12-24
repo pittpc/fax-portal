@@ -46,7 +46,7 @@ function userLimitReached(array $client, int $userId = 0): bool
 function quotaUsed(int $clientId, string $counts): int
 {
     $what = str_starts_with($counts, 'pages') ? 'COALESCE(f.fax_pages, 0)' : '1';
-    $sent = "f.fax_direction = 'out' AND f.fax_status IN ('sending', 'delivered') AND COALESCE(f.fax_skyetel_detail, '') NOT LIKE 'Submitted by%'";
+    $sent = "f.fax_direction = 'out' AND f.fax_status IN ('sending', 'delivered') AND NOT " . handoffSql('f');
     $which = str_ends_with($counts, '_sent') ? $sent : "($sent) OR (f.fax_direction = 'in' AND f.fax_status = 'received')";
     return (int) val(
         "SELECT COALESCE(SUM($what), 0) FROM faxes f WHERE f.fax_client_id = ? AND f.fax_time >= ? AND ($which)",
