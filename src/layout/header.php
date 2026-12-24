@@ -122,14 +122,16 @@ function renderFlashes(): void
 
 /**
  * Six boxes for a 6-digit code. It's one real text box underneath, so pasting, password managers and phones that
- * offer the code from a message all work. app.js draws the boxes and sends the form once all six are in.
+ * offer the code from a message all work. The page arrives with the boxes already in place, so nothing jumps while it
+ * loads; app.js puts the digits in them and sends the form once all six are in. Without JavaScript it's the plain box.
  * $wrong: the last one was refused, so they start out red.
  */
 function codeBoxes(bool $autofocus = true, bool $wrong = false): string
 {
-    return '<div class="code-boxes' . ($wrong ? ' wrong' : '') . '" data-code-boxes>'
+    return '<div class="code-boxes on' . ($wrong ? ' wrong' : '') . '" data-code-boxes>'
         . '<input class="form-control two-step-code" type="text" inputmode="numeric" id="code" name="code" autocomplete="one-time-code" aria-label="6-digit code" required' . ($autofocus ? ' autofocus' : '') . '>'
-        . '<div class="code-cells" aria-hidden="true">' . str_repeat('<span></span>', 6) . '</div></div>';
+        . '<div class="code-cells" aria-hidden="true"><span' . ($autofocus ? ' class="active"' : '') . '></span>' . str_repeat('<span></span>', 5) . '</div></div>'
+        . '<noscript><style>.code-boxes.on .code-cells{display:none}.code-boxes.on input{position:static;height:auto;padding:.375rem .75rem;opacity:1}</style></noscript>';
 }
 
 /**

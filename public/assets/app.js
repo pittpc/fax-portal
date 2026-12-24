@@ -89,7 +89,6 @@
         var input = wrap.querySelector('input');
         var cells = wrap.querySelectorAll('.code-cells span');
         var sent = false;
-        wrap.classList.add('on');
 
         var draw = function () {
             var focused = document.activeElement === input;
@@ -135,6 +134,9 @@
                 window.location.reload();
             }
         });
+        if (input.autofocus && document.activeElement === document.body) {
+            input.focus(); // the browser may not have got to it yet, and the first box would blink
+        }
         draw();
     });
 
