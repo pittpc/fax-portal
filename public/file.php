@@ -1,7 +1,7 @@
 <?php
 /*
  * Streams a fax PDF to someone allowed to see it, decrypting it on the way when it's stored encrypted.
- * ?dl=1 downloads instead of showing it.
+ * ?dl=1 downloads instead of showing it, ?print=1 is the button that opens it to print.
  */
 require dirname(__DIR__) . '/src/bootstrap.php';
 
@@ -31,8 +31,8 @@ try {
 }
 
 $download = get('dl') === '1';
-if ($download) {
-    audit('fax_downloaded', '', (int) $fax['fax_id'], $fax['fax_client_id'] ? (int) $fax['fax_client_id'] : null);
+if ($download || get('print') === '1') {
+    audit($download ? 'fax_downloaded' : 'fax_opened_to_print', '', (int) $fax['fax_id'], $fax['fax_client_id'] ? (int) $fax['fax_client_id'] : null);
 }
 
 session_write_close();

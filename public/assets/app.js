@@ -572,21 +572,12 @@
         var setPassword = document.getElementById('setPassword');
         var newPasswordWrap = document.getElementById('newPasswordWrap');
         var newPassword = document.getElementById('newPassword');
-        var inviteWrap = document.getElementById('inviteWrap');
-        var sendInvite = document.getElementById('sendInvite');
         var applyPasswordChoice = function () {
             newPasswordWrap.classList.toggle('d-none', !setPassword.checked);
-            inviteWrap.classList.toggle('d-none', setPassword.checked);
             newPassword.required = setPassword.checked && !setPassword.closest('.new-only').classList.contains('d-none');
-            if (setPassword.checked) {
-                sendInvite.checked = false;
-            }
         };
-        setPassword.addEventListener('change', function () {
-            applyPasswordChoice();
-            if (!setPassword.checked) {
-                sendInvite.checked = true;
-            }
+        userModal.querySelectorAll('[name=access]').forEach(function (choice) {
+            choice.addEventListener('change', applyPasswordChoice);
         });
 
         userModal.addEventListener('filled', function (e) {
@@ -603,6 +594,13 @@
             applyAttachRule();
         });
         limit.addEventListener('change', renderNumbers);
+    }
+
+    // A link that means "open this window": /users.php?invite=1
+    var openNow = document.querySelector('[data-open-now]');
+    if (openNow) {
+        window.history.replaceState(null, '', window.location.href.replace(/([?&])invite=1&?/, '$1').replace(/[?&]$/, ''));
+        openNow.click();
     }
 
     // The number of new faxes on the app's icon, where the portal is on a home screen (sw.js keeps it up meanwhile)

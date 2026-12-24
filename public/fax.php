@@ -188,7 +188,7 @@ pageHeader($title, $box === 'junk' ? 'received' : $box);
         <?php endif; ?>
         <?php if ($path): ?>
             <a class="btn btn-outline-secondary" href="/file.php?id=<?= (int) $fax['fax_id'] ?>&dl=1"><i class="bi bi-download me-1"></i>Download</a>
-            <a class="btn btn-outline-secondary" href="/file.php?id=<?= (int) $fax['fax_id'] ?>" target="_blank"><i class="bi bi-printer me-1"></i>Open to print</a>
+            <a class="btn btn-outline-secondary" href="/file.php?id=<?= (int) $fax['fax_id'] ?>&amp;print=1" target="_blank"><i class="bi bi-printer me-1"></i>Open to print</a>
             <?php if ($fax['fax_client_id']): ?>
                 <a class="btn btn-outline-secondary" href="/send.php?forward=<?= (int) $fax['fax_id'] ?>&amp;from=<?= (int) $fax['fax_number_id'] ?>"><i class="bi bi-forward me-1"></i>Forward</a>
             <?php endif; ?>
@@ -222,8 +222,10 @@ pageHeader($title, $box === 'junk' ? 'received' : $box);
                         </form>
                     </li>
                 <?php endif; ?>
+                <?php if ($admin || isClientAdmin($user)): ?>
+                    <li><a class="dropdown-item" href="<?= $admin ? '/admin/audit.php' : '/activity.php' ?>?fax=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-journal-text me-2"></i>Who opened it</a></li>
+                <?php endif; ?>
                 <?php if ($admin): ?>
-                    <li><a class="dropdown-item" href="/admin/audit.php?fax=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-journal-text me-2"></i>Who opened it</a></li>
                     <li><a class="dropdown-item" href="/admin/fax_debug.php?id=<?= (int) $fax['fax_id'] ?>"><i class="bi bi-bug me-2"></i>Debug view</a></li>
                 <?php endif; ?>
                 <?php if (canBlockSender($fax) && !$fax['fax_junk']): ?>

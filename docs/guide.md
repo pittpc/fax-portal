@@ -25,9 +25,11 @@ The pictures are kept in `storage/branding/`. If they're ever lost, the portal s
 1. **Admin > Clients > New client.** The name goes at the top of their cover pages. You can also give them their own cover page notice (HIPAA wording for medical offices, for example).
 2. **Admin > Fax numbers > Add a number.** Pick the number from the list loaded from Skyetel. If it isn't routed to Skyetel fax yet, tick **Turn on Skyetel fax**. That sends every call on the number to the fax server, so only use it on a dedicated fax line. Faxes that came in on the number before you added it move to the client.
    Turn on **A fax machine is connected to this number** when the office has a fax ATA on it. You and the office are then emailed when it stops printing, and they see fax machine help. Leave it off for clients who only use the portal. It turns itself on when a fax ATA sends a fax from the number.
-3. **Admin > Users > New user.** Choose the client and leave **Email them an invite** ticked, or turn on **Set their password now** and give them the password yourself. By default a user sees all of the client's numbers. Turn on **Only some of the client's numbers** to limit them.
+3. **Admin > Users > Invite user** (it's also in the menu under your name). Choose the client, and how they get in: an invite by email, an invite link to pass on yourself, or a password you set. An invite works once, for 3 days. By default a user sees all of the client's numbers. Turn on **Only some of the client's numbers** to limit them.
 
 A user's email alerts (new faxes, with or without the PDF attached, delivered/failed results for faxes they send, and problems) can be set in the same window. They can also change these themselves under My account.
+
+For someone who hasn't used their invite yet, **Get an invite link** in their row's menu makes a new one. It replaces any earlier invite.
 
 To set or replace an existing user's password, use **Set password** in their row's menu. It also cancels any invite or reset link they haven't used, and signs them out on every device.
 
@@ -41,7 +43,7 @@ If a number has Skyetel's own fax-to-email notices set up in the Skyetel portal,
 | **Client admin** | All of their own office's faxes | Their own office's users, on a **Users** page of their own |
 | **User** | Their office's faxes, or only the numbers they're given | Their own account |
 
-Choose the type when you add or edit someone under **Admin > Users**. A client admin adds people, sets passwords, resets two-step sign-in and turns accounts off without calling you. They can make other client admins, but never a global admin, and never see other clients.
+Choose the type when you add or edit someone under **Admin > Users**. A client admin invites people, sets passwords, resets two-step sign-in, turns accounts off and sees everyone's activity, without calling you. They can make other client admins, but never a global admin, and never see other clients.
 
 ## Limits per client
 
@@ -117,7 +119,18 @@ To see what a client's user sees, or do something for them, open **Admin > Users
 
 ## Audit log
 
-**Admin > Audit log** can be narrowed down by client, action, date and search, and **CSV** downloads what's showing, with the fax numbers added. To see who opened one fax, use **Who opened it** in the ⋯ menu on its page.
+Everything people do with faxes is logged: opening, downloading, printing, sending, deleting. So are sign-ins that worked, sign-ins that didn't, and every change to users and settings. Nothing removes entries from the log, and a name stays on them after the account is deleted.
+
+| | Where | What they see |
+|---|---|---|
+| **User** | **My activity**, in the menu under their name | What they did, and sign-ins to their account |
+| **Client admin** | **Activity**, in the same menu | Everyone in their office, and what you did with the office's faxes |
+| **Global admin** | **Admin > Audit log** | Everything |
+
+- It can be narrowed down by person, action, date and search, and **CSV** downloads what's showing, with the fax numbers added. Downloads are logged too.
+- **Who opened it**, in the ⋯ menu on a fax's page, shows one fax's history. **Activity** in a user's row shows one person's.
+- What you do while using the portal as someone shows up under both names, for them as well.
+- Clients don't see your setup work (numbers, limits, the debug view), and a carrier's name is taken out.
 
 ## Two-step sign-in
 

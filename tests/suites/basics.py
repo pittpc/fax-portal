@@ -133,7 +133,7 @@ with sync_playwright() as p:
     # ---- Users
     def add_user(name, email_addr, client, limit_to=None, role='user'):
         page.goto(BASE + '/admin/users.php')
-        page.click('text=New user')
+        page.click('button:has-text("Invite user")')
         page.wait_for_selector('#userModal.show')
         page.fill('#userModal [name=user_name]', name)
         page.fill('#userModal [name=user_email]', email_addr)

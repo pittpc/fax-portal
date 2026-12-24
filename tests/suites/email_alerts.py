@@ -56,7 +56,7 @@ with sync_playwright() as p:
 
     # New user window defaults
     page.goto(BASE + '/admin/users.php')
-    page.click('text=New user')
+    page.click('button:has-text("Invite user")')
     page.wait_for_selector('#userModal.show')
     check('new user: fax-in alert on', page.is_checked('#alertReceived'))
     check('new user: sent alert on', page.is_checked('#alertSent'))
@@ -117,13 +117,13 @@ with sync_playwright() as p:
 
     # New user with alerts chosen up front
     page.goto(BASE + '/admin/users.php')
-    page.click('text=New user')
+    page.click('button:has-text("Invite user")')
     page.wait_for_selector('#userModal.show')
     page.fill('#userModal [name=user_name]', 'Quiet Quinn')
     page.fill('#userModal [name=user_email]', 'quinn@smithdental.test')
     page.select_option('#userClient', label='Smith Dental')
     page.uncheck('#alertReceived')
-    page.uncheck('#sendInvite')
+    page.check('#getInviteLink')
     save(page)
     check('new user saved with fax-in alert off', prefs('quinn@smithdental.test') == '010', prefs('quinn@smithdental.test'))
 

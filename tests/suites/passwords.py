@@ -35,7 +35,7 @@ with sync_playwright() as p:
 
     # 1. New user with a password set by the admin: no invite email, can sign in
     admin.goto(BASE + '/admin/users.php')
-    admin.click('text=New user')
+    admin.click('button:has-text("Invite user")')
     admin.wait_for_selector('#userModal.show')
     check('invite ticked by default', admin.is_checked('#sendInvite'))
     check('password field hidden at first', not admin.is_visible('#newPassword'))
@@ -44,7 +44,7 @@ with sync_playwright() as p:
     admin.select_option('#userClient', label='Smith Dental')
     admin.check('#setPassword')
     check('password field shows', admin.is_visible('#newPassword'))
-    check('invite hidden and unticked', not admin.is_visible('#sendInvite') and not admin.is_checked('#sendInvite'))
+    check('not an invite as well', not admin.is_checked('#sendInvite') and admin.is_visible('#newPassword'))
     admin.click('#newPasswordWrap [data-generate-password]')
     generated = admin.input_value('#newPassword')
     check('generate fills 14 chars and shows it', len(generated) == 14 and admin.get_attribute('#newPassword', 'type') == 'text', generated)
@@ -103,7 +103,7 @@ with sync_playwright() as p:
 
     # 4. Invited user: setting a password activates them and kills the invite link
     admin.goto(BASE + '/admin/users.php')
-    admin.click('text=New user')
+    admin.click('button:has-text("Invite user")')
     admin.wait_for_selector('#userModal.show')
     check('switch reset for next new user', not admin.is_checked('#setPassword') and admin.is_checked('#sendInvite'))
     admin.fill('#userModal [name=user_name]', 'Ivy Invite')

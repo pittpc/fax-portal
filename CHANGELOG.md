@@ -14,15 +14,17 @@ The first release for other MSPs.
 - Plain words for why a fax failed, with what to do next.
 - A confirmation page for every sent fax.
 - Blocked senders go to a Junk box.
+- Everyone can see their own activity, sign-ins to their account included.
 
 **For you**
 
 - Your own name, logo, icon and color, on every page and in emails.
 - Every client on one dashboard, with what needs attention.
-- Client admins look after their own users, up to the limit you set. Quotas by pages or faxes a month.
+- Client admins look after their own users, up to the limit you set, and see what everyone in their office did. Quotas by pages or faxes a month.
 - Encrypted documents, and how long they're kept, for each client.
 - Two-step sign-in and passkeys, required where you want them.
-- An audit log, monthly usage with a CSV, and using the portal as a client to help them.
+- Invite people by email, or with a link you pass on yourself.
+- An audit log that also has failed sign-ins and keeps names after an account is deleted, monthly usage with a CSV, and using the portal as a client to help them.
 - Alerts when a client's fax machine stops printing, and a status address for your monitoring.
 - Copies of received faxes in a client's Nextcloud.
 - The dashboard lists what a new install still has to have filled in, and System status shows the version.

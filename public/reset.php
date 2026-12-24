@@ -26,7 +26,7 @@ if (isPost()) {
         q('DELETE FROM password_tokens WHERE token_user_id = ?', [$row['token_user_id']]);
         forgetTrustedDevices((int) $row['token_user_id']);
         forgetPushDevices((int) $row['token_user_id']);
-        audit($isInvite ? 'invite_accepted' : 'password_reset', '', null, null, (int) $row['token_user_id']);
+        audit($isInvite ? 'invite_accepted' : 'password_reset', '', null, $row['user_client_id'] ? (int) $row['user_client_id'] : null, (int) $row['token_user_id']);
 
         logout();
         flash('success', 'Your password is set. Sign in with it now.');

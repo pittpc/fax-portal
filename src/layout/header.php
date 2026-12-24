@@ -95,6 +95,12 @@ function pageHeader(string $title, string $active = '', bool $bare = false): voi
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li><span class="dropdown-item-text small text-body-secondary"><?= e($user['client_name'] ?: config('company_name') . ' global admin') ?></span></li>
                         <li><a class="dropdown-item" href="/account.php"><i class="bi bi-person me-2"></i>My account</a></li>
+                        <?php if (!isAdmin($user)): ?>
+                            <li><a class="dropdown-item" href="/activity.php"><i class="bi bi-journal-text me-2"></i><?= isClientAdmin($user) ? 'Activity' : 'My activity' ?></a></li>
+                        <?php endif; ?>
+                        <?php if (isAdmin($user) || isClientAdmin($user)): ?>
+                            <li><a class="dropdown-item" href="<?= isAdmin($user) ? '/admin/users.php' : '/users.php' ?>?invite=1"><i class="bi bi-person-plus me-2"></i>Invite user</a></li>
+                        <?php endif; ?>
                         <li><a class="dropdown-item" href="/help.php"><i class="bi bi-question-circle me-2"></i>Help with faxes</a></li>
                         <li>
                             <form method="post" action="/logout.php">

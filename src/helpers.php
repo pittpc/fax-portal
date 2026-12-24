@@ -355,13 +355,15 @@ function setSetting(string $key, ?string $value): void
     q('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)', [$key, $value]);
 }
 
+/** Writes to the audit log. $userId: who did it, when it isn't whoever is signed in; 0 is nobody known. */
 function audit(string $action, string $details = '', ?int $faxId = null, ?int $clientId = null, ?int $userId = null): void
 {
     if ($userId === null && PHP_SAPI !== 'cli') {
         $userId = $_SESSION['user_id'] ?? null;
     }
     $row = [
-        'log_user_id' => $userId,
+        'log_user_id' => $userId ?: null,
+        'log_user_name' => $userId ? val('SELECT user_name FROM users WHERE user_id = ?', [$userId]) : null, // still there after the account is deleted
         'log_client_id' => $clientId,
         'log_fax_id' => $faxId,
         'log_action' => $action,

@@ -33,6 +33,16 @@ function inviteOrShowLink(array $user): void
     flash('warning', 'The invite email couldn\'t be sent' . (isAdmin() ? ' (see System status)' : '') . '. Give ' . $user['user_name'] . ' this link to set a password: ' . absUrl('reset.php', ['token' => $token]));
 }
 
+/** Makes a link that lets this person choose their password, to pass on some other way than by email. Shown once, on the next page. */
+function makeInviteLink(array $user): void
+{
+    $_SESSION['invite_link'] = [
+        'name' => $user['user_name'],
+        'link' => absUrl('reset.php', ['token' => createPasswordToken((int) $user['user_id'], 72)]),
+    ];
+    audit('invite_link_made', $user['user_email'], null, $user['user_client_id'] ? (int) $user['user_client_id'] : null);
+}
+
 /** "new faxes on (with PDF), sent results off" for the audit log */
 function emailAlertsSummary(array $alerts, string $role): string
 {
@@ -88,8 +98,9 @@ if (isPost()) {
         $validNumbers = array_column($numbersByClient[$clientId] ?? [], 'id');
         $picked = array_values(array_intersect(array_map('intval', (array) ($_POST['numbers'] ?? [])), $validNumbers));
         $clash = one('SELECT user_id FROM users WHERE user_email = ? AND user_id <> ?', [$email, $id]);
-        // New users only: set a password now instead of (or as well as not) sending an invite
-        $setPassword = !$target && post('set_password') === '1';
+        // New users only: how they get in. An invite by email, a link to pass on, or a password set here.
+        $access = $target ? '' : (in_array(post('access'), ['link', 'password'], true) ? post('access') : 'email');
+        $setPassword = $access === 'password';
         $newPassword = (string) ($_POST['new_password'] ?? '');
         $passwordError = $setPassword ? passwordProblem($newPassword, $newPassword) : null;
 
@@ -132,10 +143,10 @@ if (isPost()) {
                 audit('user_created', $name . ' <' . $email . '>' . ($role !== 'user' ? ' as ' . strtolower(roleName($role)) : '') . ($setPassword ? ', password set by admin' : ''), null, $clientId);
                 if ($setPassword) {
                     flash('success', 'Added ' . $name . ' with the password you set. Give it to them yourself; it isn\'t emailed.');
-                } elseif (post('send_invite') === '1') {
-                    inviteOrShowLink(one('SELECT * FROM users WHERE user_id = ?', [$id]));
+                } elseif ($access === 'link') {
+                    makeInviteLink(one('SELECT * FROM users WHERE user_id = ?', [$id]));
                 } else {
-                    flash('success', 'Added ' . $name . '. Send them an invite from the list when you\'re ready.');
+                    inviteOrShowLink(one('SELECT * FROM users WHERE user_id = ?', [$id]));
                 }
             }
 
@@ -177,6 +188,15 @@ if (isPost()) {
                 : flash('error', 'The email couldn\'t be sent. ' . ($global ? 'Check System status.' : ucfirst(supportContact()) . '.'));
         }
         audit($target['user_password_hash'] === null ? 'invite_sent' : 'password_reset_sent', $target['user_email'], null, $target['user_client_id'] ? (int) $target['user_client_id'] : null);
+    }
+
+    // Only for someone who hasn't chosen a password yet
+    if ($target && $action === 'invite_link') {
+        if ($target['user_password_hash'] !== null || $target['user_disabled_at']) {
+            flash('error', $target['user_name'] . ' doesn\'t need an invite any more.');
+        } else {
+            makeInviteLink($target);
+        }
     }
 
     if ($target && $action === 'set_password') {
@@ -248,7 +268,7 @@ if (isPost()) {
         }
     }
 
-    redirect(queryWith([]));
+    redirect(queryWith(['invite' => null]));
 }
 
 // List
@@ -314,6 +334,8 @@ if (!$global) {
     $on = clientUserCount($myClient);
 }
 $full = $limit && $on >= $limit;
+$inviteLink = $_SESSION['invite_link'] ?? null;
+unset($_SESSION['invite_link']);
 
 pageHeader('Users', $global ? 'admin' : 'users');
 ?>
@@ -324,12 +346,25 @@ pageHeader('Users', $global ? 'admin' : 'users');
             <div class="small <?= $full ? 'text-danger' : 'text-body-secondary' ?>"><?= $on ?> of <?= $limit ?> used<?= $full ? '. Turn someone off to add another, or ' . e(supportContact()) . ' for more' : '' ?>.</div>
         <?php endif; ?>
     </div>
-    <button class="btn btn-primary" type="button"<?= $full ? ' disabled' : '' ?> data-bs-toggle="modal" data-bs-target="#userModal" data-title="New user" data-mode="new"
-            data-fill="<?= e(json_encode(['user_role' => 'user', 'client_id' => $clientFilter ?: ($global ? '' : $myClient), 'send_invite' => true, 'numbers' => [],
+    <button class="btn btn-primary" type="button"<?= $full ? ' disabled' : '' ?> data-bs-toggle="modal" data-bs-target="#userModal" data-title="Invite user" data-mode="new"<?= get('invite') === '1' && !$full ? ' data-open-now' : '' ?>
+            data-fill="<?= e(json_encode(['user_role' => 'user', 'client_id' => $clientFilter ?: ($global ? '' : $myClient), 'numbers' => [],
                 'user_notify_received' => true, 'user_notify_sent' => true, 'user_notify_problems' => true, 'user_attach_pdf' => false])) ?>">
-        <i class="bi bi-plus-lg me-1"></i>New user
+        <i class="bi bi-person-plus me-1"></i>Invite user
     </button>
 </div>
+
+<?php if ($inviteLink): ?>
+    <div class="alert alert-success" id="inviteLinkBox">
+        <div class="fw-semibold mb-1">Invite link for <?= e($inviteLink['name']) ?></div>
+        <div class="small mb-2">Send it to them yourself. It works once, for 3 days, and lets whoever opens it choose the password, so don't post it where others can see it.
+            It isn't shown again, and any earlier invite of theirs stops working.</div>
+        <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-link-45deg"></i></span>
+            <span class="form-control text-truncate font-monospace small" id="inviteLink"><?= e($inviteLink['link']) ?></span>
+            <button class="btn btn-success" type="button" data-copy="#inviteLink">Copy</button>
+        </div>
+    </div>
+<?php endif; ?>
 
 <form class="card card-body mb-3 py-3" method="get">
     <div class="row g-2 align-items-center">
@@ -488,6 +523,17 @@ pageHeader('Users', $global ? 'admin' : 'users');
                                             </form>
                                         </li>
                                     <?php endif; ?>
+                                    <li><a class="dropdown-item" href="<?= $global ? '/admin/audit.php' : '/activity.php' ?>?user=<?= (int) $u['user_id'] ?>"><i class="bi bi-journal-text me-2"></i>Activity</a></li>
+                                    <?php if (!$u['user_disabled_at'] && $u['user_password_hash'] === null): ?>
+                                        <li>
+                                            <form method="post">
+                                                <?= csrfField() ?>
+                                                <input type="hidden" name="user_id" value="<?= (int) $u['user_id'] ?>">
+                                                <input type="hidden" name="action" value="invite_link">
+                                                <button class="dropdown-item" type="submit"><i class="bi bi-link-45deg me-2"></i>Get an invite link</button>
+                                            </form>
+                                        </li>
+                                    <?php endif; ?>
                                     <?php if (!$u['user_disabled_at']): ?>
                                         <li>
                                             <form method="post">
@@ -614,11 +660,20 @@ pageHeader('Users', $global ? 'admin' : 'users');
                         <div class="form-text">They can also change these themselves under My account.</div>
                     </div>
                     <div class="col-12 new-only">
-                        <div class="form-check form-switch mb-2">
-                            <input class="form-check-input" type="checkbox" role="switch" name="set_password" value="1" id="setPassword">
+                        <div class="fw-semibold mb-2 border-top pt-3">How they get in</div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="access" value="email" id="sendInvite" checked>
+                            <label class="form-check-label" for="sendInvite">Email them an invite to choose a password</label>
+                        </div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="access" value="link" id="getInviteLink">
+                            <label class="form-check-label" for="getInviteLink">Give me an invite link to send them myself</label>
+                        </div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="access" value="password" id="setPassword">
                             <label class="form-check-label" for="setPassword">Set their password now</label>
                         </div>
-                        <div id="newPasswordWrap" class="d-none mb-2">
+                        <div id="newPasswordWrap" class="d-none ms-4">
                             <div class="input-group">
                                 <span class="input-group-text"><i class="bi bi-key"></i></span>
                                 <input class="form-control" type="password" name="new_password" id="newPassword" minlength="10" autocomplete="new-password" data-password>
@@ -626,10 +681,6 @@ pageHeader('Users', $global ? 'admin' : 'users');
                                 <button class="btn btn-outline-secondary" type="button" data-generate-password="#newPassword">Generate</button>
                             </div>
                             <div class="form-text">At least 10 characters. It isn't emailed, so give it to them yourself. They can change it under My account.</div>
-                        </div>
-                        <div class="form-check" id="inviteWrap">
-                            <input class="form-check-input" type="checkbox" name="send_invite" value="1" id="sendInvite">
-                            <label class="form-check-label" for="sendInvite">Email them an invite to set a password</label>
                         </div>
                     </div>
                 </div>

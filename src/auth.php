@@ -172,6 +172,7 @@ function attemptLogin(string $email, string $password): bool|string
     }
 
     if (!$ok) {
+        auditFailedSignIn($user, $user ? 'Wrong password' : 'No account with that email');
         return 'That email and password don\'t match.';
     }
     signInTryPassed($try);
@@ -212,6 +213,9 @@ function completeSignIn(array $user, string $passwordHash, string $details = '',
 
 function logout(): void
 {
+    if ($user = currentUser()) {
+        audit('sign_out', '', null, $user['user_client_id'] ? (int) $user['user_client_id'] : null);
+    }
     dropThisPushDevice();
     $_SESSION = [];
     session_regenerate_id(true);
@@ -304,7 +308,7 @@ function findPasswordToken(string $token): ?array
         return null;
     }
     return one(
-        'SELECT t.*, u.user_name, u.user_email, u.user_password_hash FROM password_tokens t
+        'SELECT t.*, u.user_name, u.user_email, u.user_client_id, u.user_password_hash FROM password_tokens t
          JOIN users u ON u.user_id = t.token_user_id
          WHERE t.token_hash = ? AND t.token_expires_at > NOW() AND u.user_disabled_at IS NULL',
         [hash('sha256', $token)]

@@ -42,6 +42,9 @@ if (isPost()) {
         }
         redirect($next);
     }
+    if ($try !== null) {
+        auditFailedSignIn($user, $recovery ? 'Right password, wrong recovery code' : 'Right password, wrong two-step code');
+    }
     $wrong = true;
     flash('error', $try === null ? SIGN_IN_LOCKED : ($recovery
         ? 'That recovery code isn\'t right, or it was already used.'

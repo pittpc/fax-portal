@@ -264,6 +264,7 @@ CREATE TABLE push_devices (
 CREATE TABLE audit_log (
     log_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     log_user_id INT UNSIGNED NULL,
+    log_user_name VARCHAR(200) NULL,
     log_admin_user_id INT UNSIGNED NULL,
     log_client_id INT UNSIGNED NULL,
     log_fax_id INT UNSIGNED NULL,
@@ -274,7 +275,8 @@ CREATE TABLE audit_log (
     PRIMARY KEY (log_id),
     KEY idx_log_created (log_created_at),
     KEY idx_log_client (log_client_id, log_created_at),
-    KEY idx_log_user (log_user_id, log_created_at)
+    KEY idx_log_user (log_user_id, log_created_at),
+    KEY idx_log_fax (log_fax_id, log_created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Poller state and other small values the app keeps for itself
@@ -285,4 +287,4 @@ CREATE TABLE settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- This file already includes every update in sql/updates/ up to this number
-INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '18');
+INSERT INTO settings (setting_key, setting_value) VALUES ('schema_version', '19');
